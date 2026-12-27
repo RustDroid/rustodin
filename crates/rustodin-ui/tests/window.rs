@@ -10,6 +10,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use rustodin_app::App;
 use rustodin_core::{AppState, Lang};
+use rustodin_firmware::{Integrity, Package};
 use rustodin_logging::LogHub;
 use rustodin_simulator::Scenario;
 use rustodin_storage::{Paths, Settings, Storage, Theme as Preference};
@@ -86,6 +87,14 @@ impl Window {
         });
         self.until("samples", |w| {
             !w.snapshot().firmware.is_empty() && !w.state().is_busy()
+        });
+    }
+
+    fn analyze(&mut self) {
+        self.send(Command::Analyze);
+        self.until("analysis", |w| {
+            let checked = |p: &Package| p.integrity != Integrity::NotChecked;
+            w.snapshot().firmware.packages().all(|(_, p)| checked(p)) && !w.state().is_busy()
         });
     }
 
@@ -168,9 +177,14 @@ fn a_disconnection_is_explained() {
     window.harness.get_by_label("FAIL · Simulated flash");
     window.click("See the error");
     window.harness.get_by_label("What to do");
-    window
-        .harness
-        .get_by_label_contains("The device may not start until");
+    let warning = "The device may not start until";
+    assert!(
+        window
+            .harness
+            .query_all_by_label_contains(warning)
+            .next()
+            .is_some()
+    );
     window.screenshot("error-light-en");
     window.click("Open guide");
     window.harness.get_by_label_contains("All guides");
@@ -180,10 +194,7 @@ fn a_disconnection_is_explained() {
 fn an_incompatible_firmware_blocks_start() {
     let mut window = Window::english();
     window.simulate(Scenario::IncompatibleFirmware);
-    window.send(Command::Analyze);
-    window.until("analysis", |w| {
-        w.snapshot().report.is_some() && !w.state().is_busy()
-    });
+    window.analyze();
     window.harness.get_by_label("INCOMPATIBLE");
     window
         .harness
@@ -241,10 +252,7 @@ fn every_screen_draws_in_both_languages_and_themes() {
         window.until("partition table", |w| {
             w.snapshot().device_pit.is_some() && !w.state().is_busy()
         });
-        window.send(Command::Analyze);
-        window.until("analysis", |w| {
-            w.snapshot().report.is_some() && !w.state().is_busy()
-        });
+        window.analyze();
         for (page, left, name) in [
             (Page::Flash, LeftTab::Log, "flash"),
             (Page::Device, LeftTab::Options, "device"),
@@ -284,7 +292,10 @@ fn a_running_flash_shows_partition_and_speed() {
     window.settle();
     window.screenshot("confirm-light-pt");
     window.click("Iniciar a simulação");
-    window.until("writing", |w| w.state() == AppState::Flashing);
+    window.until("writing", |w| {
+        w.state() == AppState::Flashing && w.fraction() > 0.5
+    });
+    window.harness.get_by_label("Velocidade");
     window.screenshot("flashing-light-pt");
     // The window refuses to close meanwhile.
     window

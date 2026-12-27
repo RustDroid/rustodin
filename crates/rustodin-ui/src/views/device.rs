@@ -100,7 +100,16 @@ impl Rustodin {
                                     self.device.reveal = hide;
                                 }
                             } else {
-                                ui.label(&value.value);
+                                let text = match (*fact, value.value.as_str()) {
+                                    (DeviceFact::BootloaderLock, "locked") => {
+                                        lang.t("gui.device.locked")
+                                    }
+                                    (DeviceFact::BootloaderLock, "unlocked") => {
+                                        lang.t("gui.device.unlocked")
+                                    }
+                                    (_, text) => text,
+                                };
+                                ui.label(text);
                             }
                             origin(ui, lang, value);
                         });

@@ -3,14 +3,14 @@
 #![allow(clippy::unwrap_used)]
 
 use std::fs::{self, File};
-use std::io::{Cursor, Read, Write};
-use std::path::{Path, PathBuf};
+use std::io::{Cursor, Write};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use lz4_flex::frame::{FrameEncoder, FrameInfo};
 use rustodin_firmware::reader::check_image;
 use rustodin_firmware::{
-    Compression, FirmwareError, ImageReader, Job, Package, hash, scan, zipped,
+    Compression, FirmwareError, Job, Package, hash, scan, zipped,
 };
 use tempfile::TempDir;
 
@@ -279,7 +279,8 @@ fn a_zip_with_escaping_names_is_refused() {
 #[cfg(unix)]
 #[test]
 fn archives_beyond_four_gigabytes_work() {
-    use std::io::{Seek, SeekFrom};
+    use rustodin_firmware::ImageReader;
+    use std::io::{Read, Seek, SeekFrom};
     const BIG: u64 = 5 * 1024 * 1024 * 1024;
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("AP_big.tar");
@@ -293,17 +294,10 @@ fn archives_beyond_four_gigabytes_work() {
     let package = Package::inspect(&path).unwrap();
     assert_eq!(package.images[0].image_len, Some(BIG));
     assert_eq!(package.images[1].offset, BIG + 1024);
-    assert_eq!(read_all(&path, &package.images[1]), b"after the hole");
-}
-
-#[cfg(unix)]
-fn read_all(path: &Path, image: &rustodin_firmware::Image) -> Vec<u8> {
-    let mut out = Vec::new();
-    ImageReader::open(path, image)
-        .unwrap()
-        .read_to_end(&mut out)
-        .unwrap();
-    out
+    let mut last = Vec::new();
+    let mut reader = ImageReader::open(&path, &package.images[1]).unwrap();
+    reader.read_to_end(&mut last).unwrap();
+    assert_eq!(last, b"after the hole");
 }
 
 #[test]

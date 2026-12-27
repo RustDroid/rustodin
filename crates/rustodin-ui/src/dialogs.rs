@@ -53,9 +53,11 @@ impl Rustodin {
             _ => false,
         };
         let height = ctx.content_rect().height();
-        let response = Modal::new(Id::unique("dialog")).show(ctx, |ui| {
-            ui.set_width(ctx.content_rect().width().min(560.0) - 40.0);
-            ui.set_max_height(height - 80.0);
+        let frame = egui::Frame::popup(&ctx.global_style()).inner_margin(16.0);
+        let modal = Modal::new(Id::unique("dialog")).frame(frame);
+        let response = modal.show(ctx, |ui| {
+            ui.set_width(ctx.content_rect().width().min(580.0) - 60.0);
+            ui.set_max_height(height - 90.0);
             match &mut dialog {
                 Dialog::Problem(diagnosis) => self.problem_dialog(ui, diagnosis),
                 Dialog::Confirm { understood, typed } => self.confirm_dialog(ui, understood, typed),

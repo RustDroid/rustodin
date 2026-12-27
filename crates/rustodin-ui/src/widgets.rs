@@ -202,9 +202,13 @@ pub(crate) fn action(ui: &mut Ui, enabled: Result<(), &str>, text: &str, hint: &
 
 /// Button with only an icon. Its name is the tooltip and what screen readers say.
 pub(crate) fn icon_button(ui: &mut Ui, mark: &str, name: &str) -> Response {
-    ui.add(Button::new(mark).min_size(vec2(26.0, 26.0)))
-        .on_hover_text(name)
-        .accessible_name(name)
+    ui.scope(|ui| {
+        ui.spacing_mut().button_padding.x = 3.0;
+        ui.add(Button::new(mark).min_size(vec2(26.0, 26.0)))
+    })
+    .inner
+    .on_hover_text(name)
+    .accessible_name(name)
 }
 
 /// The large buttons of the bottom bar.
@@ -324,7 +328,9 @@ pub(crate) fn speed_graph(ui: &mut Ui, samples: &[(f32, f32)], label: &str) {
 /// Buttons aligned to the right, in reading order.
 pub(crate) fn footer<R>(ui: &mut Ui, content: impl FnOnce(&mut Ui) -> R) -> R {
     ui.add_space(6.0);
-    ui.with_layout(Layout::right_to_left(Align::Center), content)
+    // A plain right-to-left layout would take all the height that is left.
+    let size = vec2(ui.available_width(), 28.0);
+    ui.allocate_ui_with_layout(size, Layout::right_to_left(Align::Center), content)
         .inner
 }
 

@@ -272,7 +272,7 @@ impl Rustodin {
         let mut clicked = None;
         let mut copy = None;
         ui.spacing_mut().item_spacing.y = 2.0;
-        ScrollArea::both()
+        ScrollArea::vertical()
             .auto_shrink(false)
             .stick_to_bottom(self.log.follow)
             .show_rows(ui, height, self.log.shown.len(), |ui, range| {
@@ -290,7 +290,7 @@ impl Rustodin {
                         .selected
                         .as_ref()
                         .is_some_and(|s| Arc::ptr_eq(s, record));
-                    let response = ui.add(Label::new(job).extend().sense(Sense::click()));
+                    let response = ui.add(Label::new(job).truncate().sense(Sense::click()));
                     if active {
                         let back = ui.visuals().selection.bg_fill.gamma_multiply(0.35);
                         ui.painter()
@@ -318,7 +318,7 @@ impl Rustodin {
         }
     }
 
-    /// The whole selected record, wrapped, since lines can be long.
+    /// The whole selected record, since the list shortens long lines.
     fn log_details(&mut self, ui: &mut Ui) {
         let lang = self.lang;
         let Some(record) = self.log.selected.clone() else {

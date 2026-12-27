@@ -78,14 +78,7 @@ impl Rustodin {
             status_field(ui, unit * 2.2, lang.t("gui.strip.status"), tone, mark, text)
                 .on_hover_text(lang.t(state.key()));
 
-            let fraction =
-                self.progress
-                    .as_ref()
-                    .and_then(|p| p.fraction())
-                    .unwrap_or(match state {
-                        AppState::Completed => 1.0,
-                        _ => 0.0,
-                    });
+            let fraction = self.fraction();
             let percent = format!("{:.0}%", (fraction * 100.0).floor());
             let tone = if state == AppState::Completed {
                 Tone::Green

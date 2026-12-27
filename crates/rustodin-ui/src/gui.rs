@@ -120,6 +120,16 @@ impl Rustodin {
         self.snapshot.state
     }
 
+    /// How much of the current operation is done, from 0 to 1.
+    #[must_use]
+    pub fn fraction(&self) -> f32 {
+        let running = self.progress.as_ref().and_then(|p| p.fraction());
+        running.unwrap_or(match self.state() {
+            AppState::Completed => 1.0,
+            _ => 0.0,
+        })
+    }
+
     #[must_use]
     pub fn snapshot(&self) -> &Snapshot {
         &self.snapshot

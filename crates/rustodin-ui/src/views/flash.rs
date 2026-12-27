@@ -43,6 +43,9 @@ pub(crate) const fn step_look(outcome: StepOutcome) -> (Tone, &'static str) {
     }
 }
 
+/// Height of a slot.
+const ROW: f32 = 26.0;
+
 impl Rustodin {
     pub(crate) fn flash_page(&mut self, ui: &mut Ui) {
         let snapshot = Arc::clone(&self.snapshot);
@@ -165,8 +168,10 @@ impl Rustodin {
         let busy = snapshot.state.is_busy();
         group(ui, lang.t("gui.slots.title"), |ui| {
             ui.add_enabled_ui(!busy, |ui| {
+                // Measured once, so that no row can push the next one wider.
+                let width = ui.available_width();
                 for slot in Slot::ALL {
-                    self.slot_row(ui, snapshot, slot);
+                    self.slot_row(ui, width, snapshot, slot);
                 }
                 ui.horizontal_wrapped(|ui| {
                     let files = format!("{} {}", icon::FOLDER, lang.t("gui.slots.open_files"));
@@ -195,11 +200,12 @@ impl Rustodin {
         });
     }
 
-    fn slot_row(&mut self, ui: &mut Ui, snapshot: &Snapshot, slot: Slot) {
+    fn slot_row(&mut self, ui: &mut Ui, width: f32, snapshot: &Snapshot, slot: Slot) {
         let lang = self.lang;
         ui.horizontal(|ui| {
+            ui.spacing_mut().interact_size.y = ROW;
             let view = snapshot.slot(slot);
-            let button = Button::new(bold(slot.label())).min_size(vec2(88.0, 26.0));
+            let button = Button::new(bold(slot.label())).min_size(vec2(88.0, ROW));
             let hint = lang.t(slot_hint(slot));
             if ui.add(button).on_hover_text(hint).clicked() {
                 self.files.ask(Purpose::Assign(slot));
@@ -211,9 +217,9 @@ impl Rustodin {
                 .filter(|(s, _)| *s == slot)
                 .collect();
             let gap = ui.spacing().item_spacing.x;
-            let mut width = ui.available_width();
+            let mut width = width - 88.0 - gap;
             if view.is_some() {
-                width -= 26.0 + gap;
+                width -= ROW + gap;
             }
             if !others.is_empty() {
                 width -= 34.0 + gap;
@@ -261,10 +267,11 @@ impl Rustodin {
             .fill(ui.visuals().extreme_bg_color)
             .stroke(stroke)
             .corner_radius(3.0)
-            .inner_margin(vec2(7.0, 4.0))
+            .inner_margin(vec2(7.0, 3.0))
             .show(ui, |ui| {
                 ui.set_width(width - 16.0);
-                ui.set_height(17.0);
+                ui.set_height(ROW - 8.0);
+                ui.spacing_mut().interact_size.y = ROW - 8.0;
                 ui.horizontal(|ui| {
                     let Some(view) = view else {
                         ui.weak(lang.t("gui.slots.empty"));
@@ -303,7 +310,11 @@ impl Rustodin {
                         match snapshot.firmware_fact(*fact) {
                             Some(value) => {
                                 ui.horizontal(|ui| {
-                                    ui.label(&value.value);
+                                    let room = ui.available_width() - 18.0;
+                                    ui.scope(|ui| {
+                                        ui.set_max_width(room);
+                                        truncated(ui, value.value.as_str(), &value.value);
+                                    });
                                     origin(ui, lang, value);
                                 });
                             }
