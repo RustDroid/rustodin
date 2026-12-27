@@ -151,10 +151,9 @@ impl Pit {
         if data.len() < end {
             return Err(PitError::Truncated { needed: end, found: data.len() });
         }
-        let entries = data[HEADER_LEN..end]
-            .chunks_exact(ENTRY_LEN)
-            .map(parse_entry)
-            .collect::<Result<Vec<_>, _>>()?;
+        let (raw_entries, _) = data[HEADER_LEN..end].as_chunks::<ENTRY_LEN>();
+        let entries =
+            raw_entries.iter().map(|raw| parse_entry(raw)).collect::<Result<Vec<_>, _>>()?;
         Ok(Self {
             version: detect_version(&entries),
             gang_name: c_string(&data[8..16]),

@@ -1,0 +1,392 @@
+# Error code explanations. ERRORS.md is generated from this file with:
+# python3 scripts/errors.py
+
+["USB-001"]
+name = "No Samsung device found"
+what = "The computer does not see any Samsung device over USB."
+causes = ["A cable that only charges and carries no data", "Device turned off or charging", "Faulty USB port"]
+fixes = ["Use a data cable, preferably the original one", "Connect directly to the computer, without a hub", "Turn the device on or enter Download Mode"]
+
+["USB-002"]
+name = "Device disconnected"
+what = "The USB connection dropped during the operation."
+causes = ["Loose or damaged cable", "The device restarted or ran out of battery", "Unstable hub or USB port"]
+fixes = ["Try another cable and USB port", "Connect directly to the computer", "If a flash was in progress, follow the recovery guide before trying again"]
+
+["USB-003"]
+name = "The device stopped answering"
+what = "The device is still connected but did not answer in the expected time."
+causes = ["Download Mode froze", "Unstable USB connection", "The device behaves in a way this version does not know yet"]
+fixes = ["Restart the device and enter Download Mode again", "Try another cable and USB port", "Create a support report if the error persists"]
+
+["USB-004"]
+name = "Download Mode interface not found"
+what = "The Samsung device is connected but does not offer the USB interface used for flashing."
+causes = ["The device is running Android or Recovery", "The Download Mode warning screen is still waiting for confirmation"]
+fixes = ["Enter Download Mode", "On the warning screen, press Volume Up to continue"]
+
+["USB-005"]
+name = "USB transfer error"
+what = "The operating system reported a failure while sending or receiving data."
+causes = ["Poor contact in the cable or port", "Problem with the USB driver"]
+fixes = ["Try another cable and USB port", "Reconnect the device", "Check the driver in the guide"]
+
+["USB-006"]
+name = "More than one device connected"
+what = "Several devices are in Download Mode. Rustodin flashes one at a time and does not choose for you."
+causes = ["Two or more Samsung devices connected"]
+fixes = ["Leave only the device you want to use connected"]
+
+["USB-007"]
+name = "Unstable USB connection"
+what = "The device disconnected several times in a short period. Flashing like this is risky."
+causes = ["Damaged cable", "Loose USB port", "Hub without enough power"]
+fixes = ["Replace the cable", "Use another port, directly on the computer", "Continue only when the connection is stable"]
+
+["DRV-001"]
+name = "No permission to access USB"
+what = "The system denied access to the device."
+causes = ["On Linux, the udev rules are missing", "Another program is using the device"]
+fixes = ["On Linux, install the udev rules from the installation guide and reconnect the device", "Close other flashing programs"]
+
+["DRV-002"]
+name = "USB driver missing"
+what = "Windows sees the device but no compatible driver is installed."
+causes = ["The Samsung USB driver is not installed", "Windows installed a generic driver"]
+fixes = ["Install the official Samsung USB driver", "Reconnect the device after installing it"]
+
+["DRV-003"]
+name = "Device in use by another program"
+what = "Another program has the device open."
+causes = ["Odin, Heimdall, Smart Switch or Kies is running", "Another Rustodin window is open"]
+fixes = ["Close the other programs", "Reconnect the device"]
+
+["DRV-004"]
+name = "Unsupported driver"
+what = "The installed driver does not let Rustodin talk to the device."
+causes = ["Another tool replaced the driver"]
+fixes = ["See in the guide which drivers work on each system", "Reinstall the official Samsung USB driver"]
+
+["FW-001"]
+name = "File not recognized"
+what = "The contents do not match any known firmware format."
+causes = ["The file is not firmware", "The download was interrupted", "The file is still packed in an unsupported format such as RAR or 7z"]
+fixes = ["Extract the file before loading it", "Download the firmware again", "Use .tar, .tar.md5 or .zip files"]
+
+["FW-002"]
+name = "Damaged package"
+what = "The internal structure of the file is wrong."
+causes = ["Incomplete download", "Error while copying or extracting the file", "Disk problem"]
+fixes = ["Download the firmware again", "Extract the file again on another disk"]
+
+["FW-003"]
+name = "Checksum mismatch"
+what = "The computed MD5 does not match the one stored in the file. It changed after it was created."
+causes = ["Incomplete or corrupted download", "The file was modified", "Disk or memory problem"]
+fixes = ["Download the firmware again", "Do not flash this file"]
+
+["FW-004"]
+name = "Dangerous file name in the package"
+what = "The package contains a name that tries to leave the destination folder, a link or an invalid name. Official firmware has none of these."
+causes = ["The file was modified, possibly with bad intentions"]
+fixes = ["Discard the file", "Download the firmware from a trusted source"]
+
+["FW-005"]
+name = "Safety limit exceeded"
+what = "The file declares sizes or counts far above what real firmware uses."
+causes = ["Damaged file", "File made to crash programs"]
+fixes = ["Download the firmware again from a trusted source"]
+
+["FW-006"]
+name = "Invalid LZ4 data"
+what = "A compressed image inside the package could not be decompressed."
+causes = ["Corrupted download", "The package was rebuilt incorrectly"]
+fixes = ["Download the firmware again"]
+
+["FW-007"]
+name = "Invalid sparse image"
+what = "The block table of a sparse image is not coherent."
+causes = ["Corrupted download", "The image was modified incorrectly"]
+fixes = ["Download the firmware again"]
+
+["FW-008"]
+name = "Incomplete file"
+what = "The file ends earlier than expected."
+causes = ["The download was interrupted", "The disk filled up while extracting"]
+fixes = ["Download the firmware again", "Check the free space before extracting"]
+
+["FW-009"]
+name = "Password-protected file"
+what = "The ZIP is encrypted. Rustodin does not ask for or break passwords."
+causes = ["The download site protected the file"]
+fixes = ["Extract it with the password provided by the site and load the extracted files"]
+
+["FW-010"]
+name = "Files from different firmware"
+what = "The selected files are for different models."
+causes = ["Files from two downloads were mixed"]
+fixes = ["Use BL, AP, CP and CSC from the same download"]
+
+["FW-011"]
+name = "File without a checksum"
+what = "The package carries no MD5, so there is no way to confirm that it arrived intact."
+causes = ["Plain .tar file instead of .tar.md5"]
+fixes = ["Prefer the original .tar.md5 file", "Compare the SHA-256 with the one published by the source, if any"]
+
+["FW-012"]
+name = "Empty image"
+what = "One of the images in the package has no contents."
+causes = ["Package built incorrectly", "Damaged file"]
+fixes = ["Download the firmware again"]
+
+["FW-MODEL-001"]
+name = "Firmware for another model"
+what = "The firmware was made for a different model than the connected device. Equal commercial names do not guarantee compatibility."
+causes = ["Firmware downloaded for another variant, such as SM-S918U instead of SM-S918B", "Wrong device connected"]
+fixes = ["Check the exact model in Settings, About phone", "Download the firmware for that model"]
+
+["FW-BOOT-001"]
+name = "Unknown bootloader revision"
+what = "The bootloader revision of the device could not be compared with the firmware."
+causes = ["The device is in Download Mode, which does not report the installed version", "The firmware does not follow the known naming pattern"]
+fixes = ["Connect the device with Android running and USB debugging on to identify it", "Check the version in Settings, About phone, Software information"]
+
+["FW-BOOT-002"]
+name = "Bootloader older than the installed one"
+what = "The firmware has a lower bootloader revision than the device. The device refuses this kind of downgrade, and trying it can leave it unable to start."
+causes = ["The firmware is older than the installed one"]
+fixes = ["Use firmware with an equal or higher revision", "Check the fifth character from the end of the version"]
+
+["FW-CSC-001"]
+name = "Different region"
+what = "The CSC of the firmware does not match what the device reports."
+causes = ["Firmware for another region or carrier"]
+fixes = ["Use firmware for the same region", "If the change is intended, be aware that carrier features may change and data may be erased"]
+
+["FW-DATA-001"]
+name = "The data on the device will be erased"
+what = "The selected CSC or USERDATA package normally restores the device to its factory state."
+causes = ["CSC was chosen instead of HOME_CSC", "A USERDATA file was selected"]
+fixes = ["Make a backup first", "To keep data during an update, use HOME_CSC"]
+
+["PIT-001"]
+name = "Invalid partition table"
+what = "The data received is not a PIT."
+causes = ["Wrong file", "Communication failure"]
+fixes = ["Restart the device in Download Mode and try again"]
+
+["PIT-002"]
+name = "Incomplete partition table"
+what = "The PIT ends earlier than expected."
+causes = ["Communication failure", "Damaged file"]
+fixes = ["Restart the device in Download Mode and try again", "Replace the USB cable"]
+
+["PIT-003"]
+name = "Partition table out of bounds"
+what = "The table declares more partitions than any known device."
+causes = ["Corrupted data", "File made to crash programs"]
+fixes = ["Do not use this file", "Restart the device in Download Mode"]
+
+["PIT-004"]
+name = "Failed to read the partition table"
+what = "The device reported an impossible table size."
+causes = ["A reply not yet known for this device generation", "Communication failure"]
+fixes = ["Restart the device in Download Mode and try again", "Send a compatibility report"]
+
+["PIT-005"]
+name = "Image without a matching partition"
+what = "The firmware contains a file that has no place in the partition table of the device. Flashing was blocked, because guessing the destination could damage the device."
+causes = ["Firmware for another model", "Modified package"]
+fixes = ["Check that the firmware is for the exact model", "Use the original package"]
+
+["PIT-006"]
+name = "Image larger than the partition"
+what = "An image in the firmware does not fit its destination."
+causes = ["Firmware for another model or capacity", "Modified package"]
+fixes = ["Check that the firmware is for the exact model"]
+
+["PIT-007"]
+name = "Different partition tables"
+what = "The table in the firmware is not the same as the one on the device. Installing this firmware may require repartitioning, which Rustodin does not do."
+causes = ["Firmware from another major version", "Firmware for another storage capacity"]
+fixes = ["Check that the firmware is for the exact model", "Use the official tool or a repair service if repartitioning is needed"]
+
+["IO-001"]
+name = "Failed to read a file"
+what = "The system could not read the file."
+causes = ["The file was moved or deleted", "Missing read permission", "Disk problem"]
+fixes = ["Check that the file exists and can be opened", "Copy the file to the computer's disk"]
+
+["IO-002"]
+name = "Failed to write a file"
+what = "The system could not save the file on the computer."
+causes = ["Missing permission in the folder", "Another file with the same name exists", "Read-only disk"]
+fixes = ["Choose another folder"]
+
+["IO-003"]
+name = "Not enough disk space"
+what = "There is not enough free space to extract the firmware."
+causes = ["Disk almost full"]
+fixes = ["Free some space", "Choose a folder on another disk"]
+
+["IO-004"]
+name = "The file changed after the analysis"
+what = "The file was edited or replaced after it was checked, so the analysis no longer applies."
+causes = ["Another program modified the file", "A download was still in progress"]
+fixes = ["Wait for the download to finish", "Analyze the firmware again"]
+
+["DEV-001"]
+name = "The device did not accept the connection"
+what = "The device is in Download Mode but did not answer the start of the session as expected."
+causes = ["A previous session was already closed", "The warning screen is still waiting for confirmation", "Device generation not supported yet"]
+fixes = ["Restart the device and enter Download Mode again", "Confirm the warning screen with Volume Up"]
+
+["DEV-002"]
+name = "Unexpected reply from the device"
+what = "The device answered something Rustodin does not recognize. The operation stopped instead of guessing."
+causes = ["Device generation not supported yet", "Communication failure"]
+fixes = ["Restart the device in Download Mode and try again", "Create a support report"]
+
+["DEV-003"]
+name = "The device is not in Download Mode"
+what = "This operation only works in Download Mode."
+causes = ["The device is running Android or Recovery"]
+fixes = ["Enter Download Mode from Device Tools or with the device buttons"]
+
+["DEV-004"]
+name = "Unknown device model"
+what = "Rustodin could not confirm the connected model."
+causes = ["In Download Mode, many devices do not report their model", "USB debugging is off"]
+fixes = ["Identify the device with Android running and USB debugging on before entering Download Mode"]
+
+["DEV-005"]
+name = "Low battery"
+what = "The battery is below the level recommended for flashing."
+causes = ["Little charge left"]
+fixes = ["Charge to at least 50%"]
+
+["DEV-006"]
+name = "Locked bootloader"
+what = "The bootloader is locked, so the device refuses images that Samsung did not sign."
+causes = ["The official unlock was not done", "The manufacturer or carrier does not allow unlocking this model"]
+fixes = ["Use official firmware", "Read in the guide what the official unlock requires and what it erases"]
+
+["ADB-001"]
+name = "ADB server unavailable"
+what = "Rustodin did not find the ADB server on this computer."
+causes = ["ADB is installed but was not started", "Another program uses port 5037"]
+fixes = ["Click Start ADB in Device Tools", "Without ADB, automatic identification does not work, but firmware analysis does"]
+
+["ADB-002"]
+name = "Computer not authorized"
+what = "The device is waiting for you to authorize USB debugging."
+causes = ["The authorization was not accepted on the device screen yet"]
+fixes = ["Unlock the screen and accept the authorization", "If the prompt does not appear, reconnect the cable"]
+
+["ADB-003"]
+name = "Device offline in ADB"
+what = "ADB sees the device but cannot talk to it."
+causes = ["The device is restarting", "Unstable USB connection"]
+fixes = ["Reconnect the cable", "Turn USB debugging off and on"]
+
+["ADB-004"]
+name = "ADB command refused"
+what = "The device did not run the command."
+causes = ["The device left the required mode", "This Android version does not offer the function"]
+fixes = ["Reconnect the device and try again"]
+
+["ADB-005"]
+name = "ADB not installed"
+what = "The adb program was not found on this computer."
+causes = ["The Android platform tools are not installed"]
+fixes = ["Install Android platform-tools", "Without ADB, you can still enter the model by hand"]
+
+["FLASH-001"]
+name = "Flash refused by the device"
+what = "The device refused a command during the flash."
+causes = ["Incompatible firmware", "Bootloader newer than the firmware", "Image not allowed on this device"]
+fixes = ["Read the message on the device screen", "Follow the recovery guide with the right firmware"]
+
+["FLASH-002"]
+name = "The device could not write"
+what = "The device reported an error while erasing or writing its storage."
+causes = ["Image larger than the partition", "Faulty device storage"]
+fixes = ["Check the firmware", "If the error persists with the right firmware, contact a repair service"]
+
+["FLASH-003"]
+name = "Image rejected by authentication"
+what = "The device did not accept the signature of an image."
+causes = ["Modified image with a locked bootloader", "Bootloader older than allowed", "Firmware for another model"]
+fixes = ["Use the official firmware for the exact model", "Follow the recovery guide"]
+
+["FLASH-004"]
+name = "Size refused by the device"
+what = "The device reported that the image does not fit its destination."
+causes = ["Firmware for another model or capacity"]
+fixes = ["Check the model and follow the recovery guide with the right firmware"]
+
+["FLASH-005"]
+name = "Wrong block sequence"
+what = "The device confirmed a different block than the one sent. The flash stopped so that no data would be written in the wrong place."
+causes = ["USB communication failure"]
+fixes = ["Try another cable and USB port", "Follow the recovery guide"]
+
+["FLASH-006"]
+name = "Flash interrupted"
+what = "The flash stopped before the end. The device may not start until a complete firmware is flashed."
+causes = ["Cable disconnected", "Power loss on the computer or the device"]
+fixes = ["Do not turn the device off if it still shows progress", "Enter Download Mode again and flash complete, correct firmware"]
+
+["FLASH-007"]
+name = "Failed to read the image during the flash"
+what = "The computer could not read the firmware to the end while flashing."
+causes = ["Disk removed or faulty", "The file was changed"]
+fixes = ["Copy the firmware to the internal disk and check it again", "Follow the recovery guide"]
+
+["FLASH-008"]
+name = "The device did not confirm the restart"
+what = "Every image was confirmed, but the device did not answer the restart request."
+causes = ["Some devices restart before answering"]
+fixes = ["Wait a minute", "If nothing happens, hold Volume Down and the Side button until it restarts"]
+
+["SEC-001"]
+name = "Flashing not authorized"
+what = "Writing to physical devices requires you to turn on the experimental feature and confirm the operation."
+causes = ["The experimental feature is off", "The confirmation was not given"]
+fixes = ["Use the simulator to learn the process", "Read the risks in Settings before turning it on"]
+
+["SEC-002"]
+name = "Operation blocked for safety"
+what = "The analysis found a problem that could damage the device."
+causes = ["Incompatible firmware", "Damaged file"]
+fixes = ["See the reason in the compatibility report", "Use the right firmware"]
+
+["SYS-001"]
+name = "Operation not allowed now"
+what = "The program is in a state that does not allow this action."
+causes = ["Another operation is running"]
+fixes = ["Wait for the current operation to finish"]
+
+["SYS-002"]
+name = "Internal error"
+what = "Rustodin met a situation that should not happen."
+causes = ["A defect in the program"]
+fixes = ["Create a support report and open an issue"]
+
+["SYS-003"]
+name = "Operation cancelled"
+what = "You cancelled the operation. Nothing was written to the device."
+causes = ["Cancelled by the user"]
+fixes = ["Start again whenever you want"]
+
+["CFG-001"]
+name = "Unreadable settings"
+what = "The settings file is damaged. Rustodin uses the defaults and keeps a copy of the old file."
+causes = ["The file was edited incorrectly", "The program was closed while saving"]
+fixes = ["Set your preferences again in Settings"]
+
+["CFG-002"]
+name = "Could not save the settings"
+what = "The changes apply now but will be lost when the program closes."
+causes = ["Missing permission in the folder", "Disk full"]
+fixes = ["Check the free space and the permissions"]

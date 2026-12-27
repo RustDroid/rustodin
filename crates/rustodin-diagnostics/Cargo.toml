@@ -1,0 +1,20 @@
+[package]
+name = "rustodin-diagnostics"
+description = "Error catalog, explanations and support reports"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+chrono.workspace = true
+rustodin-core.workspace = true
+rustodin-firmware.workspace = true
+rustodin-pit.workspace = true
+rustodin-protocol.workspace = true
+serde.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true

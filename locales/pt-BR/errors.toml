@@ -1,0 +1,392 @@
+# Explicações dos códigos de erro. ERRORS.md é gerado a partir da versão em
+# inglês com: python3 scripts/errors.py
+
+["USB-001"]
+name = "Nenhum aparelho Samsung encontrado"
+what = "O computador não vê nenhum aparelho Samsung na USB."
+causes = ["Cabo que só carrega e não transmite dados", "Aparelho desligado ou carregando", "Porta USB com defeito"]
+fixes = ["Use um cabo de dados, de preferência o original", "Conecte direto no computador, sem hub", "Ligue o aparelho ou entre no Download Mode"]
+
+["USB-002"]
+name = "Aparelho desconectado"
+what = "A conexão USB caiu durante a operação."
+causes = ["Cabo solto ou danificado", "O aparelho reiniciou ou ficou sem bateria", "Hub ou porta USB instável"]
+fixes = ["Troque o cabo e a porta USB", "Conecte direto no computador", "Se uma gravação estava em andamento, siga o guia de recuperação antes de tentar de novo"]
+
+["USB-003"]
+name = "O aparelho parou de responder"
+what = "O aparelho continua conectado, mas não respondeu dentro do tempo esperado."
+causes = ["O Download Mode travou", "Conexão USB instável", "O aparelho usa um comportamento que esta versão ainda não conhece"]
+fixes = ["Reinicie o aparelho e entre no Download Mode de novo", "Troque o cabo e a porta USB", "Gere um relatório de suporte se o erro se repetir"]
+
+["USB-004"]
+name = "Interface de Download Mode não encontrada"
+what = "O aparelho Samsung está conectado, mas não oferece a interface USB usada para gravação."
+causes = ["O aparelho está ligado no Android ou no Recovery", "A tela de aviso do Download Mode ainda aguarda confirmação"]
+fixes = ["Entre no Download Mode", "Na tela de aviso, pressione Volume + para continuar"]
+
+["USB-005"]
+name = "Erro na transferência USB"
+what = "O sistema operacional informou uma falha ao enviar ou receber dados."
+causes = ["Cabo ou porta com mau contato", "Driver USB com problema"]
+fixes = ["Troque o cabo e a porta USB", "Reconecte o aparelho", "Confira o driver no guia"]
+
+["USB-006"]
+name = "Mais de um aparelho conectado"
+what = "Há vários aparelhos em Download Mode. O Rustodin grava em um por vez e não escolhe por você."
+causes = ["Dois ou mais aparelhos Samsung conectados"]
+fixes = ["Deixe conectado somente o aparelho que será usado"]
+
+["USB-007"]
+name = "Conexão USB instável"
+what = "O aparelho se desconectou várias vezes em pouco tempo. Gravar assim é arriscado."
+causes = ["Cabo danificado", "Porta USB frouxa", "Hub sem energia suficiente"]
+fixes = ["Troque o cabo", "Use outra porta, direto no computador", "Só continue quando a conexão ficar estável"]
+
+["DRV-001"]
+name = "Sem permissão para acessar o USB"
+what = "O sistema bloqueou o acesso ao aparelho."
+causes = ["No Linux, faltam as regras udev", "Outro programa está usando o aparelho"]
+fixes = ["No Linux, instale as regras udev do guia de instalação e reconecte o aparelho", "Feche outros programas de gravação"]
+
+["DRV-002"]
+name = "Driver USB ausente"
+what = "O Windows vê o aparelho, mas nenhum driver compatível está instalado."
+causes = ["O driver USB da Samsung não está instalado", "O Windows instalou um driver genérico"]
+fixes = ["Instale o driver USB oficial da Samsung", "Reconecte o aparelho depois da instalação"]
+
+["DRV-003"]
+name = "Aparelho em uso por outro programa"
+what = "Outro programa está com o aparelho aberto."
+causes = ["Odin, Heimdall, Smart Switch ou Kies em execução", "Outra janela do Rustodin aberta"]
+fixes = ["Feche os outros programas", "Reconecte o aparelho"]
+
+["DRV-004"]
+name = "Driver não suportado"
+what = "O driver instalado não permite que o Rustodin converse com o aparelho."
+causes = ["O driver foi trocado por outra ferramenta"]
+fixes = ["Veja no guia quais drivers funcionam em cada sistema", "Reinstale o driver USB oficial da Samsung"]
+
+["FW-001"]
+name = "Arquivo não reconhecido"
+what = "O conteúdo não corresponde a nenhum formato de firmware conhecido."
+causes = ["O arquivo não é um firmware", "O download foi interrompido", "O arquivo ainda está compactado em um formato não suportado, como RAR ou 7z"]
+fixes = ["Extraia o arquivo antes de carregar", "Baixe o firmware novamente", "Use arquivos .tar, .tar.md5 ou .zip"]
+
+["FW-002"]
+name = "Pacote danificado"
+what = "A estrutura interna do arquivo está incorreta."
+causes = ["Download incompleto", "Erro ao copiar ou extrair o arquivo", "Problema no disco"]
+fixes = ["Baixe o firmware novamente", "Extraia o arquivo outra vez em outro disco"]
+
+["FW-003"]
+name = "Soma de verificação diferente"
+what = "O MD5 calculado não corresponde ao gravado no arquivo. Ele mudou depois de ser criado."
+causes = ["Download incompleto ou corrompido", "O arquivo foi modificado", "Problema no disco ou na memória"]
+fixes = ["Baixe o firmware novamente", "Não grave este arquivo"]
+
+["FW-004"]
+name = "Nome de arquivo perigoso no pacote"
+what = "O pacote contém um nome que tenta sair da pasta de destino, um link ou um nome inválido. Firmwares oficiais não têm isso."
+causes = ["O arquivo foi modificado, talvez com má intenção"]
+fixes = ["Descarte o arquivo", "Baixe o firmware de uma fonte confiável"]
+
+["FW-005"]
+name = "Limite de segurança ultrapassado"
+what = "O arquivo declara tamanhos ou quantidades muito acima do que um firmware real usa."
+causes = ["Arquivo danificado", "Arquivo criado para travar programas"]
+fixes = ["Baixe o firmware novamente de uma fonte confiável"]
+
+["FW-006"]
+name = "Dados LZ4 inválidos"
+what = "Uma imagem compactada dentro do pacote não pôde ser descompactada."
+causes = ["Download corrompido", "O pacote foi remontado de forma incorreta"]
+fixes = ["Baixe o firmware novamente"]
+
+["FW-007"]
+name = "Imagem sparse inválida"
+what = "A tabela de blocos de uma imagem sparse não é coerente."
+causes = ["Download corrompido", "A imagem foi modificada de forma incorreta"]
+fixes = ["Baixe o firmware novamente"]
+
+["FW-008"]
+name = "Arquivo incompleto"
+what = "O arquivo termina antes do esperado."
+causes = ["O download foi interrompido", "Faltou espaço ao extrair"]
+fixes = ["Baixe o firmware novamente", "Confira o espaço livre antes de extrair"]
+
+["FW-009"]
+name = "Arquivo protegido por senha"
+what = "O ZIP está criptografado. O Rustodin não pede nem quebra senhas."
+causes = ["O site de download protegeu o arquivo"]
+fixes = ["Extraia o arquivo com a senha fornecida pelo site e carregue os arquivos extraídos"]
+
+["FW-010"]
+name = "Arquivos de firmwares diferentes"
+what = "Os arquivos selecionados são de modelos diferentes."
+causes = ["Arquivos de dois downloads foram misturados"]
+fixes = ["Use BL, AP, CP e CSC do mesmo download"]
+
+["FW-011"]
+name = "Arquivo sem soma de verificação"
+what = "O pacote não traz MD5, então não é possível confirmar que chegou inteiro."
+causes = ["Arquivo .tar comum em vez de .tar.md5"]
+fixes = ["Prefira o arquivo .tar.md5 original", "Compare o SHA-256 com o publicado pela fonte, se houver"]
+
+["FW-012"]
+name = "Imagem vazia"
+what = "Uma das imagens do pacote não tem conteúdo."
+causes = ["Pacote montado de forma incorreta", "Arquivo danificado"]
+fixes = ["Baixe o firmware novamente"]
+
+["FW-MODEL-001"]
+name = "Firmware de outro modelo"
+what = "O firmware foi feito para um modelo diferente do aparelho conectado. Nomes comerciais iguais não garantem compatibilidade."
+causes = ["Firmware baixado para outra variante, como SM-S918U em vez de SM-S918B", "Aparelho errado conectado"]
+fixes = ["Confira o modelo exato em Configurações, Sobre o telefone", "Baixe o firmware desse modelo"]
+
+["FW-BOOT-001"]
+name = "Revisão do bootloader desconhecida"
+what = "Não foi possível comparar a revisão do bootloader do aparelho com a do firmware."
+causes = ["O aparelho está em Download Mode, que não informa a versão instalada", "O firmware não segue o padrão de nomes conhecido"]
+fixes = ["Conecte o aparelho com o Android ligado e a depuração USB ativa para identificar", "Confira a versão em Configurações, Sobre o telefone, Informações do software"]
+
+["FW-BOOT-002"]
+name = "Bootloader mais antigo que o instalado"
+what = "O firmware tem uma revisão de bootloader menor que a do aparelho. O aparelho recusa esse tipo de downgrade, e a tentativa pode deixá-lo sem iniciar."
+causes = ["O firmware é mais antigo que o instalado"]
+fixes = ["Use um firmware com revisão igual ou maior", "Confira o quinto caractere a partir do fim da versão"]
+
+["FW-CSC-001"]
+name = "Região diferente"
+what = "O CSC do firmware não corresponde ao que o aparelho informa."
+causes = ["Firmware de outra região ou operadora"]
+fixes = ["Use o firmware da mesma região", "Se a troca for intencional, saiba que recursos da operadora podem mudar e que os dados podem ser apagados"]
+
+["FW-DATA-001"]
+name = "Os dados do aparelho serão apagados"
+what = "O pacote CSC ou USERDATA selecionado normalmente restaura o aparelho para o estado de fábrica."
+causes = ["Foi escolhido CSC em vez de HOME_CSC", "Foi selecionado um arquivo USERDATA"]
+fixes = ["Faça backup antes", "Para manter os dados em uma atualização, use HOME_CSC"]
+
+["PIT-001"]
+name = "Tabela de partições inválida"
+what = "Os dados recebidos não são uma tabela PIT."
+causes = ["Arquivo errado", "Falha de comunicação"]
+fixes = ["Reinicie o aparelho no Download Mode e tente de novo"]
+
+["PIT-002"]
+name = "Tabela de partições incompleta"
+what = "A tabela PIT termina antes do esperado."
+causes = ["Falha de comunicação", "Arquivo danificado"]
+fixes = ["Reinicie o aparelho no Download Mode e tente de novo", "Troque o cabo USB"]
+
+["PIT-003"]
+name = "Tabela de partições fora dos limites"
+what = "A tabela declara mais partições do que qualquer aparelho conhecido."
+causes = ["Dados corrompidos", "Arquivo criado para travar programas"]
+fixes = ["Não use este arquivo", "Reinicie o aparelho no Download Mode"]
+
+["PIT-004"]
+name = "Falha ao ler a tabela de partições"
+what = "O aparelho informou um tamanho de tabela impossível."
+causes = ["Resposta ainda não conhecida desta geração de aparelho", "Falha de comunicação"]
+fixes = ["Reinicie o aparelho no Download Mode e tente de novo", "Envie um relatório de compatibilidade"]
+
+["PIT-005"]
+name = "Imagem sem partição correspondente"
+what = "O firmware contém um arquivo que não tem lugar na tabela de partições do aparelho. A gravação foi bloqueada, porque adivinhar o destino pode danificar o aparelho."
+causes = ["Firmware de outro modelo", "Pacote modificado"]
+fixes = ["Confira se o firmware é do modelo exato", "Use o pacote original"]
+
+["PIT-006"]
+name = "Imagem maior que a partição"
+what = "Uma imagem do firmware não cabe na partição de destino."
+causes = ["Firmware de outro modelo ou de outra capacidade", "Pacote modificado"]
+fixes = ["Confira se o firmware é do modelo exato"]
+
+["PIT-007"]
+name = "Tabelas de partições diferentes"
+what = "A tabela do firmware não é igual à do aparelho. Instalar esse firmware pode exigir reparticionamento, que o Rustodin não faz."
+causes = ["Firmware de outra versão importante", "Firmware de outra capacidade de armazenamento"]
+fixes = ["Confira se o firmware é do modelo exato", "Use a ferramenta oficial ou uma assistência se o reparticionamento for necessário"]
+
+["IO-001"]
+name = "Falha ao ler arquivo"
+what = "O sistema não conseguiu ler o arquivo."
+causes = ["O arquivo foi movido ou apagado", "Falta permissão de leitura", "Problema no disco"]
+fixes = ["Confira se o arquivo existe e pode ser aberto", "Copie o arquivo para o disco do computador"]
+
+["IO-002"]
+name = "Falha ao gravar arquivo"
+what = "O sistema não conseguiu salvar o arquivo no computador."
+causes = ["Falta permissão na pasta", "Já existe outro arquivo com o mesmo nome", "Disco protegido contra gravação"]
+fixes = ["Escolha outra pasta"]
+
+["IO-003"]
+name = "Espaço insuficiente no disco"
+what = "Não há espaço livre suficiente para extrair o firmware."
+causes = ["Disco quase cheio"]
+fixes = ["Libere espaço", "Escolha uma pasta em outro disco"]
+
+["IO-004"]
+name = "O arquivo mudou depois da análise"
+what = "O arquivo foi alterado ou substituído depois de ser verificado, então a análise deixou de valer."
+causes = ["Outro programa modificou o arquivo", "Um download ainda estava em andamento"]
+fixes = ["Espere o download terminar", "Analise o firmware novamente"]
+
+["DEV-001"]
+name = "O aparelho não aceitou a conexão"
+what = "O aparelho está em Download Mode, mas não respondeu da forma esperada ao início da sessão."
+causes = ["Uma sessão anterior já foi encerrada", "A tela de aviso ainda aguarda confirmação", "Geração de aparelho ainda não suportada"]
+fixes = ["Reinicie o aparelho e entre no Download Mode de novo", "Confirme a tela de aviso com Volume +"]
+
+["DEV-002"]
+name = "Resposta inesperada do aparelho"
+what = "O aparelho respondeu algo que o Rustodin não reconhece. A operação parou, em vez de tentar adivinhar."
+causes = ["Geração de aparelho ainda não suportada", "Falha de comunicação"]
+fixes = ["Reinicie o aparelho no Download Mode e tente de novo", "Gere um relatório de suporte"]
+
+["DEV-003"]
+name = "O aparelho não está em Download Mode"
+what = "Esta operação só funciona no Download Mode."
+causes = ["O aparelho está ligado no Android ou no Recovery"]
+fixes = ["Entre no Download Mode pelas Ferramentas ou pelos botões do aparelho"]
+
+["DEV-004"]
+name = "Modelo do aparelho desconhecido"
+what = "O Rustodin não conseguiu confirmar o modelo conectado."
+causes = ["Em Download Mode, muitos aparelhos não informam o modelo", "A depuração USB está desligada"]
+fixes = ["Identifique o aparelho com o Android ligado e a depuração USB ativa antes de entrar no Download Mode"]
+
+["DEV-005"]
+name = "Bateria baixa"
+what = "A bateria está abaixo do recomendado para uma gravação."
+causes = ["Bateria com pouca carga"]
+fixes = ["Carregue até pelo menos 50%"]
+
+["DEV-006"]
+name = "Bootloader bloqueado"
+what = "O bootloader está bloqueado, então o aparelho recusa imagens que não sejam assinadas pela Samsung."
+causes = ["O desbloqueio oficial não foi feito", "O fabricante ou a operadora não permite o desbloqueio neste modelo"]
+fixes = ["Use firmware oficial", "Leia no guia o que o desbloqueio oficial exige e o que ele apaga"]
+
+["ADB-001"]
+name = "Servidor ADB indisponível"
+what = "O Rustodin não encontrou o servidor ADB neste computador."
+causes = ["O ADB está instalado, mas não foi iniciado", "Outro programa ocupa a porta 5037"]
+fixes = ["Clique em Iniciar ADB nas Ferramentas", "Sem ADB, a identificação automática não funciona, mas a análise de firmware sim"]
+
+["ADB-002"]
+name = "Computador não autorizado"
+what = "O aparelho aguarda que você autorize a depuração USB."
+causes = ["A autorização ainda não foi aceita na tela do aparelho"]
+fixes = ["Desbloqueie a tela e aceite a autorização", "Se o aviso não aparecer, reconecte o cabo"]
+
+["ADB-003"]
+name = "Aparelho offline no ADB"
+what = "O ADB vê o aparelho, mas não consegue conversar com ele."
+causes = ["O aparelho está reiniciando", "Conexão USB instável"]
+fixes = ["Reconecte o cabo", "Desligue e ligue a depuração USB"]
+
+["ADB-004"]
+name = "Comando ADB recusado"
+what = "O aparelho não executou o comando."
+causes = ["O aparelho saiu do modo necessário", "A versão do Android não oferece essa função"]
+fixes = ["Reconecte o aparelho e tente de novo"]
+
+["ADB-005"]
+name = "ADB não instalado"
+what = "O programa adb não foi encontrado neste computador."
+causes = ["As ferramentas de plataforma do Android não estão instaladas"]
+fixes = ["Instale o Android platform-tools", "Sem ADB, você ainda pode informar o modelo manualmente"]
+
+["FLASH-001"]
+name = "Gravação recusada pelo aparelho"
+what = "O aparelho recusou um comando durante a gravação."
+causes = ["Firmware incompatível", "Bootloader mais novo que o firmware", "Imagem não permitida neste aparelho"]
+fixes = ["Leia a mensagem na tela do aparelho", "Siga o guia de recuperação com o firmware correto"]
+
+["FLASH-002"]
+name = "O aparelho não conseguiu gravar"
+what = "O aparelho informou erro ao apagar ou gravar a memória."
+causes = ["Imagem maior que a partição", "Memória do aparelho com defeito"]
+fixes = ["Confira o firmware", "Se o erro se repetir com o firmware correto, procure uma assistência técnica"]
+
+["FLASH-003"]
+name = "Imagem recusada na autenticação"
+what = "O aparelho não aceitou a assinatura de uma imagem."
+causes = ["Imagem modificada com o bootloader bloqueado", "Bootloader mais antigo que o permitido", "Firmware de outro modelo"]
+fixes = ["Use o firmware oficial do modelo exato", "Siga o guia de recuperação"]
+
+["FLASH-004"]
+name = "Tamanho recusado pelo aparelho"
+what = "O aparelho informou que a imagem não cabe no destino."
+causes = ["Firmware de outro modelo ou capacidade"]
+fixes = ["Confira o modelo e siga o guia de recuperação com o firmware correto"]
+
+["FLASH-005"]
+name = "Sequência de blocos incorreta"
+what = "O aparelho confirmou um bloco diferente do que foi enviado. A gravação parou para não escrever dados fora do lugar."
+causes = ["Falha de comunicação USB"]
+fixes = ["Troque o cabo e a porta USB", "Siga o guia de recuperação"]
+
+["FLASH-006"]
+name = "Gravação interrompida"
+what = "A gravação parou antes do fim. O aparelho pode não iniciar até que um firmware completo seja gravado."
+causes = ["Cabo desconectado", "Falta de energia no computador ou no aparelho"]
+fixes = ["Não desligue o aparelho se ele ainda mostrar progresso", "Entre no Download Mode de novo e grave um firmware completo e correto"]
+
+["FLASH-007"]
+name = "Falha ao ler a imagem durante a gravação"
+what = "O computador não conseguiu ler o firmware até o fim enquanto gravava."
+causes = ["Disco removido ou com defeito", "O arquivo foi alterado"]
+fixes = ["Copie o firmware para o disco interno e verifique de novo", "Siga o guia de recuperação"]
+
+["FLASH-008"]
+name = "O aparelho não confirmou a reinicialização"
+what = "Todas as imagens foram confirmadas, mas o aparelho não respondeu ao pedido de reiniciar."
+causes = ["Alguns aparelhos reiniciam antes de responder"]
+fixes = ["Espere um minuto", "Se nada acontecer, segure Volume - e o botão Lateral até reiniciar"]
+
+["SEC-001"]
+name = "Gravação não autorizada"
+what = "A gravação em aparelhos físicos exige que você ative o recurso experimental e confirme a operação."
+causes = ["O recurso experimental está desligado", "A confirmação não foi feita"]
+fixes = ["Use o simulador para conhecer o processo", "Leia os riscos nas Configurações antes de ativar"]
+
+["SEC-002"]
+name = "Operação bloqueada por segurança"
+what = "A análise encontrou um problema que pode danificar o aparelho."
+causes = ["Firmware incompatível", "Arquivo danificado"]
+fixes = ["Veja o motivo no relatório de compatibilidade", "Use o firmware correto"]
+
+["SYS-001"]
+name = "Operação não permitida agora"
+what = "O programa está em um estado que não permite essa ação."
+causes = ["Outra operação está em andamento"]
+fixes = ["Espere a operação atual terminar"]
+
+["SYS-002"]
+name = "Erro interno"
+what = "O Rustodin encontrou uma situação que não deveria acontecer."
+causes = ["Defeito no programa"]
+fixes = ["Gere um relatório de suporte e abra uma issue"]
+
+["SYS-003"]
+name = "Operação cancelada"
+what = "Você cancelou a operação. Nada foi gravado no aparelho."
+causes = ["Cancelamento pelo usuário"]
+fixes = ["Comece de novo quando quiser"]
+
+["CFG-001"]
+name = "Configurações ilegíveis"
+what = "O arquivo de configurações está danificado. O Rustodin usa os valores padrão e guarda uma cópia do arquivo antigo."
+causes = ["O arquivo foi editado de forma incorreta", "O programa foi encerrado durante a gravação"]
+fixes = ["Refaça suas preferências nas Configurações"]
+
+["CFG-002"]
+name = "Não foi possível salvar as configurações"
+what = "As mudanças valem agora, mas serão perdidas ao fechar o programa."
+causes = ["Falta permissão na pasta", "Disco cheio"]
+fixes = ["Confira o espaço livre e as permissões"]

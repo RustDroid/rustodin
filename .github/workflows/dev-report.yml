@@ -31,10 +31,16 @@ jobs:
       - name: Build and test
         run: |
           mkdir -p report
-          step() { name=$1; shift; echo "== $name"; "$@" > "report/$name.txt" 2>&1; echo "$name $?" | tee -a report/status.txt; }
+          step() {
+            local name=$1 code=0
+            shift
+            echo "== $name"
+            "$@" > "report/$name.txt" 2>&1 || code=$?
+            echo "$name $code" | tee -a report/status.txt
+          }
           cargo fmt --all
-          git diff > report/fmt.patch
-          step clippy cargo clippy --workspace --all-targets -- -D warnings
+          git diff -- crates > report/fmt.patch
+          step clippy cargo clippy --workspace --all-targets --keep-going -- -D warnings
           step test cargo test --workspace --no-fail-fast
           cp Cargo.lock report/
       - name: Publish report
