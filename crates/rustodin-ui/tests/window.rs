@@ -71,6 +71,21 @@ impl Window {
         }
     }
 
+    /// The result of an operation goes to the history on the disk first, so it
+    /// is shown a little after the state changes.
+    fn until_shown(&mut self, label: &str) {
+        let start = Instant::now();
+        while self.harness.query_by_label(label).is_none() {
+            assert!(
+                start.elapsed() < Duration::from_secs(60),
+                "never shown: {label}"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+            self.harness.step();
+        }
+        self.settle();
+    }
+
     fn send(&mut self, command: Command) {
         self.harness.state_mut().send(command);
     }
@@ -173,7 +188,7 @@ fn a_simulated_flash_needs_a_confirmation() {
 
     window.flash();
     window.until("flash", |w| w.state() == AppState::Completed);
-    window.harness.get_by_label("PASS · Simulated flash");
+    window.until_shown("PASS · Simulated flash");
     window
         .harness
         .get_by_label_contains("This was a simulation");
@@ -185,7 +200,7 @@ fn a_disconnection_is_explained() {
     window.simulate(Scenario::Disconnect);
     window.flash();
     window.until("failure", |w| w.state() == AppState::RecoveryRequired);
-    window.harness.get_by_label("FAIL · Simulated flash");
+    window.until_shown("FAIL · Simulated flash");
     window.click("See the error");
     window.harness.get_by_label("What to do");
     let warning = "The device may not start until";
@@ -435,6 +450,7 @@ fn a_running_flash_shows_partition_and_speed() {
         window.harness.get_by_label("O aparelho está sendo gravado");
     }
     window.until("end", |w| w.state() == AppState::Completed);
+    window.until_shown("PASS · Gravação simulada");
     window.screenshot("finished-light-pt");
 }
 
