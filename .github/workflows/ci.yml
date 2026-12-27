@@ -15,6 +15,8 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  # Nobody debugs these programs, and leaving it out compiles much faster.
+  CARGO_PROFILE_DEV_DEBUG: "0"
 
 jobs:
   checks:
