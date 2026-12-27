@@ -43,7 +43,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: packages-${{ matrix.arch }}
-      - run: cargo build --release --locked --target ${{ matrix.target }} -p rustodin-ui -p rustodin-cli
+          cache-on-failure: true
+      - run: scripts/explain.sh cargo build --release --locked --target ${{ matrix.target }} -p rustodin-ui -p rustodin-cli
       - name: Collect files
         run: |
           mkdir -p dist out
@@ -90,17 +91,21 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: packages-${{ matrix.arch }}
-      - run: cargo build --release --locked -p rustodin-ui -p rustodin-cli
+          cache-on-failure: true
+      - run: scripts/explain.sh cargo build --release --locked -p rustodin-ui -p rustodin-cli
       - name: Packaging tools
-        run: cargo install --locked cargo-deb@3.8.0 cargo-generate-rpm@0.21.1
-      - name: DEB, RPM, AppImage and archive
+        run: mkdir -p out && cargo install --locked cargo-deb@3.8.0 cargo-generate-rpm@0.21.1
+      - name: DEB
+        run: scripts/explain.sh cargo deb -p rustodin-ui --no-build --no-strip --output out/
+      - name: RPM
+        if: "!cancelled()"
+        run: scripts/explain.sh cargo generate-rpm -p crates/rustodin-ui --output out/
+      - name: AppImage
+        if: "!cancelled()"
+        run: scripts/explain.sh packaging/linux/appimage.sh ${{ matrix.arch }} "$PWD/out/Rustodin-${{ matrix.arch }}.AppImage"
+      - name: Archive
         run: |
-          mkdir -p out
-          version=$(python3 scripts/version.py)
-          cargo deb -p rustodin-ui --no-build --no-strip --output out/
-          cargo generate-rpm -p crates/rustodin-ui --output out/
-          packaging/linux/appimage.sh ${{ matrix.arch }} "out/Rustodin-${{ matrix.arch }}.AppImage"
-          folder=rustodin-$version-linux-${{ matrix.arch }}
+          folder=rustodin-$(python3 scripts/version.py)-linux-${{ matrix.arch }}
           mkdir "$folder"
           cp target/release/{rustodin,rustodin-cli} LICENSE README.md README.pt-BR.md assets/fonts/OFL.txt \
             packaging/linux/{60-rustodin.rules,rustodin.desktop} assets/icons/rustodin-256.png "$folder/"
@@ -109,16 +114,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ./out/*.deb rpm xvfb libgl1-mesa-dri
-          rustodin-cli --version
-          rpm -qp --requires out/*.rpm
-          test -f /usr/lib/udev/rules.d/60-rustodin.rules
-          # It must still be running when the time is over.
-          code=0
-          timeout 10 xvfb-run -a rustodin || code=$?
-          test "$code" = 124
-          code=0
-          APPIMAGE_EXTRACT_AND_RUN=1 timeout 15 xvfb-run -a ./out/*.AppImage || code=$?
-          test "$code" = 124
+          scripts/explain.sh packaging/linux/check.sh
       - uses: actions/upload-artifact@v7
         with:
           name: linux-${{ matrix.arch }}
@@ -142,11 +138,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: packages-${{ matrix.arch }}
-      - run: cargo build --release --locked --target ${{ matrix.target }} -p rustodin-ui -p rustodin-cli
+          cache-on-failure: true
+      - run: scripts/explain.sh cargo build --release --locked --target ${{ matrix.target }} -p rustodin-ui -p rustodin-cli
       - name: Disk image
         run: |
           mkdir -p out
-          packaging/macos/bundle.sh target/${{ matrix.target }}/release "$(python3 scripts/version.py)" \
+          scripts/explain.sh packaging/macos/bundle.sh target/${{ matrix.target }}/release "$(python3 scripts/version.py)" \
             "out/Rustodin-macos-${{ matrix.arch }}.dmg"
       - name: Open the disk image
         if: matrix.arch == 'arm64'
