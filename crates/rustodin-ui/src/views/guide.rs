@@ -185,7 +185,9 @@ fn show_block(ui: &mut Ui, block: &Block, target: &mut Option<Target>) {
 fn list_item(ui: &mut Ui, mark: &str, spans: &[Span], target: &mut Option<Target>) {
     ui.horizontal_top(|ui| {
         ui.add_space(8.0);
-        ui.add_sized([18.0, 18.0], Label::new(mark));
+        // The text is a wrapped row, which is as tall as a control.
+        let height = ui.spacing().interact_size.y;
+        ui.add_sized([18.0, height], Label::new(mark));
         ui.vertical(|ui| show_spans(ui, spans, target));
     });
 }

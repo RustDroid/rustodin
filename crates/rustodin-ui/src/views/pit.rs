@@ -1,7 +1,7 @@
 //! Read-only view of the partition table.
 
 use eframe::egui::{Grid, ScrollArea, Ui};
-use rustodin_core::{ConnectionMode, format};
+use rustodin_core::ConnectionMode;
 use rustodin_pit::Pit;
 
 use crate::files::Purpose;
@@ -121,7 +121,7 @@ impl Rustodin {
                         ui.label(
                             limit.map_or_else(
                                 || "—".to_owned(),
-                                |l| format!("≤ {}", format::bytes(l)),
+                                |l| format!("≤ {}", lang.bytes(l)),
                             ),
                         );
                         if advanced {

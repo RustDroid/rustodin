@@ -133,15 +133,15 @@ impl Rustodin {
                     }
                     let amount = format!(
                         "{} / {}",
-                        format::bytes(progress.done),
-                        format::bytes(progress.total)
+                        lang.bytes(progress.done),
+                        lang.bytes(progress.total)
                     );
                     row(ui, lang.t("gui.operation.amount"), amount);
                     if let Some(speed) = progress.bytes_per_second {
                         row(
                             ui,
                             lang.t("gui.operation.speed"),
-                            format!("{}/s", format::bytes(speed as u64)),
+                            format!("{}/s", lang.bytes(speed as u64)),
                         );
                     }
                     let left = progress
@@ -285,7 +285,7 @@ impl Rustodin {
                         "{}\n{} · {}{}\n{}",
                         view.path.display(),
                         view.kind,
-                        format::bytes(view.len),
+                        lang.bytes(view.len),
                         view.version
                             .as_ref()
                             .map(|v| format!(" · {v}"))
@@ -327,11 +327,11 @@ impl Rustodin {
                     row(
                         ui,
                         lang.t("gui.firmware.size"),
-                        format::bytes(set.total_len()),
+                        lang.bytes(set.total_len()),
                     );
                     let expanded = set
                         .expanded_len()
-                        .map_or_else(|| lang.t("gui.unavailable").to_owned(), format::bytes);
+                        .map_or_else(|| lang.t("gui.unavailable").to_owned(), |len| lang.bytes(len));
                     row(ui, lang.t("gui.firmware.expanded"), expanded);
                     let count: usize = set.packages().map(|(_, p)| p.flashable().count()).sum();
                     let names: Vec<&str> = set

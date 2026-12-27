@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use rustodin_app::{App, scan_devices};
-use rustodin_core::{Lang, format};
+use rustodin_core::Lang;
 use rustodin_diagnostics::ErrorCode;
 use rustodin_guides::{Block, Category, Guide, NoteKind, Span, Target, all, find, search};
 use rustodin_storage::OperationResult;
@@ -160,7 +160,7 @@ pub(super) fn history(app: &App, as_json: bool, lang: Lang) -> Exit {
                 result.to_owned(),
                 lang.t(entry.operation.key()).to_owned(),
                 entry.model.clone().unwrap_or_else(|| "-".to_owned()),
-                format::bytes(entry.bytes),
+                lang.bytes(entry.bytes),
                 entry.code.map(|c| c.to_string()).unwrap_or_default(),
             ]
         })

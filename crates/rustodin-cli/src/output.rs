@@ -1,7 +1,7 @@
 //! Text output shared by the commands.
 
 use std::io::{IsTerminal, Write, stderr};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use rustodin_app::{App, Event, OperationReport, ProgressUpdate, StepOutcome};
 use rustodin_core::{FirmwareFact, Lang, Sanitizer, format};
@@ -58,8 +58,13 @@ pub(crate) fn open(lang: Option<Lang>, verbose: bool) -> (App, Arc<Mutex<Outcome
     let outcomes = Arc::new(Mutex::new(Outcomes::default()));
     let shared = Arc::clone(&outcomes);
     let mut progress = ProgressLine::default();
+    // Known only after the settings are read, which happens below.
+    let language = Arc::new(OnceLock::new());
+    let known = Arc::clone(&language);
     let mut app = App::for_user(Box::new(move |event| match event {
-        Event::Progress(update) => progress.show(&update),
+        Event::Progress(update) => {
+            progress.show(&update, known.get().copied().unwrap_or_default());
+        }
         Event::Problem(diagnosis) => {
             progress.clear();
             if let Ok(mut outcomes) = shared.lock() {
@@ -73,6 +78,7 @@ pub(crate) fn open(lang: Option<Lang>, verbose: bool) -> (App, Arc<Mutex<Outcome
         settings.language = lang.or(settings.language);
         settings.technical_log |= verbose;
     });
+    language.get_or_init(|| app.settings().lang());
     (app, outcomes)
 }
 
@@ -83,7 +89,7 @@ struct ProgressLine {
 }
 
 impl ProgressLine {
-    fn show(&mut self, update: &ProgressUpdate) {
+    fn show(&mut self, update: &ProgressUpdate, lang: Lang) {
         let Some(fraction) = update.fraction().filter(|_| stderr().is_terminal()) else {
             return;
         };
@@ -98,7 +104,7 @@ impl ProgressLine {
             format::clock(update.elapsed)
         );
         if let Some(speed) = update.bytes_per_second {
-            line.push_str(&format!("  {}/s", format::bytes(speed as u64)));
+            line.push_str(&format!("  {}/s", lang.bytes(speed as u64)));
         }
         if let Some(item) = &update.item {
             line.push_str(&format!("  {item}"));
@@ -158,7 +164,7 @@ pub(crate) fn firmware(app: &App, lang: Lang) {
         rows.push(vec![
             slot.to_string(),
             package.kind.value.to_string(),
-            format::bytes(package.len),
+            lang.bytes(package.len),
             package
                 .version
                 .as_ref()
@@ -206,7 +212,7 @@ pub(crate) fn operation(report: &OperationReport, lang: Lang) {
     println!(
         "\n{result}: {} · {} · {}",
         lang.t(report.operation.key()),
-        format::bytes(report.bytes),
+        lang.bytes(report.bytes),
         format::clock(report.elapsed)
     );
 }

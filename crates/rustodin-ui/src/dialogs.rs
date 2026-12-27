@@ -228,7 +228,7 @@ impl Rustodin {
                     row(
                         ui,
                         lang.t("gui.confirm.amount"),
-                        format::bytes(snapshot.firmware.total_len()),
+                        lang.bytes(snapshot.firmware.total_len()),
                     );
                 });
             ui.add_space(4.0);
@@ -346,7 +346,7 @@ impl Rustodin {
                     row(
                         ui,
                         lang.t("gui.operation.amount"),
-                        format::bytes(report.bytes),
+                        lang.bytes(report.bytes),
                     );
                     if !report.partitions.is_empty() {
                         let count = report.partitions.len().to_string();

@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use eframe::egui::{Button, Grid, ProgressBar, ScrollArea, TextEdit, Ui};
 use rustodin_app::Snapshot;
-use rustodin_core::{DeviceFact, FirmwareFact, Slot, format};
+use rustodin_core::{DeviceFact, FirmwareFact, Slot};
 use rustodin_firmware::Compression;
 use rustodin_storage::OperationResult;
 
@@ -214,7 +214,7 @@ impl Rustodin {
             ui.weak(format!(
                 "{} · {}",
                 package.format.label(),
-                format::bytes(package.len)
+                lang.bytes(package.len)
             ));
             ScrollArea::horizontal().show(ui, |ui| {
                 Grid::new("contents")
@@ -240,11 +240,11 @@ impl Rustodin {
                                 ""
                             };
                             ui.label(format!("{}{packed}", image.content.label()));
-                            ui.label(format::bytes(image.stored_len));
+                            ui.label(lang.bytes(image.stored_len));
                             ui.label(
                                 image
                                     .image_len
-                                    .map_or_else(|| "?".to_owned(), format::bytes),
+                                    .map_or_else(|| "?".to_owned(), |len| lang.bytes(len)),
                             );
                             let target = pit.and_then(|p| {
                                 p.target_for(rustodin_firmware::classify::plain_name(&image.name))
@@ -314,7 +314,7 @@ impl Rustodin {
                             .unwrap_or_default();
                         truncated(ui, bold(name), &entry.path.display().to_string());
                     });
-                    let mut parts = vec![entry.kind.label().to_owned(), format::bytes(entry.len)];
+                    let mut parts = vec![entry.kind.label().to_owned(), lang.bytes(entry.len)];
                     parts.extend(entry.version.clone());
                     parts.extend(entry.android.as_ref().map(|a| format!("Android {a}")));
                     parts.extend(entry.security_patch.clone());
@@ -360,7 +360,7 @@ impl Rustodin {
                 ui.add(ProgressBar::new(task.fraction()).show_percentage());
                 return;
             };
-            ui.weak(format::bytes(hashes.len));
+            ui.weak(lang.bytes(hashes.len));
             for (name, value) in [("MD5", &hashes.md5), ("SHA-256", &hashes.sha256)] {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(bold(name));

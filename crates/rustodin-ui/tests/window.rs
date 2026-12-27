@@ -295,7 +295,11 @@ fn a_running_flash_shows_partition_and_speed() {
     window.until("writing", |w| {
         w.state() == AppState::Flashing && w.fraction() > 0.5
     });
-    window.harness.get_by_label("Velocidade");
+    // The value and the graph.
+    assert_eq!(
+        window.harness.query_all_by_label("Velocidade").count(),
+        2
+    );
     window.screenshot("flashing-light-pt");
     // The window refuses to close meanwhile.
     window

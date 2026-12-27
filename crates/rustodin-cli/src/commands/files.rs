@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use rustodin_app::{App, scan_devices};
-use rustodin_core::{Lang, format};
+use rustodin_core::Lang;
 use rustodin_diagnostics::Coded;
 use rustodin_firmware::{
     Compression, FirmwareError, Job, Package, hash::hash_file, reader::check_image,
@@ -26,7 +26,7 @@ pub(super) fn inspect(path: &Path, check: bool, lang: Lang) -> Exit {
         "{}  {}  {}\n",
         package.kind.value,
         package.format.label(),
-        format::bytes(package.len)
+        lang.bytes(package.len)
     );
     let mut exit = Exit::Success;
     let mut rows = vec![
@@ -38,10 +38,10 @@ pub(super) fn inspect(path: &Path, check: bool, lang: Lang) -> Exit {
         let mut row = vec![
             image.name.clone(),
             image.content.label().to_owned(),
-            format::bytes(image.stored_len),
+            lang.bytes(image.stored_len),
             image
                 .image_len
-                .map_or_else(|| "?".to_owned(), format::bytes),
+                .map_or_else(|| "?".to_owned(), |len| lang.bytes(len)),
         ];
         if image.compression == Compression::Lz4 {
             row[1].push_str(" (LZ4)");

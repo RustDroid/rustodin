@@ -94,7 +94,34 @@ impl Lang {
     /// Like [`Lang::t`], replacing `{name}` placeholders.
     #[must_use]
     pub fn tf(self, key: &str, args: &[(&str, &str)]) -> String {
-        fill(self.t(key), args)
+        let values: Vec<(&str, String)> = args
+            .iter()
+            .map(|(name, value)| (*name, self.size(value)))
+            .collect();
+        let args: Vec<(&str, &str)> = values
+            .iter()
+            .map(|(name, value)| (*name, value.as_str()))
+            .collect();
+        fill(self.t(key), &args)
+    }
+
+    /// A number of bytes: `6.4 GB`, or `6,4 GB` in Portuguese.
+    #[must_use]
+    pub fn bytes(self, count: u64) -> String {
+        self.size(&crate::format::bytes(count))
+    }
+
+    /// Uses the decimal mark of the language when `value` is a size. Any other
+    /// value, such as a version, stays as it is.
+    fn size(self, value: &str) -> String {
+        let is_size = value.split_once(' ').is_some_and(|(number, unit)| {
+            number.parse::<f64>().is_ok() && matches!(unit, "KB" | "MB" | "GB" | "TB")
+        });
+        if self == Self::PtBr && is_size {
+            value.replace('.', ",")
+        } else {
+            value.to_owned()
+        }
     }
 
     #[must_use]
@@ -203,6 +230,16 @@ mod tests {
                 placeholders(Lang::PtBr.t(key)),
                 "{key}"
             );
+        }
+    }
+
+    #[test]
+    fn sizes_use_the_decimal_mark_of_the_language() {
+        assert_eq!(Lang::EnUs.bytes(1536), "1.5 KB");
+        assert_eq!(Lang::PtBr.bytes(1536), "1,5 KB");
+        assert_eq!(Lang::PtBr.size("1.5 KB"), "1,5 KB");
+        for other in ["S918BXXU1AWA1", "1.5", "Android 14.0 GB", "0.1.0 MB"] {
+            assert_eq!(Lang::PtBr.size(other), other);
         }
     }
 
