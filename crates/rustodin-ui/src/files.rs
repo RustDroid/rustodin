@@ -43,7 +43,9 @@ impl FileDialogs {
         frame: &eframe::Frame,
         start: Option<&PathBuf>,
     ) {
-        let Some(purpose) = self.wanted.take() else { return };
+        let Some(purpose) = self.wanted.take() else {
+            return;
+        };
         let mut dialog = AsyncFileDialog::new().set_parent(frame);
         if let Some(folder) = start {
             dialog = dialog.set_directory(folder);
@@ -55,7 +57,8 @@ impl FileDialogs {
             ($future:expr, $paths:expr) => {{
                 let future = $future;
                 std::thread::spawn(move || {
-                    let paths: Vec<PathBuf> = pollster::block_on(future).map($paths).unwrap_or_default();
+                    let paths: Vec<PathBuf> =
+                        pollster::block_on(future).map($paths).unwrap_or_default();
                     let _ = send.send(paths);
                     ctx.request_repaint();
                 })
@@ -64,10 +67,11 @@ impl FileDialogs {
         let one = |file: rfd::FileHandle| vec![file.path().to_owned()];
         match purpose {
             Purpose::LoadFiles => {
-                wait!(
-                    firmware_filter(dialog).pick_files(),
-                    |files: Vec<rfd::FileHandle>| files.iter().map(|f| f.path().to_owned()).collect()
-                )
+                wait!(firmware_filter(dialog).pick_files(), |files: Vec<
+                    rfd::FileHandle,
+                >| {
+                    files.iter().map(|f| f.path().to_owned()).collect()
+                })
             }
             Purpose::Assign(_) | Purpose::Hash => {
                 wait!(firmware_filter(dialog).pick_file(), one)
@@ -111,6 +115,9 @@ fn firmware_filter(dialog: AsyncFileDialog) -> AsyncFileDialog {
         return dialog;
     }
     dialog
-        .add_filter("Firmware", &["md5", "tar", "zip", "lz4", "img", "bin", "pit"])
+        .add_filter(
+            "Firmware",
+            &["md5", "tar", "zip", "lz4", "img", "bin", "pit"],
+        )
         .add_filter("*", &["*"])
 }

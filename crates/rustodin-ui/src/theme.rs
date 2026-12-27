@@ -6,8 +6,8 @@
 use std::sync::Arc;
 
 use eframe::egui::{
-    self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, RichText, Stroke, TextStyle, Theme,
-    ThemePreference, Visuals, vec2,
+    self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, RichText, Stroke,
+    TextStyle, Theme, ThemePreference, Visuals, vec2,
 };
 use rustodin_storage::Theme as Preference;
 
@@ -94,20 +94,36 @@ pub(crate) fn select(ctx: &egui::Context, preference: Preference, scale: f32) {
 fn fonts() -> FontDefinitions {
     let mut fonts = FontDefinitions::default();
     let mut add = |name: &str, bytes: &'static [u8]| {
-        fonts.font_data.insert(name.to_owned(), Arc::new(FontData::from_static(bytes)));
+        fonts
+            .font_data
+            .insert(name.to_owned(), Arc::new(FontData::from_static(bytes)));
     };
-    add("noto", include_bytes!("../../../assets/fonts/NotoSans-Regular.ttf"));
-    add("noto-bold", include_bytes!("../../../assets/fonts/NotoSans-Bold.ttf"));
+    add(
+        "noto",
+        include_bytes!("../../../assets/fonts/NotoSans-Regular.ttf"),
+    );
+    add(
+        "noto-bold",
+        include_bytes!("../../../assets/fonts/NotoSans-Bold.ttf"),
+    );
     // The fonts of egui stay behind as a source of icons and symbols.
-    let mut fallback = fonts.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
+    let mut fallback = fonts
+        .families
+        .get(&FontFamily::Proportional)
+        .cloned()
+        .unwrap_or_default();
     fallback.push("Hack".to_owned());
     let with = |first: &str| {
         let mut list = vec![first.to_owned()];
         list.extend(fallback.iter().cloned());
         list
     };
-    fonts.families.insert(FontFamily::Name(BOLD.into()), with("noto-bold"));
-    fonts.families.insert(FontFamily::Proportional, with("noto"));
+    fonts
+        .families
+        .insert(FontFamily::Name(BOLD.into()), with("noto-bold"));
+    fonts
+        .families
+        .insert(FontFamily::Proportional, with("noto"));
     if let Some(mono) = fonts.families.get_mut(&FontFamily::Monospace) {
         mono.push("noto".to_owned());
     }
@@ -120,7 +136,10 @@ fn spacing(style: &mut egui::Style) {
         (TextStyle::Body, FontId::proportional(13.0)),
         (TextStyle::Button, FontId::proportional(13.0)),
         (TextStyle::Monospace, FontId::monospace(12.0)),
-        (TextStyle::Heading, FontId::new(17.0, FontFamily::Name(BOLD.into()))),
+        (
+            TextStyle::Heading,
+            FontId::new(17.0, FontFamily::Name(BOLD.into())),
+        ),
     ]
     .into();
     style.spacing.item_spacing = vec2(6.0, 5.0);
@@ -207,10 +226,30 @@ fn build(mut visuals: Visuals, colors: &Colors) -> Visuals {
     widgets.noninteractive.fg_stroke = line(colors.text);
     widgets.noninteractive.corner_radius = radius;
     for (state, fill, border, text) in [
-        (&mut widgets.inactive, colors.button, colors.border, colors.text),
-        (&mut widgets.hovered, colors.hover, colors.accent, colors.strong),
-        (&mut widgets.active, colors.press, colors.accent, colors.strong),
-        (&mut widgets.open, colors.hover, colors.accent, colors.strong),
+        (
+            &mut widgets.inactive,
+            colors.button,
+            colors.border,
+            colors.text,
+        ),
+        (
+            &mut widgets.hovered,
+            colors.hover,
+            colors.accent,
+            colors.strong,
+        ),
+        (
+            &mut widgets.active,
+            colors.press,
+            colors.accent,
+            colors.strong,
+        ),
+        (
+            &mut widgets.open,
+            colors.hover,
+            colors.accent,
+            colors.strong,
+        ),
     ] {
         state.bg_fill = color(fill);
         state.weak_bg_fill = color(fill);
@@ -230,7 +269,11 @@ mod tests {
     fn luminance(color: Color32) -> f32 {
         let channel = |v: u8| {
             let v = f32::from(v) / 255.0;
-            if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+            if v <= 0.04045 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
         };
         0.2126 * channel(color.r()) + 0.7152 * channel(color.g()) + 0.0722 * channel(color.b())
     }
@@ -244,10 +287,25 @@ mod tests {
     fn every_status_color_is_readable() {
         for dark_mode in [false, true] {
             let visuals = if dark_mode { dark() } else { light() };
-            for tone in [Tone::Blue, Tone::Green, Tone::Amber, Tone::Red, Tone::Grey, Tone::Violet] {
+            for tone in [
+                Tone::Blue,
+                Tone::Green,
+                Tone::Amber,
+                Tone::Red,
+                Tone::Grey,
+                Tone::Violet,
+            ] {
                 let ink = tone.ink(dark_mode);
-                for back in [tone.fill(dark_mode), visuals.panel_fill, visuals.extreme_bg_color] {
-                    assert!(contrast(ink, back) >= 4.5, "{tone:?} dark={dark_mode}: {}", contrast(ink, back));
+                for back in [
+                    tone.fill(dark_mode),
+                    visuals.panel_fill,
+                    visuals.extreme_bg_color,
+                ] {
+                    assert!(
+                        contrast(ink, back) >= 4.5,
+                        "{tone:?} dark={dark_mode}: {}",
+                        contrast(ink, back)
+                    );
                 }
             }
         }
@@ -256,7 +314,11 @@ mod tests {
     #[test]
     fn text_is_readable() {
         for visuals in [light(), dark()] {
-            for back in [visuals.panel_fill, visuals.extreme_bg_color, visuals.window_fill] {
+            for back in [
+                visuals.panel_fill,
+                visuals.extreme_bg_color,
+                visuals.window_fill,
+            ] {
                 assert!(contrast(visuals.text_color(), back) >= 7.0);
                 assert!(contrast(visuals.weak_text_color(), back) >= 4.5);
                 assert!(contrast(visuals.hyperlink_color, back) >= 4.5);

@@ -1,0 +1,72 @@
+# Compatibility
+
+## Tested devices
+
+**None yet.** The flash engine has only met the simulator. This table gets a row when someone tests a physical device and publishes the log.
+
+| Model | Android | Bootloader | System and driver | Level | Report |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| | | | | | |
+
+| Level | Meaning |
+| :--- | :--- |
+| Confirmed | A flash finished, the device started, and the log is public |
+| Read-only | Detection, identification and reading of the partition table work. Nothing was written |
+| Simulated | Works only with the simulator |
+| Blocked | The device or its policy refuses Download Mode operations |
+
+To add a device, fill in the [device report](https://github.com/xiaowin9556/rustodin/issues/new?template=device_compatibility.yml). Steps that only read are enough, and safe. [How to test](docs/compatibility/README.md) explains each one.
+
+A success in the simulator is never evidence for this table.
+
+## Recent restrictions
+
+Press reports from 2026 say that Samsung restricted Download Mode on recent models. They disagree on the details, and no statement by Samsung was found.
+
+| Report | What it says |
+| :--- | :--- |
+| [Android Headlines](https://www.androidheadlines.com), 11 March 2026 | One UI 8.5 disabled Odin and removed Download Mode on the Galaxy S26 series and Z Fold 7 |
+| [Wikipedia](https://en.wikipedia.org/wiki/Odin_(firmware_flashing_software)), quoting Android Authority of 12 March 2026 | Maintenance mode has to be turned on first |
+
+On such a device, Rustodin can do no more than the device allows, and will not try to go around it.
+
+## How the analysis decides
+
+Each check has one of four results: passed, attention, failed or unknown. The verdict comes from all of them together:
+
+| Verdict | Condition | Start |
+| :--- | :--- | :--- |
+| 🔴 Incompatible | At least one check failed | Blocked |
+| ⚪ Not verified | A critical check is unknown | Blocked for physical devices |
+| 🟡 Attention | A check needs the user's judgement | Allowed after confirmation |
+| 🟢 Compatible | Every critical check passed | Allowed after confirmation |
+
+No verdict means "safe". 🟢 says that no known incompatibility was found.
+
+| Check | What it compares | Critical |
+| :--- | :--- | :---: |
+| Model | Exact model of the device and of the firmware. Similar models are different models | Yes |
+| Packages | Whether BL, AP, CP and CSC are present and from the same model | |
+| Integrity | MD5 of `.tar.md5` files, structure of the others | Yes |
+| Contents | Whether each file really belongs in its slot, whatever its name says | |
+| Bootloader revision | Installed revision against the one in the firmware. Going back is blocked | Yes |
+| Release | Whether BL, AP and CSC are from one release | |
+| Android version | Updates and downgrades | |
+| Security patch | Newer or older than the installed one | |
+| Region | CSC of the device against the firmware | |
+| Partitions | Whether each image has a destination and fits in it | Yes |
+| Partition table | Table in the firmware against the one on the device | |
+| User data | Whether the selection erases data | |
+| Signature | Whether Samsung's signature block exists. Only the bootloader can verify it | |
+| Battery | At least 50%, when the level is known | |
+| Mode | Whether the device is in Download Mode | |
+
+## Systems
+
+| System | Built and tested by CI | USB access |
+| :--- | :--- | :--- |
+| Windows 10 and 11, x86-64 and ARM64 | See the [CI page](https://github.com/xiaowin9556/rustodin/actions/workflows/ci.yml) | COM port of Samsung's driver, or WinUSB |
+| Linux, x86-64 and ARM64 | See the [CI page](https://github.com/xiaowin9556/rustodin/actions/workflows/ci.yml) | Direct, with the udev rule |
+| macOS 11 or newer, Intel and Apple Silicon | See the [CI page](https://github.com/xiaowin9556/rustodin/actions/workflows/ci.yml) | Direct |
+
+CI has no Samsung device. It proves that the program builds, starts and passes its tests on these systems, and nothing about USB.

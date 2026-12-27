@@ -20,7 +20,11 @@ fn main() -> ExitCode {
             .with_icon(icon),
         ..eframe::NativeOptions::default()
     };
-    match eframe::run_native("Rustodin", options, Box::new(|cc| Ok(Box::new(Rustodin::for_user(&cc.egui_ctx))))) {
+    match eframe::run_native(
+        "Rustodin",
+        options,
+        Box::new(|cc| Ok(Box::new(Rustodin::for_user(&cc.egui_ctx)))),
+    ) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("Rustodin: {error}");

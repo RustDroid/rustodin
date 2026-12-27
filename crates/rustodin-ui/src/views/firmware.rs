@@ -13,7 +13,9 @@ use crate::dialogs::Dialog;
 use crate::files::Purpose;
 use crate::gui::Rustodin;
 use crate::theme::{Tone, bold};
-use crate::widgets::{empty, group, icon, icon_button, is_dark, mono, origin, tabs, tinted, toned, truncated};
+use crate::widgets::{
+    empty, group, icon, icon_button, is_dark, mono, origin, tabs, tinted, toned, truncated,
+};
 use crate::worker::Command;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,7 +36,11 @@ pub(crate) struct FirmwarePanel {
 
 impl Default for FirmwarePanel {
     fn default() -> Self {
-        Self { tab: Tab::Compare, slot: None, expected: String::new() }
+        Self {
+            tab: Tab::Compare,
+            slot: None,
+            expected: String::new(),
+        }
     }
 }
 
@@ -63,9 +69,17 @@ impl Relation {
 /// Facts that exist on both sides. The flag says whether a larger value is newer.
 const PAIRS: [(DeviceFact, FirmwareFact, bool); 8] = [
     (DeviceFact::Model, FirmwareFact::Model, false),
-    (DeviceFact::AndroidVersion, FirmwareFact::AndroidVersion, true),
+    (
+        DeviceFact::AndroidVersion,
+        FirmwareFact::AndroidVersion,
+        true,
+    ),
     (DeviceFact::OneUi, FirmwareFact::OneUi, true),
-    (DeviceFact::BootloaderRevision, FirmwareFact::BootloaderRevision, true),
+    (
+        DeviceFact::BootloaderRevision,
+        FirmwareFact::BootloaderRevision,
+        true,
+    ),
     (DeviceFact::SecurityPatch, FirmwareFact::SecurityPatch, true),
     (DeviceFact::Csc, FirmwareFact::Csc, false),
     (DeviceFact::BuildNumber, FirmwareFact::BuildNumber, false),
@@ -73,7 +87,9 @@ const PAIRS: [(DeviceFact, FirmwareFact, bool); 8] = [
 ];
 
 fn relation(device: Option<&str>, firmware: Option<&str>, ordered: bool) -> Relation {
-    let (Some(device), Some(firmware)) = (device, firmware) else { return Relation::Unknown };
+    let (Some(device), Some(firmware)) = (device, firmware) else {
+        return Relation::Unknown;
+    };
     if device == firmware {
         return Relation::Same;
     }
@@ -84,7 +100,12 @@ fn relation(device: Option<&str>, firmware: Option<&str>, ordered: bool) -> Rela
         // "14", "6.1" and "2025-06-01" compare by their numbers. The bootloader
         // revision continues with letters after 9.
         text.split(['.', '-'])
-            .map(|part| part.parse().ok().or_else(|| u32::from_str_radix(part, 36).ok()).unwrap_or(0))
+            .map(|part| {
+                part.parse()
+                    .ok()
+                    .or_else(|| u32::from_str_radix(part, 36).ok())
+                    .unwrap_or(0)
+            })
             .collect()
     };
     match key(firmware).cmp(&key(device)) {
@@ -110,49 +131,63 @@ impl Rustodin {
             ],
         );
         ui.add_space(4.0);
-        ScrollArea::vertical().auto_shrink(false).show(ui, |ui| match self.firmware.tab {
-            Tab::Compare => self.compare(ui, &snapshot),
-            Tab::Contents => self.contents(ui, &snapshot),
-            Tab::Library => self.library(ui, &snapshot),
-            Tab::Checksum => self.checksum(ui),
-            Tab::History => self.past_operations(ui),
-        });
+        ScrollArea::vertical()
+            .auto_shrink(false)
+            .show(ui, |ui| match self.firmware.tab {
+                Tab::Compare => self.compare(ui, &snapshot),
+                Tab::Contents => self.contents(ui, &snapshot),
+                Tab::Library => self.library(ui, &snapshot),
+                Tab::Checksum => self.checksum(ui),
+                Tab::History => self.past_operations(ui),
+            });
     }
 
     fn compare(&self, ui: &mut Ui, snapshot: &Snapshot) {
         let lang = self.lang;
         group(ui, lang.t("gui.compare.title"), |ui| {
             let dark = is_dark(ui);
-            Grid::new("compare").num_columns(4).striped(true).spacing([18.0, 6.0]).show(ui, |ui| {
-                for key in ["gui.compare.info", "gui.compare.device", "gui.compare.firmware", "gui.compare.result"] {
-                    ui.label(bold(lang.t(key)));
-                }
-                ui.end_row();
-                for (on_device, in_firmware, ordered) in PAIRS {
-                    let device = snapshot.device.as_ref().and_then(|d| d.facts.get(&on_device));
-                    let firmware = snapshot.firmware_fact(in_firmware);
-                    ui.label(lang.t(on_device.key()));
-                    for value in [device, firmware] {
-                        ui.horizontal(|ui| match value {
-                            Some(value) => {
-                                ui.label(&value.value);
-                                origin(ui, lang, value);
-                            }
-                            None => {
-                                ui.weak(lang.t("gui.unavailable"));
-                            }
-                        });
+            Grid::new("compare")
+                .num_columns(4)
+                .striped(true)
+                .spacing([18.0, 6.0])
+                .show(ui, |ui| {
+                    for key in [
+                        "gui.compare.info",
+                        "gui.compare.device",
+                        "gui.compare.firmware",
+                        "gui.compare.result",
+                    ] {
+                        ui.label(bold(lang.t(key)));
                     }
-                    let result = relation(
-                        device.map(|v| v.value.as_str()),
-                        firmware.map(|v| v.value.as_str()),
-                        ordered,
-                    );
-                    let (tone, mark, key) = result.look();
-                    ui.label(tinted(format!("{mark} {}", lang.t(key)), tone.ink(dark)));
                     ui.end_row();
-                }
-            });
+                    for (on_device, in_firmware, ordered) in PAIRS {
+                        let device = snapshot
+                            .device
+                            .as_ref()
+                            .and_then(|d| d.facts.get(&on_device));
+                        let firmware = snapshot.firmware_fact(in_firmware);
+                        ui.label(lang.t(on_device.key()));
+                        for value in [device, firmware] {
+                            ui.horizontal(|ui| match value {
+                                Some(value) => {
+                                    ui.label(&value.value);
+                                    origin(ui, lang, value);
+                                }
+                                None => {
+                                    ui.weak(lang.t("gui.unavailable"));
+                                }
+                            });
+                        }
+                        let result = relation(
+                            device.map(|v| v.value.as_str()),
+                            firmware.map(|v| v.value.as_str()),
+                            ordered,
+                        );
+                        let (tone, mark, key) = result.look();
+                        ui.label(tinted(format!("{mark} {}", lang.t(key)), tone.ink(dark)));
+                        ui.end_row();
+                    }
+                });
             ui.weak(lang.t("gui.compare.note"));
         });
     }
@@ -160,43 +195,68 @@ impl Rustodin {
     fn contents(&mut self, ui: &mut Ui, snapshot: &Snapshot) {
         let lang = self.lang;
         let slots: Vec<Slot> = snapshot.firmware.slots.keys().copied().collect();
-        let Some(first) = slots.first() else { return empty(ui, lang.t("gui.contents.empty")) };
-        let mut slot = self.firmware.slot.filter(|s| slots.contains(s)).unwrap_or(*first);
+        let Some(first) = slots.first() else {
+            return empty(ui, lang.t("gui.contents.empty"));
+        };
+        let mut slot = self
+            .firmware
+            .slot
+            .filter(|s| slots.contains(s))
+            .unwrap_or(*first);
         let labels: Vec<(Slot, &str)> = slots.iter().map(|s| (*s, s.label())).collect();
         tabs(ui, &mut slot, &labels);
         self.firmware.slot = Some(slot);
-        let Some(package) = snapshot.package(slot) else { return };
+        let Some(package) = snapshot.package(slot) else {
+            return;
+        };
         let pit = snapshot.any_pit().map(|(pit, _)| pit);
         group(ui, &package.file_name(), |ui| {
-            ui.weak(format!("{} · {}", package.format.label(), format::bytes(package.len)));
+            ui.weak(format!(
+                "{} · {}",
+                package.format.label(),
+                format::bytes(package.len)
+            ));
             ScrollArea::horizontal().show(ui, |ui| {
-                Grid::new("contents").striped(true).spacing([14.0, 4.0]).show(ui, |ui| {
-                    for key in [
-                        "gui.contents.image",
-                        "gui.contents.type",
-                        "gui.contents.stored",
-                        "gui.contents.expanded",
-                        "gui.contents.partition",
-                    ] {
-                        ui.label(bold(lang.t(key)));
-                    }
-                    ui.end_row();
-                    for image in &package.images {
-                        let name = mono(&image.name);
-                        ui.label(if image.flashable { name } else { name.weak() });
-                        let packed = if image.compression == Compression::Lz4 { " · LZ4" } else { "" };
-                        ui.label(format!("{}{packed}", image.content.label()));
-                        ui.label(format::bytes(image.stored_len));
-                        ui.label(image.image_len.map_or_else(|| "?".to_owned(), format::bytes));
-                        let target = pit.and_then(|p| p.target_for(rustodin_firmware::classify::plain_name(&image.name)));
-                        ui.label(match target {
-                            _ if !image.flashable => lang.t("gui.contents.not_written"),
-                            Some(entry) => &entry.name,
-                            None => "—",
-                        });
+                Grid::new("contents")
+                    .striped(true)
+                    .spacing([14.0, 4.0])
+                    .show(ui, |ui| {
+                        for key in [
+                            "gui.contents.image",
+                            "gui.contents.type",
+                            "gui.contents.stored",
+                            "gui.contents.expanded",
+                            "gui.contents.partition",
+                        ] {
+                            ui.label(bold(lang.t(key)));
+                        }
                         ui.end_row();
-                    }
-                });
+                        for image in &package.images {
+                            let name = mono(&image.name);
+                            ui.label(if image.flashable { name } else { name.weak() });
+                            let packed = if image.compression == Compression::Lz4 {
+                                " · LZ4"
+                            } else {
+                                ""
+                            };
+                            ui.label(format!("{}{packed}", image.content.label()));
+                            ui.label(format::bytes(image.stored_len));
+                            ui.label(
+                                image
+                                    .image_len
+                                    .map_or_else(|| "?".to_owned(), format::bytes),
+                            );
+                            let target = pit.and_then(|p| {
+                                p.target_for(rustodin_firmware::classify::plain_name(&image.name))
+                            });
+                            ui.label(match target {
+                                _ if !image.flashable => lang.t("gui.contents.not_written"),
+                                Some(entry) => &entry.name,
+                                None => "—",
+                            });
+                            ui.end_row();
+                        }
+                    });
             });
         });
     }
@@ -206,12 +266,20 @@ impl Rustodin {
         let busy = snapshot.state.is_busy();
         ui.horizontal_wrapped(|ui| {
             let scan = Button::new(format!("{} {}", icon::SEARCH, lang.t("gui.library.scan")));
-            if ui.add_enabled(!busy, scan).on_hover_text(lang.t("gui.library.scan_hint")).clicked() {
+            if ui
+                .add_enabled(!busy, scan)
+                .on_hover_text(lang.t("gui.library.scan_hint"))
+                .clicked()
+            {
                 self.files.ask(Purpose::ScanFolder);
             }
             if let Some(folder) = self.settings.firmware_folder.clone() {
                 let again = Button::new(lang.t("gui.library.scan_mine"));
-                if ui.add_enabled(!busy, again).on_hover_text(folder.display().to_string()).clicked() {
+                if ui
+                    .add_enabled(!busy, again)
+                    .on_hover_text(folder.display().to_string())
+                    .clicked()
+                {
                     self.send(Command::ScanFolder(folder));
                 }
             }
@@ -224,7 +292,11 @@ impl Rustodin {
             ui.push_id(&entry.path, |ui| {
                 group(ui, "", |ui| {
                     ui.horizontal(|ui| {
-                        let star = if entry.favorite { icon::STAR } else { icon::STAR_EMPTY };
+                        let star = if entry.favorite {
+                            icon::STAR
+                        } else {
+                            icon::STAR_EMPTY
+                        };
                         if icon_button(ui, star, lang.t("gui.library.favorite")).clicked() {
                             command = Some(Command::Favorite(entry.path.clone()));
                         }
@@ -235,7 +307,11 @@ impl Rustodin {
                         if icon_button(ui, icon::TRASH, lang.t("gui.library.forget")).clicked() {
                             command = Some(Command::Forget(entry.path.clone()));
                         }
-                        let name = entry.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                        let name = entry
+                            .path
+                            .file_name()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_default();
                         truncated(ui, bold(name), &entry.path.display().to_string());
                     });
                     let mut parts = vec![entry.kind.label().to_owned(), format::bytes(entry.len)];
@@ -245,7 +321,12 @@ impl Rustodin {
                     parts.push(entry.seen.format("%Y-%m-%d").to_string());
                     ui.weak(parts.join(" · "));
                     if !entry.path.exists() {
-                        toned(ui, Tone::Amber, icon::WARNING, lang.t("gui.library.missing"));
+                        toned(
+                            ui,
+                            Tone::Amber,
+                            icon::WARNING,
+                            lang.t("gui.library.missing"),
+                        );
                     } else if entry.verified {
                         toned(ui, Tone::Green, icon::OK, lang.t("gui.library.verified"));
                     }
@@ -262,7 +343,14 @@ impl Rustodin {
         let lang = self.lang;
         group(ui, lang.t("gui.checksum.title"), |ui| {
             ui.label(lang.t("gui.checksum.about"));
-            if ui.button(format!("{} {}", icon::FOLDER, lang.t("gui.checksum.choose"))).clicked() {
+            if ui
+                .button(format!(
+                    "{} {}",
+                    icon::FOLDER,
+                    lang.t("gui.checksum.choose")
+                ))
+                .clicked()
+            {
                 self.files.ask(Purpose::Hash);
             }
             let Some(task) = &self.hash else { return };
@@ -276,7 +364,9 @@ impl Rustodin {
             for (name, value) in [("MD5", &hashes.md5), ("SHA-256", &hashes.sha256)] {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(bold(name));
-                    if icon_button(ui, icon::COPY, &format!("{} {name}", lang.t("gui.copy"))).clicked() {
+                    if icon_button(ui, icon::COPY, &format!("{} {name}", lang.t("gui.copy")))
+                        .clicked()
+                    {
                         ui.ctx().copy_text(value.clone());
                     }
                     ui.label(mono(value));
@@ -307,7 +397,10 @@ impl Rustodin {
         let mut devices: BTreeMap<&str, usize> = BTreeMap::new();
         for entry in &self.history {
             if entry.operation != rustodin_storage::Operation::SimulatedFlash
-                && let Some(model) = entry.model.as_deref().filter(|m| *m != rustodin_simulator::MODEL)
+                && let Some(model) = entry
+                    .model
+                    .as_deref()
+                    .filter(|m| *m != rustodin_simulator::MODEL)
             {
                 *devices.entry(model).or_default() += 1;
             }
@@ -315,30 +408,48 @@ impl Rustodin {
         if !devices.is_empty() {
             group(ui, lang.t("gui.history.devices"), |ui| {
                 for (model, count) in devices {
-                    ui.label(lang.tf("gui.history.device", &[("model", model), ("count", &count.to_string())]));
+                    ui.label(lang.tf(
+                        "gui.history.device",
+                        &[("model", model), ("count", &count.to_string())],
+                    ));
                 }
             });
             ui.add_space(6.0);
         }
         group(ui, lang.t("gui.history.operations"), |ui| {
-            Grid::new("history").striped(true).spacing([12.0, 5.0]).show(ui, |ui| {
-                for entry in &self.history {
-                    let ok = entry.result == OperationResult::Success;
-                    let (tone, text) = if ok { (Tone::Green, "PASS") } else { (Tone::Red, "FAIL") };
-                    let mark = if ok { icon::OK } else { icon::FAIL };
-                    ui.label(tinted(format!("{mark} {text}"), tone.ink(dark)));
-                    ui.label(entry.at.format("%Y-%m-%d %H:%M").to_string());
-                    let files: Vec<String> = entry.files.iter().map(|(s, f)| format!("{s}: {f}")).collect();
-                    ui.label(lang.t(entry.operation.key())).on_hover_text(files.join("\n"));
-                    ui.label(entry.model.as_deref().unwrap_or("—"));
-                    ui.label(entry.firmware.as_deref().unwrap_or("—"));
-                    ui.label(entry.code.map(|c| c.to_string()).unwrap_or_default());
-                    ui.end_row();
-                }
-            });
+            Grid::new("history")
+                .striped(true)
+                .spacing([12.0, 5.0])
+                .show(ui, |ui| {
+                    for entry in &self.history {
+                        let ok = entry.result == OperationResult::Success;
+                        let (tone, text) = if ok {
+                            (Tone::Green, "PASS")
+                        } else {
+                            (Tone::Red, "FAIL")
+                        };
+                        let mark = if ok { icon::OK } else { icon::FAIL };
+                        ui.label(tinted(format!("{mark} {text}"), tone.ink(dark)));
+                        ui.label(entry.at.format("%Y-%m-%d %H:%M").to_string());
+                        let files: Vec<String> = entry
+                            .files
+                            .iter()
+                            .map(|(s, f)| format!("{s}: {f}"))
+                            .collect();
+                        ui.label(lang.t(entry.operation.key()))
+                            .on_hover_text(files.join("\n"));
+                        ui.label(entry.model.as_deref().unwrap_or("—"));
+                        ui.label(entry.firmware.as_deref().unwrap_or("—"));
+                        ui.label(entry.code.map(|c| c.to_string()).unwrap_or_default());
+                        ui.end_row();
+                    }
+                });
         });
         ui.add_space(4.0);
-        if ui.button(format!("{} {}", icon::TRASH, lang.t("gui.history.clear"))).clicked() {
+        if ui
+            .button(format!("{} {}", icon::TRASH, lang.t("gui.history.clear")))
+            .clicked()
+        {
             self.dialogs.push(Dialog::ClearHistory);
         }
     }
@@ -356,7 +467,10 @@ mod tests {
         assert_eq!(compare("A", "9"), Relation::Older);
         assert_eq!(compare("6.1", "6.1.1"), Relation::Newer);
         assert_eq!(compare("2025-06-01", "2025-01-01"), Relation::Older);
-        assert_eq!(relation(Some("ZTO"), Some("OXM"), false), Relation::Different);
+        assert_eq!(
+            relation(Some("ZTO"), Some("OXM"), false),
+            Relation::Different
+        );
         assert_eq!(relation(None, Some("14"), true), Relation::Unknown);
     }
 }

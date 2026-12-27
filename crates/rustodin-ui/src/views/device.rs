@@ -43,7 +43,10 @@ impl Rustodin {
             let Some(device) = snapshot.device.as_deref() else {
                 toned(ui, Tone::Grey, icon::PLUG, lang.t("gui.device.none"));
                 ui.horizontal(|ui| {
-                    if ui.button(format!("{} {}", icon::BOOK, lang.t("gui.device.help"))).clicked() {
+                    if ui
+                        .button(format!("{} {}", icon::BOOK, lang.t("gui.device.help")))
+                        .clicked()
+                    {
                         self.open_guide("device-not-detected");
                     }
                 });
@@ -54,37 +57,56 @@ impl Rustodin {
             match snapshot.identity {
                 DeviceIdentity::Reported => {}
                 DeviceIdentity::CarriedOver => {
-                    toned(ui, Tone::Amber, icon::INFO, lang.t("gui.device.carried_over"));
+                    toned(
+                        ui,
+                        Tone::Amber,
+                        icon::INFO,
+                        lang.t("gui.device.carried_over"),
+                    );
                 }
                 DeviceIdentity::Manual => {
                     toned(ui, Tone::Amber, icon::INFO, lang.t("gui.device.manual"));
                 }
             }
             let hide = self.settings.hide_identifiers && !self.device.reveal;
-            Grid::new("device").num_columns(2).striped(true).spacing([14.0, 4.0]).show(ui, |ui| {
-                for fact in DeviceFact::ALL {
-                    ui.weak(lang.t(fact.key()));
-                    let Some(value) = device.facts.get(fact) else {
-                        ui.weak(lang.t("gui.unavailable"));
-                        ui.end_row();
-                        continue;
-                    };
-                    ui.horizontal(|ui| {
-                        if fact.is_personal() {
-                            let text = if hide { mask(&value.value) } else { value.value.clone() };
-                            ui.label(text);
-                            let label = if hide { "gui.device.reveal" } else { "gui.device.hide" };
-                            if self.settings.hide_identifiers && ui.small_button(lang.t(label)).clicked() {
-                                self.device.reveal = hide;
+            Grid::new("device")
+                .num_columns(2)
+                .striped(true)
+                .spacing([14.0, 4.0])
+                .show(ui, |ui| {
+                    for fact in DeviceFact::ALL {
+                        ui.weak(lang.t(fact.key()));
+                        let Some(value) = device.facts.get(fact) else {
+                            ui.weak(lang.t("gui.unavailable"));
+                            ui.end_row();
+                            continue;
+                        };
+                        ui.horizontal(|ui| {
+                            if fact.is_personal() {
+                                let text = if hide {
+                                    mask(&value.value)
+                                } else {
+                                    value.value.clone()
+                                };
+                                ui.label(text);
+                                let label = if hide {
+                                    "gui.device.reveal"
+                                } else {
+                                    "gui.device.hide"
+                                };
+                                if self.settings.hide_identifiers
+                                    && ui.small_button(lang.t(label)).clicked()
+                                {
+                                    self.device.reveal = hide;
+                                }
+                            } else {
+                                ui.label(&value.value);
                             }
-                        } else {
-                            ui.label(&value.value);
-                        }
-                        origin(ui, lang, value);
-                    });
-                    ui.end_row();
-                }
-            });
+                            origin(ui, lang, value);
+                        });
+                        ui.end_row();
+                    }
+                });
             if device.model().is_none() || snapshot.identity == DeviceIdentity::Manual {
                 self.manual_model(ui, snapshot);
             }
@@ -101,19 +123,27 @@ impl Rustodin {
         ui.add_space(4.0);
         ui.label(lang.t("gui.device.type_model"));
         ui.horizontal(|ui| {
-            let field = TextEdit::singleline(&mut self.device.typed_model).hint_text("SM-S918B").desired_width(130.0);
+            let field = TextEdit::singleline(&mut self.device.typed_model)
+                .hint_text("SM-S918B")
+                .desired_width(130.0);
             let response = ui.add(field).accessible_name(lang.t("device.model"));
             if response.changed() {
                 self.device.model_refused = false;
             }
-            let entered = response.lost_focus() && ui.input(|i| i.key_pressed(eframe::egui::Key::Enter));
+            let entered =
+                response.lost_focus() && ui.input(|i| i.key_pressed(eframe::egui::Key::Enter));
             if ui.button(lang.t("gui.device.use_model")).clicked() || entered {
                 self.device.model_refused = false;
                 self.send(Command::SetModel(self.device.typed_model.clone()));
             }
         });
         if self.device.model_refused {
-            toned(ui, Tone::Red, icon::FAIL, lang.t("gui.device.model_refused"));
+            toned(
+                ui,
+                Tone::Red,
+                icon::FAIL,
+                lang.t("gui.device.model_refused"),
+            );
         }
     }
 
@@ -147,9 +177,21 @@ impl Rustodin {
             ui.label(bold(lang.t("gui.tools.restart")));
             ui.horizontal_wrapped(|ui| {
                 for (target, key, hint) in [
-                    (RebootTarget::System, "gui.tools.system", "gui.tools.system_hint"),
-                    (RebootTarget::Recovery, "gui.tools.recovery", "gui.tools.recovery_hint"),
-                    (RebootTarget::Download, "gui.tools.download", "gui.tools.download_hint"),
+                    (
+                        RebootTarget::System,
+                        "gui.tools.system",
+                        "gui.tools.system_hint",
+                    ),
+                    (
+                        RebootTarget::Recovery,
+                        "gui.tools.recovery",
+                        "gui.tools.recovery_hint",
+                    ),
+                    (
+                        RebootTarget::Download,
+                        "gui.tools.download",
+                        "gui.tools.download_hint",
+                    ),
                 ] {
                     let text = format!("{} {}", icon::RESET, lang.t(key));
                     if action(ui, adb, &text, lang.t(hint)) {
@@ -168,12 +210,21 @@ impl Rustodin {
                     self.send(Command::Refresh);
                 }
                 let text = format!("{} {}", icon::PLUG, lang.t("gui.tools.start_adb"));
-                if action(ui, when(true, ""), &text, lang.t("gui.tools.start_adb_hint")) {
+                if action(
+                    ui,
+                    when(true, ""),
+                    &text,
+                    lang.t("gui.tools.start_adb_hint"),
+                ) {
                     self.send(Command::StartAdb);
                 }
                 let text = format!("{} {}", icon::PHONE, lang.t("gui.tools.query"));
                 let ready = when(mode == ConnectionMode::Download, "gui.why.download_mode").and(
-                    if snapshot.session_open { Err(lang.t("gui.why.session_open")) } else { Ok(()) },
+                    if snapshot.session_open {
+                        Err(lang.t("gui.why.session_open"))
+                    } else {
+                        Ok(())
+                    },
                 );
                 if action(ui, ready, &text, lang.t("gui.tools.query_hint")) {
                     self.send(Command::QueryDevice);
@@ -191,7 +242,10 @@ impl Rustodin {
                 if ui.add_enabled(!busy, run).clicked() {
                     self.send(Command::CheckConnection);
                 }
-                if ui.button(format!("{} {}", icon::SAVE, lang.t("gui.check.report"))).clicked() {
+                if ui
+                    .button(format!("{} {}", icon::SAVE, lang.t("gui.check.report")))
+                    .clicked()
+                {
                     self.files.ask(Purpose::SupportReport);
                 }
             });
@@ -224,10 +278,22 @@ fn connection_lines(ui: &mut Ui, lang: rustodin_core::Lang, found: &Found) -> Op
     };
     match &found.usb_error {
         Some(error) => {
-            line(ui, Tone::Red, icon::FAIL, &format!("USB: {error}"), Some(error.code().guide()));
+            line(
+                ui,
+                Tone::Red,
+                icon::FAIL,
+                &format!("USB: {error}"),
+                Some(error.code().guide()),
+            );
         }
         None if found.usb.is_empty() => {
-            line(ui, Tone::Grey, icon::PLUG, lang.t("gui.check.no_usb"), Some("device-not-detected"));
+            line(
+                ui,
+                Tone::Grey,
+                icon::PLUG,
+                lang.t("gui.check.no_usb"),
+                Some("device-not-detected"),
+            );
         }
         None => {
             for device in &found.usb {
@@ -235,7 +301,10 @@ fn connection_lines(ui: &mut Ui, lang: rustodin_core::Lang, found: &Found) -> Op
                     UsbMode::Download => "mode.download",
                     _ => "gui.check.running",
                 };
-                let speed = device.speed.map(|s| format!(" · {}", s.label())).unwrap_or_default();
+                let speed = device
+                    .speed
+                    .map(|s| format!(" · {}", s.label()))
+                    .unwrap_or_default();
                 let text = format!(
                     "USB {:04X}:{:04X} · {}{speed} · {}",
                     device.vendor,
@@ -250,7 +319,13 @@ fn connection_lines(ui: &mut Ui, lang: rustodin_core::Lang, found: &Found) -> Op
     match &found.adb_error {
         Some(error) => {
             let text = format!("ADB: {}", error.code().text(lang).name);
-            line(ui, Tone::Amber, icon::WARNING, &text, Some(error.code().guide()));
+            line(
+                ui,
+                Tone::Amber,
+                icon::WARNING,
+                &text,
+                Some(error.code().guide()),
+            );
         }
         None => {
             let text = lang.tf("gui.check.adb", &[("count", &found.adb.len().to_string())]);

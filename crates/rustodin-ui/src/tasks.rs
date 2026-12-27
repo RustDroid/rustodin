@@ -25,8 +25,12 @@ impl HashTask {
         let progress = Arc::new((AtomicU64::new(0), AtomicU64::new(0)));
         let cancel = Arc::new(AtomicBool::new(false));
         let (send, receive) = mpsc::channel();
-        let (file, shared, stop, ctx) =
-            (path.to_owned(), Arc::clone(&progress), Arc::clone(&cancel), ctx.clone());
+        let (file, shared, stop, ctx) = (
+            path.to_owned(),
+            Arc::clone(&progress),
+            Arc::clone(&cancel),
+            ctx.clone(),
+        );
         std::thread::spawn(move || {
             let report = |done: u64, total: u64| {
                 shared.0.store(done, Ordering::Relaxed);
@@ -36,7 +40,13 @@ impl HashTask {
             let _ = send.send(hash_file(&file, Job::new(&report, &stop)));
             ctx.request_repaint();
         });
-        Self { path: path.to_owned(), result: None, progress, cancel, receive }
+        Self {
+            path: path.to_owned(),
+            result: None,
+            progress,
+            cancel,
+            receive,
+        }
     }
 
     /// Picks up the result. An error is returned once.
@@ -67,6 +77,10 @@ impl Drop for HashTask {
 /// reporting: the window shows the same result.
 pub(crate) fn notify(summary: String, body: String) {
     std::thread::spawn(move || {
-        let _ = notify_rust::Notification::new().appname("Rustodin").summary(&summary).body(&body).show();
+        let _ = notify_rust::Notification::new()
+            .appname("Rustodin")
+            .summary(&summary)
+            .body(&body)
+            .show();
     });
 }

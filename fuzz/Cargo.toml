@@ -1,0 +1,46 @@
+[package]
+name = "rustodin-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+rustodin-adb = { path = "../crates/rustodin-adb" }
+rustodin-firmware = { path = "../crates/rustodin-firmware" }
+rustodin-pit = { path = "../crates/rustodin-pit" }
+rustodin-protocol = { path = "../crates/rustodin-protocol" }
+tempfile = "3"
+
+[workspace]
+
+[[bin]]
+name = "pit"
+path = "fuzz_targets/pit.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "package"
+path = "fuzz_targets/package.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "headers"
+path = "fuzz_targets/headers.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "replies"
+path = "fuzz_targets/replies.rs"
+test = false
+doc = false
+bench = false

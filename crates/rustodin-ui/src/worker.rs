@@ -36,7 +36,9 @@ pub enum Command {
     Settings(Box<Settings>),
     /// `None` goes back to physical devices.
     Simulator(Option<Scenario>),
-    LoadSamples { corrupt: bool },
+    LoadSamples {
+        corrupt: bool,
+    },
     ScanFolder(PathBuf),
     Favorite(PathBuf),
     Forget(PathBuf),
@@ -114,7 +116,13 @@ impl Worker {
     }
 }
 
-fn run(mut app: App, inbox: &Receiver<Command>, outbox: &Sender<Message>, ctx: &egui::Context, watch: bool) {
+fn run(
+    mut app: App,
+    inbox: &Receiver<Command>,
+    outbox: &Sender<Message>,
+    ctx: &egui::Context,
+    watch: bool,
+) {
     let send = |message| {
         let _ = outbox.send(message);
         ctx.request_repaint();
@@ -153,8 +161,10 @@ fn run(mut app: App, inbox: &Receiver<Command>, outbox: &Sender<Message>, ctx: &
                 | Command::Forget(_)
                 | Command::LoadSamples { .. }
         );
-        let history_changes =
-            matches!(command, Command::DryRun | Command::Flash(_) | Command::ClearHistory);
+        let history_changes = matches!(
+            command,
+            Command::DryRun | Command::Flash(_) | Command::ClearHistory
+        );
         if matches!(command, Command::StartAdb | Command::Refresh) {
             adb_works = true;
         }

@@ -31,56 +31,79 @@ impl Rustodin {
         let lang = self.lang;
         let mut settings = self.settings.clone();
         group(ui, lang.t("gui.settings.appearance"), |ui| {
-            Grid::new("appearance").num_columns(2).spacing([14.0, 7.0]).show(ui, |ui| {
-                ui.label(lang.t("gui.settings.language"));
-                let system = lang.t("gui.settings.system");
-                let combo = ComboBox::from_id_salt("language")
-                    .width(180.0)
-                    .selected_text(settings.language.map_or(system, Lang::native_name))
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut settings.language, None, system);
-                        for option in Lang::ALL {
-                            ui.selectable_value(&mut settings.language, Some(option), option.native_name());
+            Grid::new("appearance")
+                .num_columns(2)
+                .spacing([14.0, 7.0])
+                .show(ui, |ui| {
+                    ui.label(lang.t("gui.settings.language"));
+                    let system = lang.t("gui.settings.system");
+                    let combo = ComboBox::from_id_salt("language")
+                        .width(180.0)
+                        .selected_text(settings.language.map_or(system, Lang::native_name))
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut settings.language, None, system);
+                            for option in Lang::ALL {
+                                ui.selectable_value(
+                                    &mut settings.language,
+                                    Some(option),
+                                    option.native_name(),
+                                );
+                            }
+                        });
+                    combo
+                        .response
+                        .accessible_name(lang.t("gui.settings.language"));
+                    ui.end_row();
+
+                    ui.label(lang.t("gui.settings.theme"));
+                    ui.horizontal(|ui| {
+                        for (theme, key) in [
+                            (Theme::System, "gui.settings.system"),
+                            (Theme::Light, "gui.settings.light"),
+                            (Theme::Dark, "gui.settings.dark"),
+                        ] {
+                            ui.selectable_value(&mut settings.theme, theme, lang.t(key));
                         }
                     });
-                combo.response.accessible_name(lang.t("gui.settings.language"));
-                ui.end_row();
+                    ui.end_row();
 
-                ui.label(lang.t("gui.settings.theme"));
-                ui.horizontal(|ui| {
-                    for (theme, key) in [
-                        (Theme::System, "gui.settings.system"),
-                        (Theme::Light, "gui.settings.light"),
-                        (Theme::Dark, "gui.settings.dark"),
-                    ] {
-                        ui.selectable_value(&mut settings.theme, theme, lang.t(key));
-                    }
-                });
-                ui.end_row();
+                    ui.label(lang.t("gui.settings.scale"));
+                    let combo = ComboBox::from_id_salt("scale")
+                        .width(90.0)
+                        .selected_text(percent(settings.scale))
+                        .show_ui(ui, |ui| {
+                            for scale in SCALES {
+                                ui.selectable_value(&mut settings.scale, scale, percent(scale));
+                            }
+                        });
+                    combo.response.accessible_name(lang.t("gui.settings.scale"));
+                    ui.end_row();
 
-                ui.label(lang.t("gui.settings.scale"));
-                let combo = ComboBox::from_id_salt("scale")
-                    .width(90.0)
-                    .selected_text(percent(settings.scale))
-                    .show_ui(ui, |ui| {
-                        for scale in SCALES {
-                            ui.selectable_value(&mut settings.scale, scale, percent(scale));
-                        }
-                    });
-                combo.response.accessible_name(lang.t("gui.settings.scale"));
-                ui.end_row();
-
-                ui.label(lang.t("gui.settings.mode"));
-                ui.horizontal(|ui| {
-                    ui.selectable_value(&mut settings.advanced, false, lang.t("gui.settings.beginner"))
+                    ui.label(lang.t("gui.settings.mode"));
+                    ui.horizontal(|ui| {
+                        ui.selectable_value(
+                            &mut settings.advanced,
+                            false,
+                            lang.t("gui.settings.beginner"),
+                        )
                         .on_hover_text(lang.t("gui.settings.beginner_hint"));
-                    ui.selectable_value(&mut settings.advanced, true, lang.t("gui.settings.advanced"))
+                        ui.selectable_value(
+                            &mut settings.advanced,
+                            true,
+                            lang.t("gui.settings.advanced"),
+                        )
                         .on_hover_text(lang.t("gui.settings.advanced_hint"));
+                    });
+                    ui.end_row();
                 });
-                ui.end_row();
-            });
-            ui.checkbox(&mut settings.notifications, lang.t("gui.settings.notifications"));
-            ui.checkbox(&mut settings.technical_log, lang.t("gui.settings.technical_log"));
+            ui.checkbox(
+                &mut settings.notifications,
+                lang.t("gui.settings.notifications"),
+            );
+            ui.checkbox(
+                &mut settings.technical_log,
+                lang.t("gui.settings.technical_log"),
+            );
         });
         if settings != self.settings {
             let ctx = ui.ctx().clone();
@@ -92,15 +115,32 @@ impl Rustodin {
         let lang = self.lang;
         let mut settings = self.settings.clone();
         group(ui, lang.t("gui.settings.data"), |ui| {
-            ui.checkbox(&mut settings.hide_identifiers, lang.t("gui.settings.hide_identifiers"));
+            ui.checkbox(
+                &mut settings.hide_identifiers,
+                lang.t("gui.settings.hide_identifiers"),
+            );
             ui.horizontal_wrapped(|ui| {
                 ui.label(lang.t("gui.settings.folder"));
                 let none = lang.t("gui.settings.folder_none").to_owned();
-                ui.label(mono(settings.firmware_folder.as_ref().map_or(none, |f| f.display().to_string())));
-                if ui.button(format!("{} {}", icon::FOLDER, lang.t("gui.settings.choose"))).clicked() {
+                ui.label(mono(
+                    settings
+                        .firmware_folder
+                        .as_ref()
+                        .map_or(none, |f| f.display().to_string()),
+                ));
+                if ui
+                    .button(format!(
+                        "{} {}",
+                        icon::FOLDER,
+                        lang.t("gui.settings.choose")
+                    ))
+                    .clicked()
+                {
                     self.files.ask(Purpose::FirmwareFolder);
                 }
-                if settings.firmware_folder.is_some() && ui.button(lang.t("gui.settings.remove")).clicked() {
+                if settings.firmware_folder.is_some()
+                    && ui.button(lang.t("gui.settings.remove")).clicked()
+                {
                     settings.firmware_folder = None;
                 }
             });
@@ -108,7 +148,11 @@ impl Rustodin {
                 ui.label(lang.t("gui.settings.storage"));
                 ui.label(mono(self.worker.paths.root.display().to_string()));
             });
-            let portable = if self.worker.paths.portable { "gui.settings.portable" } else { "gui.settings.installed" };
+            let portable = if self.worker.paths.portable {
+                "gui.settings.portable"
+            } else {
+                "gui.settings.installed"
+            };
             ui.weak(lang.t(portable));
             ui.weak(format!("{} {}", icon::LOCK, lang.t("gui.settings.private")));
         });
@@ -121,24 +165,28 @@ impl Rustodin {
     fn shortcut_list(&self, ui: &mut Ui) {
         let lang = self.lang;
         group(ui, lang.t("gui.shortcuts.title"), |ui| {
-            Grid::new("shortcuts").num_columns(2).striped(true).spacing([18.0, 4.0]).show(ui, |ui| {
-                for (keys, key) in [
-                    (shortcut(ui, "O"), "gui.slots.open_files"),
-                    (shortcut(ui, "Shift+O"), "gui.slots.open_folder"),
-                    (shortcut(ui, "1…5"), "gui.shortcuts.pages"),
-                    (shortcut(ui, "F"), "gui.shortcuts.search"),
-                    ("F1".to_owned(), "gui.page.guide"),
-                    ("F5".to_owned(), "gui.tools.refresh"),
-                    ("F6".to_owned(), "gui.action.analyze"),
-                    ("F7".to_owned(), "gui.action.simulate"),
-                    (shortcut(ui, "Enter"), "gui.shortcuts.start"),
-                    ("Esc".to_owned(), "gui.shortcuts.close"),
-                ] {
-                    ui.label(mono(keys));
-                    ui.label(lang.t(key));
-                    ui.end_row();
-                }
-            });
+            Grid::new("shortcuts")
+                .num_columns(2)
+                .striped(true)
+                .spacing([18.0, 4.0])
+                .show(ui, |ui| {
+                    for (keys, key) in [
+                        (shortcut(ui, "O"), "gui.slots.open_files"),
+                        (shortcut(ui, "Shift+O"), "gui.slots.open_folder"),
+                        (shortcut(ui, "1…5"), "gui.shortcuts.pages"),
+                        (shortcut(ui, "F"), "gui.shortcuts.search"),
+                        ("F1".to_owned(), "gui.page.guide"),
+                        ("F5".to_owned(), "gui.tools.refresh"),
+                        ("F6".to_owned(), "gui.action.analyze"),
+                        ("F7".to_owned(), "gui.action.simulate"),
+                        (shortcut(ui, "Enter"), "gui.shortcuts.start"),
+                        ("Esc".to_owned(), "gui.shortcuts.close"),
+                    ] {
+                        ui.label(mono(keys));
+                        ui.label(lang.t(key));
+                        ui.end_row();
+                    }
+                });
         });
     }
 
@@ -156,14 +204,18 @@ impl Rustodin {
             });
             ui.add_space(3.0);
             ui.label(lang.t("gui.about.independent"));
-            Grid::new("about").num_columns(2).spacing([12.0, 3.0]).show(ui, |ui| {
-                let system = format!("{} · {}", std::env::consts::OS, std::env::consts::ARCH);
-                row(ui, lang.t("gui.about.system"), system);
-            });
+            Grid::new("about")
+                .num_columns(2)
+                .spacing([12.0, 3.0])
+                .show(ui, |ui| {
+                    let system = format!("{} · {}", std::env::consts::OS, std::env::consts::ARCH);
+                    row(ui, lang.t("gui.about.system"), system);
+                });
             ui.horizontal_wrapped(|ui| {
                 // Opens the browser. Rustodin itself never looks for updates.
                 if ui.button(lang.t("gui.about.releases")).clicked() {
-                    ui.ctx().open_url(OpenUrl::new_tab(format!("{REPOSITORY}/releases")));
+                    ui.ctx()
+                        .open_url(OpenUrl::new_tab(format!("{REPOSITORY}/releases")));
                 }
                 if ui.button(lang.t("gui.about.project")).clicked() {
                     ui.ctx().open_url(OpenUrl::new_tab(REPOSITORY));

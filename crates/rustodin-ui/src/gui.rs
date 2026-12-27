@@ -3,7 +3,10 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use eframe::egui::{self, CentralPanel, Context, Frame, Key, KeyboardShortcut, Margin, Modifiers, Panel, ViewportCommand};
+use eframe::egui::{
+    self, CentralPanel, Context, Frame, Key, KeyboardShortcut, Margin, Modifiers, Panel,
+    ViewportCommand,
+};
 use rustodin_app::{App, Event, OperationReport, ProgressUpdate, Snapshot};
 use rustodin_core::{AppState, ConnectionMode, Lang};
 use rustodin_diagnostics::{Diagnosis, ErrorCode, Severity, Stage};
@@ -36,7 +39,6 @@ pub enum LeftTab {
 }
 
 /// The program window.
-#[derive(Debug)]
 pub struct Rustodin {
     pub(crate) worker: Worker,
     pub(crate) lang: Lang,
@@ -61,6 +63,15 @@ pub struct Rustodin {
     worker_stopped: bool,
 }
 
+impl std::fmt::Debug for Rustodin {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Rustodin")
+            .field("page", &self.page)
+            .field("state", &self.snapshot.state)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Rustodin {
     /// The window for the current user, with their settings and devices.
     #[must_use]
@@ -73,11 +84,13 @@ impl Rustodin {
         theme::install(ctx);
         let settings = worker.settings.clone();
         theme::select(ctx, settings.theme, settings.scale);
-        let logo = eframe::icon_data::from_png_bytes(crate::ICON).ok().map(|icon| {
-            let size = [icon.width as usize, icon.height as usize];
-            let image = egui::ColorImage::from_rgba_unmultiplied(size, &icon.rgba);
-            ctx.load_texture("logo", image, egui::TextureOptions::LINEAR)
-        });
+        let logo = eframe::icon_data::from_png_bytes(crate::ICON)
+            .ok()
+            .map(|icon| {
+                let size = [icon.width as usize, icon.height as usize];
+                let image = egui::ColorImage::from_rgba_unmultiplied(size, &icon.rgba);
+                ctx.load_texture("logo", image, egui::TextureOptions::LINEAR)
+            });
         Self {
             worker,
             lang: settings.lang(),
@@ -149,7 +162,11 @@ impl Rustodin {
         if !self.worker_stopped {
             self.worker_stopped = true;
             let text = "the application thread stopped";
-            self.dialogs.push(Dialog::Problem(Diagnosis::new(ErrorCode::SysInternal, Stage::Startup, text)));
+            self.dialogs.push(Dialog::Problem(Diagnosis::new(
+                ErrorCode::SysInternal,
+                Stage::Startup,
+                text,
+            )));
         }
     }
 
@@ -192,7 +209,10 @@ impl Rustodin {
             self.warning = Some(diagnosis);
             return;
         }
-        let shown = self.dialogs.iter().any(|d| matches!(d, Dialog::Problem(p) if p.code == diagnosis.code));
+        let shown = self
+            .dialogs
+            .iter()
+            .any(|d| matches!(d, Dialog::Problem(p) if p.code == diagnosis.code));
         if !shown {
             self.dialogs.push(Dialog::Problem(diagnosis));
         }
@@ -201,12 +221,16 @@ impl Rustodin {
     fn finished(&mut self, ctx: &Context, report: OperationReport) {
         // The result dialog already shows the problem.
         if let Some(problem) = &report.problem {
-            self.dialogs.retain(|d| !matches!(d, Dialog::Problem(p) if p.code == problem.code));
+            self.dialogs
+                .retain(|d| !matches!(d, Dialog::Problem(p) if p.code == problem.code));
         }
         let focused = ctx.input(|i| i.viewport().focused).unwrap_or(true);
         if self.settings.notifications && !focused {
             let result = if report.success { "PASS" } else { "FAIL" };
-            notify(format!("Rustodin: {result}"), self.lang.t(report.operation.key()).to_owned());
+            notify(
+                format!("Rustodin: {result}"),
+                self.lang.t(report.operation.key()).to_owned(),
+            );
         }
         self.dialogs.push(Dialog::Finished(report.clone()));
         self.last_report = Some(report);
@@ -224,14 +248,20 @@ impl Rustodin {
             Purpose::SavePit => self.send(Command::SavePit(path)),
             Purpose::SupportReport => self.send(Command::SaveReport(path)),
             Purpose::ScanFolder => self.send(Command::ScanFolder(path)),
-            Purpose::FirmwareFolder => self.change_settings(ctx, |s| s.firmware_folder = Some(path)),
+            Purpose::FirmwareFolder => {
+                self.change_settings(ctx, |s| s.firmware_folder = Some(path))
+            }
             Purpose::Hash => self.hash = Some(HashTask::start(ctx, &path)),
-            Purpose::LogText | Purpose::LogJson => self.export_log(&path, purpose == Purpose::LogJson),
+            Purpose::LogText | Purpose::LogJson => {
+                self.export_log(&path, purpose == Purpose::LogJson)
+            }
         }
     }
 
     fn shortcuts(&mut self, ctx: &Context) {
-        let pressed = |modifiers, key| ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(modifiers, key)));
+        let pressed = |modifiers, key| {
+            ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(modifiers, key)))
+        };
         let command = Modifiers::COMMAND;
         for (key, page) in [
             (Key::Num1, Page::Flash),
@@ -282,12 +312,20 @@ impl Rustodin {
 
     /// Why Start is disabled.
     pub(crate) fn start_blocker(&self) -> Option<ErrorCode> {
-        self.snapshot.flash_blocker(self.settings.hardware_flash)
+        let snapshot = &self.snapshot;
+        snapshot.flash_blocker(self.settings.hardware_flash).or_else(|| {
+            // A physical device also needs an analysis with a good enough answer.
+            let allowed = snapshot.report.as_ref().is_some_and(|r| r.verdict.allows_flash());
+            (snapshot.simulator.is_none() && !allowed).then_some(ErrorCode::SecBlocked)
+        })
     }
 
     /// Opens the summary the user must confirm. Nothing is written before that.
     pub(crate) fn ask_to_start(&mut self) {
-        self.dialogs.push(Dialog::Confirm { understood: false, typed: String::new() });
+        self.dialogs.push(Dialog::Confirm {
+            understood: false,
+            typed: String::new(),
+        });
     }
 
     /// What to do next, for people who are new to this.
@@ -299,14 +337,24 @@ impl Rustodin {
         if snapshot.firmware.is_empty() {
             return Some("gui.hint.load");
         }
-        let checked = snapshot.firmware.packages().all(|(_, p)| p.integrity != Integrity::NotChecked);
+        let checked = snapshot
+            .firmware
+            .packages()
+            .all(|(_, p)| p.integrity != Integrity::NotChecked);
         if !checked {
             return Some("gui.hint.analyze");
         }
-        if snapshot.report.as_ref().is_some_and(|r| r.verdict == Verdict::Incompatible) {
+        if snapshot
+            .report
+            .as_ref()
+            .is_some_and(|r| r.verdict == Verdict::Incompatible)
+        {
             return Some("gui.hint.blocked");
         }
-        let download = snapshot.device.as_ref().is_some_and(|d| d.mode == ConnectionMode::Download);
+        let download = snapshot
+            .device
+            .as_ref()
+            .is_some_and(|d| d.mode == ConnectionMode::Download);
         if !download {
             return Some("gui.hint.download");
         }
@@ -319,15 +367,24 @@ impl Rustodin {
     fn close_requested(&mut self, ctx: &Context) {
         if ctx.input(|i| i.viewport().close_requested()) && self.state().is_critical() {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
-            if !self.dialogs.iter().any(|d| matches!(d, Dialog::CannotClose)) {
+            if !self
+                .dialogs
+                .iter()
+                .any(|d| matches!(d, Dialog::CannotClose))
+            {
                 self.dialogs.push(Dialog::CannotClose);
             }
         }
     }
 
     fn dropped_files(&mut self, ctx: &Context) {
-        let paths: Vec<PathBuf> =
-            ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_owned()).collect());
+        let paths: Vec<PathBuf> = ctx.input(|i| {
+            i.raw
+                .dropped_files
+                .iter()
+                .map(|f| f.path().to_owned())
+                .collect()
+        });
         if !paths.is_empty() && !self.state().is_busy() {
             // Loading only identifies the files. The user decides what happens next.
             self.page = Page::Flash;
@@ -338,7 +395,10 @@ impl Rustodin {
     /// The operation being shown is a simulation or a rehearsal.
     pub(crate) fn is_simulated(&self) -> bool {
         self.snapshot.simulator.is_some()
-            || self.last_report.as_ref().is_some_and(|r| r.operation != Operation::Flash)
+            || self
+                .last_report
+                .as_ref()
+                .is_some_and(|r| r.operation != Operation::Flash)
     }
 }
 
@@ -363,10 +423,21 @@ impl eframe::App for Rustodin {
         self.shortcuts(&ctx);
         self.dropped_files(&ctx);
 
-        let bar = Frame::new().fill(ui.visuals().panel_fill).inner_margin(Margin::symmetric(10, 7));
-        Panel::top("status").frame(bar).resizable(false).show(ui, |ui| self.status_strip(ui));
-        Panel::bottom("actions").frame(bar).resizable(false).show(ui, |ui| self.action_bar(ui));
-        Panel::bottom("navigation").frame(bar).resizable(false).show(ui, |ui| self.navigation(ui));
+        let bar = Frame::new()
+            .fill(ui.visuals().panel_fill)
+            .inner_margin(Margin::symmetric(10, 7));
+        Panel::top("status")
+            .frame(bar)
+            .resizable(false)
+            .show(ui, |ui| self.status_strip(ui));
+        Panel::bottom("actions")
+            .frame(bar)
+            .resizable(false)
+            .show(ui, |ui| self.action_bar(ui));
+        Panel::bottom("navigation")
+            .frame(bar)
+            .resizable(false)
+            .show(ui, |ui| self.navigation(ui));
         let width = ui.available_width();
         Panel::left("left")
             .frame(bar)
@@ -374,10 +445,13 @@ impl eframe::App for Rustodin {
             .default_size(width * 0.42)
             .size_range(300.0..=(width - 420.0).max(320.0))
             .show(ui, |ui| self.left_side(ui));
-        CentralPanel::default().frame(bar).show(ui, |ui| self.right_side(ui));
+        CentralPanel::default()
+            .frame(bar)
+            .show(ui, |ui| self.right_side(ui));
 
         self.drop_target(&ctx);
         self.show_dialogs(&ctx);
-        self.files.show(&ctx, frame, self.settings.firmware_folder.as_ref());
+        self.files
+            .show(&ctx, frame, self.settings.firmware_folder.as_ref());
     }
 }

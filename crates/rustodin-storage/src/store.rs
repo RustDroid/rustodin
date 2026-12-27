@@ -128,7 +128,11 @@ impl Storage {
     pub fn lock_device(&self) -> Option<DeviceLock> {
         let open = || {
             fs::create_dir_all(&self.paths.root)?;
-            OpenOptions::new().create(true).truncate(false).write(true).open(self.paths.device_lock())
+            OpenOptions::new()
+                .create(true)
+                .truncate(false)
+                .write(true)
+                .open(self.paths.device_lock())
         };
         let Ok(file) = open() else {
             return Some(DeviceLock { _file: None });

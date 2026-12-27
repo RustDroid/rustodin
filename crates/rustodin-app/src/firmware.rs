@@ -190,7 +190,9 @@ impl App {
         match self.reading(None, |job| scan::find(folder, job)) {
             Ok(files) => {
                 self.log.write(
-                    self.info(Module::Firmware, "log.folder").arg("folder", folder.display()).arg("count", files.len()),
+                    self.info(Module::Firmware, "log.folder")
+                        .arg("folder", folder.display())
+                        .arg("count", files.len()),
                 );
                 for file in files {
                     // ZIPs are left out: they are only opened when loaded.
@@ -210,12 +212,20 @@ impl App {
         let folder = self.storage.paths().samples();
         match rustodin_simulator::write_samples(&folder, corrupt) {
             Ok(samples) => {
-                let paths: Vec<PathBuf> = samples.default_choice().iter().map(|p| p.to_path_buf()).collect();
+                let paths: Vec<PathBuf> = samples
+                    .default_choice()
+                    .iter()
+                    .map(|p| p.to_path_buf())
+                    .collect();
                 self.reset();
                 self.load(&paths);
             }
             Err(error) => {
-                self.problem(Diagnosis::new(ErrorCode::IoWrite, Stage::Loading, error.to_string()));
+                self.problem(Diagnosis::new(
+                    ErrorCode::IoWrite,
+                    Stage::Loading,
+                    error.to_string(),
+                ));
             }
         }
     }

@@ -60,16 +60,30 @@ impl Rustodin {
                     .show_ui(ui, |ui| {
                         ui.selectable_value(&mut chosen, None, off);
                         for scenario in Scenario::ALL {
-                            ui.selectable_value(&mut chosen, Some(scenario), lang.t(scenario.key()));
+                            ui.selectable_value(
+                                &mut chosen,
+                                Some(scenario),
+                                lang.t(scenario.key()),
+                            );
                         }
                     });
-                combo.response.accessible_name(lang.t("gui.simulator.title"));
+                combo
+                    .response
+                    .accessible_name(lang.t("gui.simulator.title"));
                 if chosen != current {
                     self.send(Command::Simulator(chosen));
                 }
-                let samples = Button::new(format!("{} {}", icon::FOLDER, lang.t("gui.simulator.samples")));
+                let samples = Button::new(format!(
+                    "{} {}",
+                    icon::FOLDER,
+                    lang.t("gui.simulator.samples")
+                ));
                 let hint = lang.t("gui.simulator.samples_hint");
-                if ui.add_enabled(current.is_some(), samples).on_hover_text(hint).clicked() {
+                if ui
+                    .add_enabled(current.is_some(), samples)
+                    .on_hover_text(hint)
+                    .clicked()
+                {
                     let corrupt = current == Some(Scenario::CorruptFile);
                     self.send(Command::LoadSamples { corrupt });
                 }
@@ -80,32 +94,46 @@ impl Rustodin {
 
     fn advanced_options(&mut self, ui: &mut Ui) {
         let lang = self.lang;
-        ui.collapsing(format!("{} {}", icon::WARNING, lang.t("gui.options.advanced")), |ui| {
-            notice(ui, Tone::Amber, icon::WARNING, |ui| ui.label(lang.t("gui.options.hardware_about")));
-            let mut allowed = self.settings.hardware_flash;
-            let busy = self.state().is_busy();
-            ui.add_enabled_ui(!busy, |ui| {
-                if ui.checkbox(&mut allowed, lang.t("gui.options.hardware")).changed() {
-                    if allowed {
-                        // Turning it on needs a confirmation. Turning it off does not.
-                        self.dialogs.push(Dialog::AllowHardware { understood: false });
-                    } else {
-                        let ctx = ui.ctx().clone();
-                        self.change_settings(&ctx, |s| s.hardware_flash = false);
-                    }
-                }
-            });
-            if self.settings.hardware_flash {
-                toned(ui, Tone::Red, icon::WARNING, lang.t("gui.options.hardware_on"));
-            }
-            ui.separator();
-            ui.label(lang.t("gui.options.unavailable"));
-            for key in UNAVAILABLE {
-                ui.add_enabled_ui(false, |ui| {
-                    ui.checkbox(&mut false, lang.t(key))
-                        .on_disabled_hover_text(lang.t("gui.options.unavailable_hint"));
+        ui.collapsing(
+            format!("{} {}", icon::WARNING, lang.t("gui.options.advanced")),
+            |ui| {
+                notice(ui, Tone::Amber, icon::WARNING, |ui| {
+                    ui.label(lang.t("gui.options.hardware_about"))
                 });
-            }
-        });
+                let mut allowed = self.settings.hardware_flash;
+                let busy = self.state().is_busy();
+                ui.add_enabled_ui(!busy, |ui| {
+                    if ui
+                        .checkbox(&mut allowed, lang.t("gui.options.hardware"))
+                        .changed()
+                    {
+                        if allowed {
+                            // Turning it on needs a confirmation. Turning it off does not.
+                            self.dialogs
+                                .push(Dialog::AllowHardware { understood: false });
+                        } else {
+                            let ctx = ui.ctx().clone();
+                            self.change_settings(&ctx, |s| s.hardware_flash = false);
+                        }
+                    }
+                });
+                if self.settings.hardware_flash {
+                    toned(
+                        ui,
+                        Tone::Red,
+                        icon::WARNING,
+                        lang.t("gui.options.hardware_on"),
+                    );
+                }
+                ui.separator();
+                ui.label(lang.t("gui.options.unavailable"));
+                for key in UNAVAILABLE {
+                    ui.add_enabled_ui(false, |ui| {
+                        ui.checkbox(&mut false, lang.t(key))
+                            .on_disabled_hover_text(lang.t("gui.options.unavailable_hint"));
+                    });
+                }
+            },
+        );
     }
 }

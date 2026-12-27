@@ -538,7 +538,8 @@ impl App {
                 "another Rustodin process is using the device",
             ));
         };
-        let transport = rustodin_usb::open(usb).map_err(|e| Diagnosis::of(&e, Stage::Connection))?;
+        let transport =
+            rustodin_usb::open(usb).map_err(|e| Diagnosis::of(&e, Stage::Connection))?;
         self.device_lock = Some(lock);
         Ok(transport)
     }
@@ -636,7 +637,8 @@ impl App {
         if self.session.is_some() && self.device_pit.is_some() {
             return Ok(());
         }
-        self.open_and_read().inspect_err(|_| self.device_lock = None)
+        self.open_and_read()
+            .inspect_err(|_| self.device_lock = None)
     }
 
     fn open_and_read(&mut self) -> Result<(), Diagnosis> {
@@ -695,9 +697,16 @@ impl App {
 
     fn save(&mut self, path: &Path, bytes: &[u8]) {
         match std::fs::write(path, bytes) {
-            Ok(()) => self.log.write(self.info(Module::Storage, "log.saved").arg("file", path.display())),
+            Ok(()) => self.log.write(
+                self.info(Module::Storage, "log.saved")
+                    .arg("file", path.display()),
+            ),
             Err(error) => {
-                self.problem(Diagnosis::new(ErrorCode::IoWrite, Stage::Tools, error.to_string()));
+                self.problem(Diagnosis::new(
+                    ErrorCode::IoWrite,
+                    Stage::Tools,
+                    error.to_string(),
+                ));
             }
         }
     }

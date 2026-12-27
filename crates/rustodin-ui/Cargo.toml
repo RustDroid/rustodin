@@ -30,9 +30,62 @@ rustodin-storage.workspace = true
 rustodin-usb.workspace = true
 rustodin-validator.workspace = true
 
+[build-dependencies]
+winresource.workspace = true
+
 [dev-dependencies]
 egui_kittest.workspace = true
 tempfile.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.deb]
+name = "rustodin"
+maintainer = "Rustodin contributors <https://github.com/xiaowin9556/rustodin>"
+copyright = "Rustodin contributors"
+section = "utils"
+priority = "optional"
+depends = "$auto, libgl1 | libgles2, libegl1, libxkbcommon0, libxkbcommon-x11-0, libx11-xcb1, libwayland-client0, libwayland-egl1"
+recommends = "xdg-desktop-portal"
+suggests = "adb"
+extended-description = """
+Checks, simulates and flashes firmware on Samsung Galaxy devices.
+Flashing physical devices is experimental and off by default."""
+assets = [
+    ["target/release/rustodin", "usr/bin/", "755"],
+    ["target/release/rustodin-cli", "usr/bin/", "755"],
+    ["../../packaging/linux/60-rustodin.rules", "usr/lib/udev/rules.d/", "644"],
+    ["../../packaging/linux/rustodin.desktop", "usr/share/applications/", "644"],
+    ["../../assets/icons/rustodin-128.png", "usr/share/icons/hicolor/128x128/apps/rustodin.png", "644"],
+    ["../../assets/icons/rustodin-256.png", "usr/share/icons/hicolor/256x256/apps/rustodin.png", "644"],
+    ["../../assets/icons/rustodin-512.png", "usr/share/icons/hicolor/512x512/apps/rustodin.png", "644"],
+    ["../../assets/icon.svg", "usr/share/icons/hicolor/scalable/apps/rustodin.svg", "644"],
+    ["../../LICENSE", "usr/share/doc/rustodin/", "644"],
+    ["../../assets/fonts/OFL.txt", "usr/share/doc/rustodin/", "644"],
+]
+
+[package.metadata.generate-rpm]
+name = "rustodin"
+license = "LicenseRef-See-LICENSE"
+summary = "Checks, simulates and flashes firmware on Samsung Galaxy devices"
+assets = [
+    { source = "target/release/rustodin", dest = "/usr/bin/", mode = "755" },
+    { source = "target/release/rustodin-cli", dest = "/usr/bin/", mode = "755" },
+    { source = "../../packaging/linux/60-rustodin.rules", dest = "/usr/lib/udev/rules.d/", mode = "644" },
+    { source = "../../packaging/linux/rustodin.desktop", dest = "/usr/share/applications/", mode = "644" },
+    { source = "../../assets/icons/rustodin-128.png", dest = "/usr/share/icons/hicolor/128x128/apps/rustodin.png", mode = "644" },
+    { source = "../../assets/icons/rustodin-256.png", dest = "/usr/share/icons/hicolor/256x256/apps/rustodin.png", mode = "644" },
+    { source = "../../assets/icons/rustodin-512.png", dest = "/usr/share/icons/hicolor/512x512/apps/rustodin.png", mode = "644" },
+    { source = "../../assets/icon.svg", dest = "/usr/share/icons/hicolor/scalable/apps/rustodin.svg", mode = "644" },
+    { source = "../../LICENSE", dest = "/usr/share/doc/rustodin/", mode = "644", doc = true },
+    { source = "../../assets/fonts/OFL.txt", dest = "/usr/share/doc/rustodin/", mode = "644", doc = true },
+]
+
+# Loaded while running, so the packager cannot find them in the binary.
+[package.metadata.generate-rpm.requires]
+"libGL.so.1()(64bit)" = "*"
+"libEGL.so.1()(64bit)" = "*"
+"libxkbcommon.so.0()(64bit)" = "*"
+"libxkbcommon-x11.so.0()(64bit)" = "*"
+"libwayland-client.so.0()(64bit)" = "*"

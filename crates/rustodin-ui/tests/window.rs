@@ -32,7 +32,6 @@ impl Window {
             .with_theme(if dark { Theme::Dark } else { Theme::Light })
             .with_render_cursor(false)
             .with_max_steps(12)
-            .wgpu()
             .build_eframe(move |cc| {
                 let worker = Worker::start(&cc.egui_ctx, false, |sink| App::new(storage, LogHub::default(), sink));
                 Rustodin::new(&cc.egui_ctx, worker)
@@ -80,19 +79,26 @@ impl Window {
     fn simulate(&mut self, scenario: Scenario) {
         self.send(Command::Simulator(Some(scenario)));
         self.until("simulator", |w| w.snapshot().simulator == Some(scenario));
-        self.send(Command::LoadSamples { corrupt: scenario == Scenario::CorruptFile });
-        self.until("samples", |w| !w.snapshot().firmware.is_empty() && !w.state().is_busy());
+        self.send(Command::LoadSamples {
+            corrupt: scenario == Scenario::CorruptFile,
+        });
+        self.until("samples", |w| {
+            !w.snapshot().firmware.is_empty() && !w.state().is_busy()
+        });
     }
 
     /// Presses Start and confirms the summary.
     fn flash(&mut self) {
-        self.harness.key_press_modifiers(Modifiers::COMMAND, Key::Enter);
+        self.harness
+            .key_press_modifiers(Modifiers::COMMAND, Key::Enter);
         self.settle();
         self.click("Start the simulation");
     }
 
     fn screenshot(&mut self, name: &str) {
-        let Some(folder) = std::env::var_os("RUSTODIN_SCREENSHOTS") else { return };
+        let Some(folder) = std::env::var_os("RUSTODIN_SCREENSHOTS") else {
+            return;
+        };
         let folder = PathBuf::from(folder);
         std::fs::create_dir_all(&folder).unwrap();
         self.settle();
@@ -102,7 +108,12 @@ impl Window {
 }
 
 fn settings(language: Lang, theme: Preference) -> Settings {
-    Settings { language: Some(language), theme, notifications: false, ..Settings::default() }
+    Settings {
+        language: Some(language),
+        theme,
+        notifications: false,
+        ..Settings::default()
+    }
 }
 
 #[test]
@@ -111,7 +122,9 @@ fn it_opens_with_nothing_running() {
     window.settle();
     assert_eq!(window.harness.state().state(), AppState::Disconnected);
     window.harness.get_by_label("STATUS: No device");
-    window.harness.get_by_label_contains("open the firmware files");
+    window
+        .harness
+        .get_by_label_contains("open the firmware files");
     window.screenshot("empty-light-en");
 }
 
@@ -121,18 +134,27 @@ fn a_simulated_flash_needs_a_confirmation() {
     window.simulate(Scenario::Success);
     // Loading files identifies them and does nothing else.
     assert_ne!(window.harness.state().state(), AppState::Flashing);
-    window.harness.key_press_modifiers(Modifiers::COMMAND, Key::Enter);
+    window
+        .harness
+        .key_press_modifiers(Modifiers::COMMAND, Key::Enter);
     window.settle();
     window.harness.get_by_label("Start the simulated flash?");
     window.harness.key_press(Key::Escape);
     window.settle();
-    assert!(window.harness.query_by_label("Start the simulated flash?").is_none());
+    assert!(
+        window
+            .harness
+            .query_by_label("Start the simulated flash?")
+            .is_none()
+    );
     assert_ne!(window.harness.state().state(), AppState::Flashing);
 
     window.flash();
     window.until("flash", |w| w.state() == AppState::Completed);
     window.harness.get_by_label("PASS · Simulated flash");
-    window.harness.get_by_label_contains("This was a simulation");
+    window
+        .harness
+        .get_by_label_contains("This was a simulation");
 }
 
 #[test]
@@ -144,7 +166,9 @@ fn a_disconnection_is_explained() {
     window.harness.get_by_label("FAIL · Simulated flash");
     window.click("See the error");
     window.harness.get_by_label("What to do");
-    window.harness.get_by_label_contains("The device may not start until");
+    window
+        .harness
+        .get_by_label_contains("The device may not start until");
     window.screenshot("error-light-en");
     window.click("Open guide");
     window.harness.get_by_label_contains("All guides");
@@ -155,11 +179,20 @@ fn an_incompatible_firmware_blocks_start() {
     let mut window = Window::english();
     window.simulate(Scenario::IncompatibleFirmware);
     window.send(Command::Analyze);
-    window.until("analysis", |w| w.snapshot().report.is_some() && !w.state().is_busy());
+    window.until("analysis", |w| {
+        w.snapshot().report.is_some() && !w.state().is_busy()
+    });
     window.harness.get_by_label("INCOMPATIBLE");
-    window.harness.key_press_modifiers(Modifiers::COMMAND, Key::Enter);
+    window
+        .harness
+        .key_press_modifiers(Modifiers::COMMAND, Key::Enter);
     window.settle();
-    assert!(window.harness.query_by_label("Start the simulated flash?").is_none());
+    assert!(
+        window
+            .harness
+            .query_by_label("Start the simulated flash?")
+            .is_none()
+    );
     window.harness.state_mut().dismiss_dialogs();
     window.screenshot("incompatible-light-en");
 }
@@ -171,7 +204,9 @@ fn physical_devices_stay_blocked_until_allowed() {
     window.settle();
     window.click("Advanced area");
     window.click("Allow writing to physical devices");
-    window.harness.get_by_label("Allow writing to physical devices?");
+    window
+        .harness
+        .get_by_label("Allow writing to physical devices?");
     window.harness.key_press(Key::Escape);
     window.settle();
     let settings = std::fs::read_to_string(window.dir.path().join("data/settings.json")).unwrap();
@@ -186,14 +221,28 @@ fn every_screen_draws_in_both_languages_and_themes() {
         (Lang::PtBr, Preference::Light),
         (Lang::EnUs, Preference::Dark),
     ] {
-        let mut window = Window::open(Settings { advanced: true, ..settings(language, theme) }, [1180.0, 780.0]);
+        let mut window = Window::open(
+            Settings {
+                advanced: true,
+                ..settings(language, theme)
+            },
+            [1180.0, 780.0],
+        );
         let dark = theme == Preference::Dark;
-        let suffix = format!("{}-{}", if dark { "dark" } else { "light" }, &language.tag()[..2]);
+        let suffix = format!(
+            "{}-{}",
+            if dark { "dark" } else { "light" },
+            &language.tag()[..2]
+        );
         window.simulate(Scenario::Success);
         window.send(Command::ReadPit);
-        window.until("partition table", |w| w.snapshot().device_pit.is_some() && !w.state().is_busy());
+        window.until("partition table", |w| {
+            w.snapshot().device_pit.is_some() && !w.state().is_busy()
+        });
         window.send(Command::Analyze);
-        window.until("analysis", |w| w.snapshot().report.is_some() && !w.state().is_busy());
+        window.until("analysis", |w| {
+            w.snapshot().report.is_some() && !w.state().is_busy()
+        });
         for (page, left, name) in [
             (Page::Flash, LeftTab::Log, "flash"),
             (Page::Device, LeftTab::Options, "device"),
@@ -227,16 +276,23 @@ fn every_guide_draws_without_missing_characters() {
 fn a_running_flash_shows_partition_and_speed() {
     let mut window = Window::open(settings(Lang::PtBr, Preference::Light), [1180.0, 780.0]);
     window.simulate(Scenario::Success);
-    window.harness.key_press_modifiers(Modifiers::COMMAND, Key::Enter);
+    window
+        .harness
+        .key_press_modifiers(Modifiers::COMMAND, Key::Enter);
     window.settle();
     window.screenshot("confirm-light-pt");
     window.click("Iniciar a simulação");
     window.until("writing", |w| w.state() == AppState::Flashing);
     window.screenshot("flashing-light-pt");
     // The window refuses to close meanwhile.
-    window.harness.input_mut().viewports.entry(eframe::egui::ViewportId::ROOT).or_default().events.push(
-        eframe::egui::ViewportEvent::Close,
-    );
+    window
+        .harness
+        .input_mut()
+        .viewports
+        .entry(eframe::egui::ViewportId::ROOT)
+        .or_default()
+        .events
+        .push(eframe::egui::ViewportEvent::Close);
     window.harness.step();
     window.harness.step();
     if window.harness.state().state() == AppState::Flashing {
@@ -262,7 +318,9 @@ fn the_log_search_filters_lines() {
     let mut window = Window::english();
     window.simulate(Scenario::Success);
     window.harness.get_by_label_contains("Simulator on");
-    window.harness.key_press_modifiers(Modifiers::COMMAND, Key::F);
+    window
+        .harness
+        .key_press_modifiers(Modifiers::COMMAND, Key::F);
     window.settle();
     window.harness.event(Event::Text("no line has this".into()));
     window.settle();

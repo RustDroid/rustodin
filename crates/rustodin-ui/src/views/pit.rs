@@ -15,7 +15,10 @@ impl Rustodin {
         let lang = self.lang;
         let snapshot = std::sync::Arc::clone(&self.snapshot);
         let busy = snapshot.state.is_busy();
-        let download = snapshot.device.as_ref().is_some_and(|d| d.mode == ConnectionMode::Download);
+        let download = snapshot
+            .device
+            .as_ref()
+            .is_some_and(|d| d.mode == ConnectionMode::Download);
         let why = |ok: bool, key: &str| {
             if busy {
                 Err(lang.t("gui.why.busy"))
@@ -27,7 +30,12 @@ impl Rustodin {
         };
         ui.horizontal_wrapped(|ui| {
             let read = format!("{} {}", icon::PHONE, lang.t("gui.pit.read"));
-            if action(ui, why(download, "gui.why.download_mode"), &read, lang.t("gui.pit.read_hint")) {
+            if action(
+                ui,
+                why(download, "gui.why.download_mode"),
+                &read,
+                lang.t("gui.pit.read_hint"),
+            ) {
                 self.send(Command::ReadPit);
             }
             let open = format!("{} {}", icon::FOLDER, lang.t("gui.pit.open"));
@@ -36,16 +44,30 @@ impl Rustodin {
             }
             let save = format!("{} {}", icon::SAVE, lang.t("gui.pit.save"));
             let has = snapshot.device_pit_raw.is_some();
-            if action(ui, why(has, "gui.why.no_pit"), &save, lang.t("gui.pit.save_hint")) {
+            if action(
+                ui,
+                why(has, "gui.why.no_pit"),
+                &save,
+                lang.t("gui.pit.save_hint"),
+            ) {
                 self.files.ask(Purpose::SavePit);
             }
         });
         let Some((pit, from_device)) = snapshot.any_pit() else {
             return empty(ui, lang.t("gui.pit.empty"));
         };
-        let origin = if from_device { "gui.pit.from_device" } else { "gui.pit.from_file" };
+        let origin = if from_device {
+            "gui.pit.from_device"
+        } else {
+            "gui.pit.from_file"
+        };
         ui.label(bold(lang.t(origin)));
-        ui.weak(format!("{} {} · {}", pit.gang_name, pit.project_name, pit.entries.len()));
+        ui.weak(format!(
+            "{} {} · {}",
+            pit.gang_name,
+            pit.project_name,
+            pit.entries.len()
+        ));
         if let (Some(device), Some((_, own))) = (&snapshot.device_pit, &snapshot.firmware.pit) {
             let differences = device.differences(own);
             if differences.is_empty() {
@@ -64,31 +86,56 @@ impl Rustodin {
         let lang = self.lang;
         let advanced = self.settings.advanced;
         ScrollArea::both().auto_shrink(false).show(ui, |ui| {
-            Grid::new("pit").striped(true).spacing([14.0, 4.0]).show(ui, |ui| {
-                for key in ["gui.pit.id", "gui.pit.partition", "gui.pit.file", "gui.pit.limit"] {
-                    ui.label(bold(lang.t(key)));
-                }
-                if advanced {
-                    for key in ["gui.pit.storage", "gui.pit.start", "gui.pit.blocks", "gui.pit.attributes"] {
+            Grid::new("pit")
+                .striped(true)
+                .spacing([14.0, 4.0])
+                .show(ui, |ui| {
+                    for key in [
+                        "gui.pit.id",
+                        "gui.pit.partition",
+                        "gui.pit.file",
+                        "gui.pit.limit",
+                    ] {
                         ui.label(bold(lang.t(key)));
                     }
-                }
-                ui.end_row();
-                for entry in &pit.entries {
-                    ui.label(mono(entry.id.to_string()));
-                    ui.label(&entry.name);
-                    ui.label(if entry.file_name.is_empty() { "—" } else { &entry.file_name });
-                    let limit = entry.capacity_upper_bound(pit.version);
-                    ui.label(limit.map_or_else(|| "—".to_owned(), |l| format!("≤ {}", format::bytes(l))));
                     if advanced {
-                        ui.label(entry.device_type_label(pit.version));
-                        ui.label(mono(entry.block_size_or_start.to_string()));
-                        ui.label(mono(entry.block_count.to_string()));
-                        ui.label(mono(format!("{:#x}/{:#x}", entry.attributes, entry.update_attributes)));
+                        for key in [
+                            "gui.pit.storage",
+                            "gui.pit.start",
+                            "gui.pit.blocks",
+                            "gui.pit.attributes",
+                        ] {
+                            ui.label(bold(lang.t(key)));
+                        }
                     }
                     ui.end_row();
-                }
-            });
+                    for entry in &pit.entries {
+                        ui.label(mono(entry.id.to_string()));
+                        ui.label(&entry.name);
+                        ui.label(if entry.file_name.is_empty() {
+                            "—"
+                        } else {
+                            &entry.file_name
+                        });
+                        let limit = entry.capacity_upper_bound(pit.version);
+                        ui.label(
+                            limit.map_or_else(
+                                || "—".to_owned(),
+                                |l| format!("≤ {}", format::bytes(l)),
+                            ),
+                        );
+                        if advanced {
+                            ui.label(entry.device_type_label(pit.version));
+                            ui.label(mono(entry.block_size_or_start.to_string()));
+                            ui.label(mono(entry.block_count.to_string()));
+                            ui.label(mono(format!(
+                                "{:#x}/{:#x}",
+                                entry.attributes, entry.update_attributes
+                            )));
+                        }
+                        ui.end_row();
+                    }
+                });
         });
     }
 }

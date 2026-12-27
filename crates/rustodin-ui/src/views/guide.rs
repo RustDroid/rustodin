@@ -1,8 +1,9 @@
 //! The offline guides and their diagrams.
 
 use eframe::egui::{
-    Align2, Color32, CornerRadius, FontId, Grid, Label, OpenUrl, Pos2, Rect, RichText, Role, ScrollArea, Sense,
-    Shape, Stroke, StrokeKind, TextEdit, Ui, WidgetInfo, pos2, text::LayoutJob, vec2,
+    Align2, Color32, CornerRadius, FontId, Grid, Label, OpenUrl, Pos2, Rect, RichText, Role,
+    ScrollArea, Sense, Shape, Stroke, StrokeKind, TextEdit, Ui, WidgetInfo, pos2, text::LayoutJob,
+    vec2,
 };
 use rustodin_guides::{Block, Category, Diagram, Guide, NoteKind, Span, Target, find, search};
 
@@ -33,7 +34,11 @@ impl GuidePanel {
 
 impl Rustodin {
     pub(crate) fn guide_page(&mut self, ui: &mut Ui) {
-        let current = self.guide.path.last().and_then(|slug| find(self.lang, slug));
+        let current = self
+            .guide
+            .path
+            .last()
+            .and_then(|slug| find(self.lang, slug));
         match current {
             Some(guide) => self.read_guide(ui, guide),
             None => self.guide_list(ui),
@@ -43,7 +48,9 @@ impl Rustodin {
     fn guide_list(&mut self, ui: &mut Ui) {
         let lang = self.lang;
         let hint = format!("{} {}", icon::SEARCH, lang.t("gui.guide.search"));
-        let field = TextEdit::singleline(&mut self.guide.query).hint_text(hint).desired_width(f32::INFINITY);
+        let field = TextEdit::singleline(&mut self.guide.query)
+            .hint_text(hint)
+            .desired_width(f32::INFINITY);
         let response = ui.add(field).accessible_name(lang.t("gui.guide.search"));
         if std::mem::take(&mut self.guide.wants_focus) {
             response.request_focus();
@@ -56,7 +63,8 @@ impl Rustodin {
                 empty(ui, lang.t("gui.guide.nothing"));
             }
             for category in Category::ALL {
-                let guides: Vec<&&Guide> = found.iter().filter(|g| g.category == category).collect();
+                let guides: Vec<&&Guide> =
+                    found.iter().filter(|g| g.category == category).collect();
                 if guides.is_empty() {
                     continue;
                 }
@@ -66,7 +74,9 @@ impl Rustodin {
                         if ui.link(title).on_hover_text(&guide.summary).clicked() {
                             opened = Some(guide.slug);
                         }
-                        ui.add(Label::new(RichText::new(&guide.summary).weak().size(12.0)).truncate());
+                        ui.add(
+                            Label::new(RichText::new(&guide.summary).weak().size(12.0)).truncate(),
+                        );
                         ui.add_space(2.0);
                     }
                 });
@@ -81,7 +91,10 @@ impl Rustodin {
     fn read_guide(&mut self, ui: &mut Ui, guide: &'static Guide) {
         let lang = self.lang;
         ui.horizontal(|ui| {
-            if ui.button(format!("◀ {}", lang.t("gui.guide.back"))).clicked() {
+            if ui
+                .button(format!("◀ {}", lang.t("gui.guide.back")))
+                .clicked()
+            {
                 self.guide.path.pop();
             }
             if ui.button(lang.t("gui.guide.all")).clicked() {
@@ -91,16 +104,19 @@ impl Rustodin {
         });
         ui.add_space(4.0);
         let mut target = None;
-        ScrollArea::vertical().id_salt(guide.slug).auto_shrink(false).show(ui, |ui| {
-            // Long lines are hard to read.
-            ui.set_max_width(ui.available_width().min(720.0));
-            ui.heading(&guide.title);
-            for block in &guide.blocks {
-                ui.add_space(5.0);
-                show_block(ui, block, &mut target);
-            }
-            ui.add_space(16.0);
-        });
+        ScrollArea::vertical()
+            .id_salt(guide.slug)
+            .auto_shrink(false)
+            .show(ui, |ui| {
+                // Long lines are hard to read.
+                ui.set_max_width(ui.available_width().min(720.0));
+                ui.heading(&guide.title);
+                for block in &guide.blocks {
+                    ui.add_space(5.0);
+                    show_block(ui, block, &mut target);
+                }
+                ui.add_space(16.0);
+            });
         match target {
             Some(Target::Guide(slug)) => self.guide.open(&slug),
             // Only the sites named in the guides, and only on a click.
@@ -204,7 +220,12 @@ fn show_spans(ui: &mut Ui, spans: &[Span], target: &mut Option<Target>) {
 
 /// The guides use colored circles that the embedded fonts do not have.
 fn verdict_circle(text: &str) -> (Option<Tone>, &str) {
-    for (circle, tone) in [("🟢", Tone::Green), ("🟡", Tone::Amber), ("🔴", Tone::Red), ("⚪", Tone::Grey)] {
+    for (circle, tone) in [
+        ("🟢", Tone::Green),
+        ("🟡", Tone::Amber),
+        ("🔴", Tone::Red),
+        ("⚪", Tone::Grey),
+    ] {
         if let Some(rest) = text.strip_prefix(circle) {
             return (Some(tone), rest);
         }
@@ -222,7 +243,10 @@ fn show_diagram(ui: &mut Ui, diagram: &Diagram) {
     let depth = ranks.iter().max().map_or(0, |r| r + 1);
     let room = ui.available_width() - 8.0;
     let horizontal = diagram.horizontal && depth as f32 * (NODE * 0.7 + GAP) <= room;
-    let breadth = (0..depth).map(|r| ranks.iter().filter(|x| **x == r).count()).max().unwrap_or(1);
+    let breadth = (0..depth)
+        .map(|r| ranks.iter().filter(|x| **x == r).count())
+        .max()
+        .unwrap_or(1);
     let node_width = if horizontal {
         ((room - GAP * (depth - 1) as f32) / depth as f32).min(NODE)
     } else {
@@ -259,10 +283,16 @@ fn show_diagram(ui: &mut Ui, diagram: &Diagram) {
             let siblings = ranks.iter().filter(|r| *r == rank).count() as f32;
             let min = if horizontal {
                 let top = area.center().y - (siblings * (node_height + 12.0) - 12.0) / 2.0;
-                pos2(area.left() + *rank as f32 * (node_width + GAP), top + index * (node_height + 12.0))
+                pos2(
+                    area.left() + *rank as f32 * (node_width + GAP),
+                    top + index * (node_height + 12.0),
+                )
             } else {
                 let left = area.center().x - (siblings * (node_width + 14.0) - 14.0) / 2.0;
-                pos2(left + index * (node_width + 14.0), area.top() + *rank as f32 * (node_height + GAP))
+                pos2(
+                    left + index * (node_width + 14.0),
+                    area.top() + *rank as f32 * (node_height + GAP),
+                )
             };
             Rect::from_min_size(min, vec2(node_width, node_height))
         })
@@ -306,5 +336,9 @@ fn arrow(painter: &eframe::egui::Painter, start: Pos2, end: Pos2, stroke: Stroke
     let direction = (end - start).normalized();
     let side = vec2(-direction.y, direction.x) * 4.0;
     let base = end - direction * 7.0;
-    painter.add(Shape::convex_polygon(vec![end, base + side, base - side], stroke.color, Stroke::NONE));
+    painter.add(Shape::convex_polygon(
+        vec![end, base + side, base - side],
+        stroke.color,
+        Stroke::NONE,
+    ));
 }

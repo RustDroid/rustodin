@@ -1,8 +1,8 @@
 //! Small pieces shared by the views.
 
 use eframe::egui::{
-    self, Align, Align2, Button, Color32, CornerRadius, FontId, Frame, Layout, Margin, Rect, Response, RichText, Sense,
-    Stroke, StrokeKind, TextStyle, Ui, Vec2, pos2, vec2,
+    self, Align, Align2, Button, Color32, CornerRadius, FontId, Frame, Layout, Margin, Rect,
+    Response, RichText, Sense, Stroke, StrokeKind, TextStyle, Ui, Vec2, pos2, vec2,
 };
 use rustodin_core::{Confidence, Lang, Sourced};
 
@@ -65,7 +65,14 @@ pub(crate) fn group<R>(ui: &mut Ui, title: &str, content: impl FnOnce(&mut Ui) -
 }
 
 /// A labelled field of the status strip.
-pub(crate) fn status_field(ui: &mut Ui, width: f32, label: &str, tone: Tone, icon: &str, text: &str) -> Response {
+pub(crate) fn status_field(
+    ui: &mut Ui,
+    width: f32,
+    label: &str,
+    tone: Tone,
+    icon: &str,
+    text: &str,
+) -> Response {
     status_field_with(ui, width, label, tone, icon, text, None)
 }
 
@@ -84,25 +91,44 @@ pub(crate) fn status_field_with(
     let (rect, response) = ui.allocate_exact_size(vec2(width, LABEL + FIELD), Sense::hover());
     let dark = is_dark(ui);
     let painter = ui.painter_at(rect);
-    painter.text(rect.left_top(), Align2::LEFT_TOP, label, FontId::proportional(11.0), ui.visuals().weak_text_color());
+    painter.text(
+        rect.left_top(),
+        Align2::LEFT_TOP,
+        label,
+        FontId::proportional(11.0),
+        ui.visuals().weak_text_color(),
+    );
 
     let field = Rect::from_min_max(pos2(rect.left(), rect.top() + LABEL), rect.max);
     let radius = CornerRadius::same(3);
-    let back = if progress.is_some() { ui.visuals().extreme_bg_color } else { tone.fill(dark) };
+    let back = if progress.is_some() {
+        ui.visuals().extreme_bg_color
+    } else {
+        tone.fill(dark)
+    };
     painter.rect_filled(field, radius, back);
     if let Some(fraction) = progress {
-        let done = Rect::from_min_size(field.min, vec2(field.width() * fraction.clamp(0.0, 1.0), field.height()));
+        let done = Rect::from_min_size(
+            field.min,
+            vec2(field.width() * fraction.clamp(0.0, 1.0), field.height()),
+        );
         painter.rect_filled(done, radius, tone.fill(dark));
     }
     let border = ui.visuals().widgets.noninteractive.bg_stroke;
     painter.rect_stroke(field, radius, border, StrokeKind::Inside);
 
-    let content = if icon.is_empty() { text.to_owned() } else { format!("{icon}  {text}") };
+    let content = if icon.is_empty() {
+        text.to_owned()
+    } else {
+        format!("{icon}  {text}")
+    };
     let font = FontId::new(13.5, egui::FontFamily::Name("bold".into()));
     let mut job = egui::text::LayoutJob::simple_singleline(content, font, tone.ink(dark));
     job.wrap = egui::text::TextWrapping::truncate_at_width(field.width() - 12.0);
     let galley = painter.layout_job(job);
-    let at = Align2::CENTER_CENTER.align_size_within_rect(galley.size(), field).min;
+    let at = Align2::CENTER_CENTER
+        .align_size_within_rect(galley.size(), field)
+        .min;
     painter.galley(at, galley, tone.ink(dark));
 
     let name = format!("{label}: {text}");
@@ -122,7 +148,12 @@ pub(crate) fn toned(ui: &mut Ui, tone: Tone, icon: &str, text: &str) -> Response
 }
 
 /// A colored box with a message, for things that must be read.
-pub(crate) fn notice<R>(ui: &mut Ui, tone: Tone, icon: &str, content: impl FnOnce(&mut Ui) -> R) -> R {
+pub(crate) fn notice<R>(
+    ui: &mut Ui,
+    tone: Tone,
+    icon: &str,
+    content: impl FnOnce(&mut Ui) -> R,
+) -> R {
     let dark = is_dark(ui);
     Frame::new()
         .fill(tone.fill(dark))
@@ -155,7 +186,11 @@ pub(crate) fn row(ui: &mut Ui, label: &str, value: impl Into<RichText>) -> Respo
 /// Button with an icon, a tooltip and, when disabled, the reason.
 pub(crate) fn action(ui: &mut Ui, enabled: Result<(), &str>, text: &str, hint: &str) -> bool {
     let response = ui.add_enabled(enabled.is_ok(), Button::new(text));
-    let response = if hint.is_empty() { response } else { response.on_hover_text(hint) };
+    let response = if hint.is_empty() {
+        response
+    } else {
+        response.on_hover_text(hint)
+    };
     match enabled {
         Ok(()) => response.clicked(),
         Err(reason) => {
@@ -167,11 +202,19 @@ pub(crate) fn action(ui: &mut Ui, enabled: Result<(), &str>, text: &str, hint: &
 
 /// Button with only an icon. Its name is the tooltip and what screen readers say.
 pub(crate) fn icon_button(ui: &mut Ui, mark: &str, name: &str) -> Response {
-    ui.add(Button::new(mark).min_size(vec2(26.0, 26.0))).on_hover_text(name).accessible_name(name)
+    ui.add(Button::new(mark).min_size(vec2(26.0, 26.0)))
+        .on_hover_text(name)
+        .accessible_name(name)
 }
 
 /// The large buttons of the bottom bar.
-pub(crate) fn big_button(ui: &mut Ui, size: Vec2, enabled: bool, tone: Option<Tone>, text: &str) -> Response {
+pub(crate) fn big_button(
+    ui: &mut Ui,
+    size: Vec2,
+    enabled: bool,
+    tone: Option<Tone>,
+    text: &str,
+) -> Response {
     let dark = is_dark(ui);
     let mut label = bold(text).size(14.0);
     let tone = tone.filter(|_| enabled);
@@ -180,7 +223,9 @@ pub(crate) fn big_button(ui: &mut Ui, size: Vec2, enabled: bool, tone: Option<To
     }
     let mut button = Button::new(label).min_size(size);
     if let Some(tone) = tone {
-        button = button.fill(tone.fill(dark)).stroke(Stroke::new(1.0, tone.ink(dark)));
+        button = button
+            .fill(tone.fill(dark))
+            .stroke(Stroke::new(1.0, tone.ink(dark)));
     }
     ui.add_enabled(enabled, button)
 }
@@ -192,10 +237,18 @@ pub(crate) fn origin<T>(ui: &mut Ui, lang: Lang, value: &Sourced<T>) {
         Confidence::Medium => Tone::Amber,
         Confidence::Low => Tone::Grey,
     };
-    let text = format!("{} · {}", lang.t(value.source.key()), lang.t(value.confidence.key()));
-    ui.label(RichText::new(icon::DOT).size(9.0).color(tone.ink(is_dark(ui))))
-        .on_hover_text(&text)
-        .accessible_name(text);
+    let text = format!(
+        "{} · {}",
+        lang.t(value.source.key()),
+        lang.t(value.confidence.key())
+    );
+    ui.label(
+        RichText::new(icon::DOT)
+            .size(9.0)
+            .color(tone.ink(is_dark(ui))),
+    )
+    .on_hover_text(&text)
+    .accessible_name(text);
 }
 
 /// Horizontal tabs with an underline.
@@ -204,12 +257,17 @@ pub(crate) fn tabs<T: Copy + PartialEq>(ui: &mut Ui, selected: &mut T, all: &[(T
         ui.spacing_mut().item_spacing.x = 2.0;
         for (tab, text) in all {
             let active = *selected == *tab;
-            let label = if active { bold(*text) } else { RichText::new(*text) };
+            let label = if active {
+                bold(*text)
+            } else {
+                RichText::new(*text)
+            };
             let response = ui.add(Button::selectable(active, label));
             if active {
                 let rect = response.rect;
                 let color = ui.visuals().widgets.hovered.bg_stroke.color;
-                ui.painter().hline(rect.x_range(), rect.bottom(), Stroke::new(2.0, color));
+                ui.painter()
+                    .hline(rect.x_range(), rect.bottom(), Stroke::new(2.0, color));
             }
             if response.clicked() {
                 *selected = *tab;
@@ -237,7 +295,9 @@ pub(crate) fn speed_graph(ui: &mut Ui, samples: &[(f32, f32)], label: &str) {
         ui.visuals().widgets.noninteractive.bg_stroke,
         StrokeKind::Inside,
     );
-    let (Some(first), Some(last)) = (samples.first(), samples.last()) else { return };
+    let (Some(first), Some(last)) = (samples.first(), samples.last()) else {
+        return;
+    };
     let top = samples.iter().map(|s| s.1).fold(1.0, f32::max) * 1.15;
     let span = (last.0 - first.0).max(0.001);
     let inner = rect.shrink(4.0);
@@ -264,12 +324,14 @@ pub(crate) fn speed_graph(ui: &mut Ui, samples: &[(f32, f32)], label: &str) {
 /// Buttons aligned to the right, in reading order.
 pub(crate) fn footer<R>(ui: &mut Ui, content: impl FnOnce(&mut Ui) -> R) -> R {
     ui.add_space(6.0);
-    ui.with_layout(Layout::right_to_left(Align::Center), content).inner
+    ui.with_layout(Layout::right_to_left(Align::Center), content)
+        .inner
 }
 
 /// One-line label that shows the whole text when hovered.
 pub(crate) fn truncated(ui: &mut Ui, text: impl Into<RichText>, full: &str) -> Response {
-    ui.add(egui::Label::new(text.into()).truncate()).on_hover_text(full)
+    ui.add(egui::Label::new(text.into()).truncate())
+        .on_hover_text(full)
 }
 
 pub(crate) fn mono(text: impl Into<String>) -> RichText {

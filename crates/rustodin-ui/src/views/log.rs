@@ -93,7 +93,10 @@ impl Rustodin {
             Some((_, view)) => view.records.clone(),
             None => self.worker.log.view().records,
         };
-        panel.shown = records.into_iter().filter(|r| panel.filter.accepts(r, lang)).collect();
+        panel.shown = records
+            .into_iter()
+            .filter(|r| panel.filter.accepts(r, lang))
+            .collect();
         panel.basis = Some(basis);
     }
 
@@ -101,7 +104,9 @@ impl Rustodin {
         let lang = self.lang;
         ui.horizontal_wrapped(|ui| {
             let hint = format!("{} {}", icon::SEARCH, lang.t("gui.log.search"));
-            let field = TextEdit::singleline(&mut self.log.filter.search).hint_text(hint).desired_width(130.0);
+            let field = TextEdit::singleline(&mut self.log.filter.search)
+                .hint_text(hint)
+                .desired_width(130.0);
             let search = ui.add(field).accessible_name(lang.t("gui.log.search"));
             if std::mem::take(&mut self.log.wants_focus) {
                 search.request_focus();
@@ -153,7 +158,12 @@ impl Rustodin {
     }
 
     fn log_device_filter(&mut self, ui: &mut Ui) {
-        let mut devices: Vec<String> = self.log.shown.iter().filter_map(|r| r.device.clone()).collect();
+        let mut devices: Vec<String> = self
+            .log
+            .shown
+            .iter()
+            .filter_map(|r| r.device.clone())
+            .collect();
         devices.extend(self.log.filter.device.clone());
         devices.sort_unstable();
         devices.dedup();
@@ -161,22 +171,39 @@ impl Rustodin {
             return;
         }
         let all = self.lang.t("gui.log.all_devices");
-        let current = self.log.filter.device.clone().unwrap_or_else(|| all.to_owned());
-        let combo = ComboBox::from_id_salt("log-device").selected_text(current).show_ui(ui, |ui| {
-            ui.selectable_value(&mut self.log.filter.device, None, all);
-            for device in devices {
-                ui.selectable_value(&mut self.log.filter.device, Some(device.clone()), device);
-            }
-        });
-        combo.response.accessible_name(self.lang.t("gui.strip.device"));
+        let current = self
+            .log
+            .filter
+            .device
+            .clone()
+            .unwrap_or_else(|| all.to_owned());
+        let combo = ComboBox::from_id_salt("log-device")
+            .selected_text(current)
+            .show_ui(ui, |ui| {
+                ui.selectable_value(&mut self.log.filter.device, None, all);
+                for device in devices {
+                    ui.selectable_value(&mut self.log.filter.device, Some(device.clone()), device);
+                }
+            });
+        combo
+            .response
+            .accessible_name(self.lang.t("gui.strip.device"));
     }
 
     fn log_menu(&mut self, ui: &mut Ui) {
         let lang = self.lang;
         ui.menu_button(format!("{} {}", icon::SAVE, lang.t("gui.log.more")), |ui| {
-            if ui.button(format!("{} {}", icon::COPY, lang.t("gui.log.copy_all"))).clicked() {
+            if ui
+                .button(format!("{} {}", icon::COPY, lang.t("gui.log.copy_all")))
+                .clicked()
+            {
                 let technical = self.settings.technical_log;
-                let lines: Vec<String> = self.log.shown.iter().map(|r| r.line(lang, technical)).collect();
+                let lines: Vec<String> = self
+                    .log
+                    .shown
+                    .iter()
+                    .map(|r| r.line(lang, technical))
+                    .collect();
                 ui.ctx().copy_text(lines.join("\n"));
                 ui.close();
             }
@@ -192,9 +219,13 @@ impl Rustodin {
             ui.menu_button(lang.t("gui.log.sessions"), |ui| {
                 ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
                     let current = self.worker.log.session_path();
-                    let sessions = rustodin_storage::Storage::new(self.worker.paths.clone()).log_sessions();
+                    let sessions =
+                        rustodin_storage::Storage::new(self.worker.paths.clone()).log_sessions();
                     for path in sessions.into_iter().filter(|p| Some(p) != current.as_ref()) {
-                        let name = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                        let name = path
+                            .file_stem()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_default();
                         if ui.button(&name).clicked() {
                             self.open_session(&path, name);
                             ui.close();
@@ -203,7 +234,10 @@ impl Rustodin {
                 });
             });
             ui.separator();
-            if ui.button(format!("{} {}", icon::TRASH, lang.t("gui.log.clear"))).clicked() {
+            if ui
+                .button(format!("{} {}", icon::TRASH, lang.t("gui.log.clear")))
+                .clicked()
+            {
                 self.worker.log.clear();
                 self.log.selected = None;
                 ui.close();
@@ -217,7 +251,11 @@ impl Rustodin {
                 self.log.past = Some((name, view));
                 self.log.selected = None;
             }
-            Err(error) => self.problem(Diagnosis::new(ErrorCode::IoRead, Stage::Tools, error.to_string())),
+            Err(error) => self.problem(Diagnosis::new(
+                ErrorCode::IoRead,
+                Stage::Tools,
+                error.to_string(),
+            )),
         }
     }
 
@@ -247,14 +285,22 @@ impl Rustodin {
                     job.append(&line[..split], 0.0, TextFormat::simple(font.clone(), weak));
                     job.append(&line[split..], 0.0, TextFormat::simple(font.clone(), ink));
                     job.break_on_newline = false;
-                    let active = self.log.selected.as_ref().is_some_and(|s| Arc::ptr_eq(s, record));
+                    let active = self
+                        .log
+                        .selected
+                        .as_ref()
+                        .is_some_and(|s| Arc::ptr_eq(s, record));
                     let response = ui.add(Label::new(job).extend().sense(Sense::click()));
                     if active {
                         let back = ui.visuals().selection.bg_fill.gamma_multiply(0.35);
-                        ui.painter().rect_filled(response.rect.expand(1.0), 2.0, back);
+                        ui.painter()
+                            .rect_filled(response.rect.expand(1.0), 2.0, back);
                     }
                     response.context_menu(|ui| {
-                        if ui.button(format!("{} {}", icon::COPY, lang.t("gui.log.copy_line"))).clicked() {
+                        if ui
+                            .button(format!("{} {}", icon::COPY, lang.t("gui.log.copy_line")))
+                            .clicked()
+                        {
                             copy = Some(record.line(lang, true));
                             ui.close();
                         }
@@ -275,19 +321,28 @@ impl Rustodin {
     /// The whole selected record, wrapped, since lines can be long.
     fn log_details(&mut self, ui: &mut Ui) {
         let lang = self.lang;
-        let Some(record) = self.log.selected.clone() else { return };
+        let Some(record) = self.log.selected.clone() else {
+            return;
+        };
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
-            if ui.button(format!("{} {}", icon::COPY, lang.t("gui.log.copy_line"))).clicked() {
+            if ui
+                .button(format!("{} {}", icon::COPY, lang.t("gui.log.copy_line")))
+                .clicked()
+            {
                 ui.ctx().copy_text(record.line(lang, true));
             }
             if let Some(code) = record.code {
-                if ui.button(format!("{} {}", icon::BOOK, lang.t("gui.open_guide"))).clicked() {
+                if ui
+                    .button(format!("{} {}", icon::BOOK, lang.t("gui.open_guide")))
+                    .clicked()
+                {
                     self.open_guide(code.guide());
                 }
                 if ui.button(lang.t("gui.log.explain")).clicked() {
                     let stage = record.stage.unwrap_or(Stage::Tools);
-                    let mut diagnosis = Diagnosis::new(code, stage, record.details.clone().unwrap_or_default());
+                    let mut diagnosis =
+                        Diagnosis::new(code, stage, record.details.clone().unwrap_or_default());
                     diagnosis.at = record.at;
                     self.dialogs.push(Dialog::Problem(diagnosis));
                 }
@@ -296,19 +351,31 @@ impl Rustodin {
                 self.log.selected = None;
             }
         });
-        ScrollArea::vertical().id_salt("log-details").auto_shrink([false, true]).show(ui, |ui| {
-            ui.add(Label::new(mono(record.line(lang, true))).wrap());
-        });
+        ScrollArea::vertical()
+            .id_salt("log-details")
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                ui.add(Label::new(mono(record.line(lang, true))).wrap());
+            });
     }
 
     pub(crate) fn export_log(&mut self, path: &Path, json: bool) {
         let result = if json {
             export_json(&self.log.shown, self.lang, path)
         } else {
-            export_text(&self.log.shown, self.lang, self.settings.technical_log, path)
+            export_text(
+                &self.log.shown,
+                self.lang,
+                self.settings.technical_log,
+                path,
+            )
         };
         if let Err(error) = result {
-            self.problem(Diagnosis::new(ErrorCode::IoWrite, Stage::Tools, error.to_string()));
+            self.problem(Diagnosis::new(
+                ErrorCode::IoWrite,
+                Stage::Tools,
+                error.to_string(),
+            ));
         }
     }
 }

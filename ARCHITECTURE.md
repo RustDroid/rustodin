@@ -1,0 +1,105 @@
+# Architecture
+
+Rustodin is a Cargo workspace. The desktop application and the command line are two front ends over the same engine, and neither contains rules of its own.
+
+## Principles
+
+1. **The engine decides, the interface shows.** Every safety rule is in a crate below the interface, so the command line cannot be used to skip one.
+2. **Unknown is not safe.** A check that could not run says so. It never counts as passed.
+3. **A write needs a token.** The protocol crate refuses to send an image without a `WriteAuthorization`. For a physical device, the only constructor requires three things: the experimental setting, an analysis that allows it, and a confirmation by the user for that very operation.
+4. **Firmware and devices are untrusted input.** Parsers have limits, never allocate from a length they read without checking it, and are fuzzed.
+5. **Nothing leaves the computer.** There is no network code except the client for the ADB server on `127.0.0.1`.
+
+## Crates
+
+| Crate | Responsibility | Depends on |
+| :--- | :--- | :--- |
+| `rustodin-core` | Model numbers, version strings, facts with source and confidence, state machine, translations, masking of identifiers | |
+| `rustodin-pit` | Partition table and Samsung signer block | core |
+| `rustodin-firmware` | Archives, images, metadata, checksums, slot assignment | core, pit |
+| `rustodin-protocol` | Download Mode session over any `Transport` | pit |
+| `rustodin-diagnostics` | Error codes, explanations, support report | core, firmware, pit, protocol |
+| `rustodin-logging` | Structured log, filters, export, session files | core, diagnostics |
+| `rustodin-validator` | Compatibility engine | core, diagnostics, firmware, pit |
+| `rustodin-usb` | Detection, bulk transport, serial transport on Windows | core, diagnostics, protocol |
+| `rustodin-adb` | Client for the local ADB server | core, diagnostics |
+| `rustodin-flash` | Flash plan, transfer, speed and time estimate | core, diagnostics, firmware, pit, protocol, validator |
+| `rustodin-simulator` | A simulated device that speaks the protocol, and sample firmware | core, firmware, pit, protocol |
+| `rustodin-storage` | Settings, history, library, device lock | core, diagnostics, firmware |
+| `rustodin-guides` | Offline guides and their diagrams | core |
+| `rustodin-app` | The application without a window: one `App` with the state, the selection, the device and the open session | all of the above except guides |
+| `rustodin-cli` | Command line | app |
+| `rustodin-ui` | Desktop application | app, guides |
+
+## Threads
+
+```mermaid
+flowchart LR
+    W["Window thread<br/>draws, never waits"] -->|Command| A["Application thread<br/>owns App"]
+    A -->|Event| W
+    A --> D["Device and files"]
+    A --> L["Log hub"]
+    L --> W
+```
+
+`App` is synchronous: each method runs to the end on the thread that called it. The command line calls it directly. The desktop application runs it on one worker thread, sends it `Command` values and draws the `Snapshot` it receives, so a slow device never freezes the window. File dialogs and the checksum tool use short-lived threads of their own.
+
+There is no async runtime. One device, one open session and one operation at a time need two threads, not a scheduler.
+
+## State machine
+
+`rustodin-core` defines every allowed transition, and refuses any other with `SYS-001`. This is the main path. Files can also be loaded and analyzed without a device, and reading or checking can always go back to where it started.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Disconnected
+    Disconnected --> Connected
+    Connected --> Identifying
+    Identifying --> Connected
+    Connected --> LoadingFirmware
+    LoadingFirmware --> Validating
+    Validating --> Ready
+    Ready --> Simulating
+    Simulating --> Ready
+    Ready --> Preparing
+    Preparing --> Flashing
+    Flashing --> Verifying
+    Verifying --> Completed
+    Preparing --> Failed
+    Flashing --> RecoveryRequired
+    Verifying --> RecoveryRequired
+```
+
+While the state is `Flashing` or `Verifying`, the window refuses to close, there is nothing to cancel, and no other command is accepted.
+
+## A flash, step by step
+
+1. The files are identified by their contents and placed in slots.
+2. The analysis verifies checksums and compares firmware and device.
+3. The session opens and the partition table is read from the device.
+4. The plan is built: each image is decoded to the end, checked, and matched with a partition. A failure here writes nothing.
+5. Only then is the write authorized. Images are streamed in blocks and decompressed on the way.
+6. The device confirms each sequence. Any failure ends the operation. A failed write is never repeated automatically, because the state of the partition is unknown at that point.
+7. The session closes. The device restarts only after a success, and only if the user asked for it.
+
+## Why these dependencies
+
+| Choice | Reason | Rejected |
+| :--- | :--- | :--- |
+| egui / eframe with OpenGL | Native window, one binary, accessibility tree, and the real interface can be tested and photographed without a screen | Slint: its licence options would constrain a project whose licence is still open. Iced: a close alternative; the test harness of egui, which drives and photographs the real window in CI, decided it. |
+| nusb | Pure Rust USB access, no C library to ship | rusb: needs libusb on every system |
+| serialport, Windows only | Samsung's Windows driver exposes a COM port, not the raw interface | Replacing the driver with WinUSB for the user |
+| Own ADB client | A few hundred lines that talk to the local server over TCP | Running `adb` and reading its text |
+| JSON files | Settings, library and history are small and readable | SQLite: a C library for a few hundred records |
+| Own log | Each line needs a translation key, an operation, an error code and a device, and is filtered live | `tracing`: another layer would still be needed for all of that |
+| No Tokio | See Threads | |
+
+## Where things are stored
+
+| System | Folder |
+| :--- | :--- |
+| Windows | `%APPDATA%\rustodin\data` |
+| Linux | `~/.local/share/rustodin` |
+| macOS | `~/Library/Application Support/rustodin` |
+
+The variable `RUSTODIN_HOME` changes the folder. In portable mode, which an empty file named `rustodin-portable` next to the program turns on, everything goes to `rustodin-data` in the same folder. The folder holds `settings.json`, `library.json`, `history.jsonl`, `logs/` and, if the simulator was used, `samples/`.

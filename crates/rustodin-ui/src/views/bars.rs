@@ -37,16 +37,37 @@ impl Rustodin {
 
         ui.horizontal(|ui| {
             let connected = snapshot.port.is_some();
-            let (tone, mark) = if connected { (Tone::Blue, icon::PLUG) } else { (Tone::Grey, icon::PLUG) };
-            let port = snapshot.port.clone().unwrap_or_else(|| lang.t("gui.strip.no_port").to_owned());
+            let (tone, mark) = if connected {
+                (Tone::Blue, icon::PLUG)
+            } else {
+                (Tone::Grey, icon::PLUG)
+            };
+            let port = snapshot
+                .port
+                .clone()
+                .unwrap_or_else(|| lang.t("gui.strip.no_port").to_owned());
             status_field(ui, unit * 1.8, "ID:COM", tone, mark, &port);
 
             let model = snapshot.device.as_ref().map(|device| {
-                device.model().map_or_else(|| lang.t("gui.strip.unknown_model").to_owned(), |m| m.to_string())
+                device.model().map_or_else(
+                    || lang.t("gui.strip.unknown_model").to_owned(),
+                    |m| m.to_string(),
+                )
             });
-            let tone = if model.is_some() { Tone::Blue } else { Tone::Grey };
+            let tone = if model.is_some() {
+                Tone::Blue
+            } else {
+                Tone::Grey
+            };
             let model = model.unwrap_or_else(|| lang.t("state.disconnected").to_owned());
-            status_field(ui, unit * 2.2, lang.t("gui.strip.device"), tone, icon::PHONE, &model);
+            status_field(
+                ui,
+                unit * 2.2,
+                lang.t("gui.strip.device"),
+                tone,
+                icon::PHONE,
+                &model,
+            );
 
             let (tone, mark) = state_look(state);
             let text = match state {
@@ -57,13 +78,29 @@ impl Rustodin {
             status_field(ui, unit * 2.2, lang.t("gui.strip.status"), tone, mark, text)
                 .on_hover_text(lang.t(state.key()));
 
-            let fraction = self.progress.as_ref().and_then(|p| p.fraction()).unwrap_or(match state {
-                AppState::Completed => 1.0,
-                _ => 0.0,
-            });
+            let fraction =
+                self.progress
+                    .as_ref()
+                    .and_then(|p| p.fraction())
+                    .unwrap_or(match state {
+                        AppState::Completed => 1.0,
+                        _ => 0.0,
+                    });
             let percent = format!("{:.0}%", (fraction * 100.0).floor());
-            let tone = if state == AppState::Completed { Tone::Green } else { tone };
-            status_field_with(ui, unit * 2.2, lang.t("gui.strip.progress"), tone, "", &percent, Some(fraction));
+            let tone = if state == AppState::Completed {
+                Tone::Green
+            } else {
+                tone
+            };
+            status_field_with(
+                ui,
+                unit * 2.2,
+                lang.t("gui.strip.progress"),
+                tone,
+                "",
+                &percent,
+                Some(fraction),
+            );
 
             let elapsed = self
                 .progress
@@ -75,7 +112,14 @@ impl Rustodin {
             if let Some(remaining) = self.progress.as_ref().and_then(|p| p.remaining) {
                 time.push_str(&format!("  −{}", format::clock(remaining)));
             }
-            status_field(ui, ui.available_width(), lang.t("gui.strip.time"), Tone::Grey, icon::CLOCK, &time);
+            status_field(
+                ui,
+                ui.available_width(),
+                lang.t("gui.strip.time"),
+                Tone::Grey,
+                icon::CLOCK,
+                &time,
+            );
         });
 
         if let Some(scenario) = snapshot.simulator {
@@ -86,7 +130,8 @@ impl Rustodin {
                     ui.label(bold(lang.t("gui.simulator.on")));
                     ui.label(lang.t(scenario.key()));
                     ui.visuals_mut().override_text_color = None;
-                    ui.add_enabled(!busy, Button::new(lang.t("gui.simulator.leave"))).clicked()
+                    ui.add_enabled(!busy, Button::new(lang.t("gui.simulator.leave")))
+                        .clicked()
                 })
                 .inner
             });
@@ -137,8 +182,14 @@ impl Rustodin {
             for (page, mark, key, number) in pages {
                 let text = format!("{mark}  {}", lang.t(key));
                 let active = self.page == page;
-                let label = if active { bold(text) } else { RichText::new(text) };
-                let button = Button::selectable(active, label).frame_when_inactive(true).min_size(vec2(width, 26.0));
+                let label = if active {
+                    bold(text)
+                } else {
+                    RichText::new(text)
+                };
+                let button = Button::selectable(active, label)
+                    .frame_when_inactive(true)
+                    .min_size(vec2(width, 26.0));
                 let hint = format!("{} ({})", lang.t(key), shortcut(ui, &number.to_string()));
                 if ui.add(button).on_hover_text(hint).clicked() {
                     self.page = page;
@@ -149,7 +200,9 @@ impl Rustodin {
 
     pub(crate) fn action_bar(&mut self, ui: &mut Ui) {
         let lang = self.lang;
-        if !self.settings.advanced && let Some(hint) = self.next_step() {
+        if !self.settings.advanced
+            && let Some(hint) = self.next_step()
+        {
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new(icon::TIP).color(Tone::Amber.ink(ui.visuals().dark_mode)));
                 ui.label(bold(lang.t("gui.hint.title")));
@@ -169,7 +222,10 @@ impl Rustodin {
         ui.horizontal(|ui| {
             if self.can_cancel() {
                 let text = format!("{}  {}", icon::STOP, lang.t("gui.action.cancel"));
-                if big_button(ui, size, true, None, &text).on_hover_text(lang.t("gui.action.cancel_hint")).clicked() {
+                if big_button(ui, size, true, None, &text)
+                    .on_hover_text(lang.t("gui.action.cancel_hint"))
+                    .clicked()
+                {
                     self.worker.cancel();
                 }
             } else {
@@ -192,7 +248,9 @@ impl Rustodin {
 
             let blocker = self.start_blocker();
             let text = format!("{}  {}", icon::START, lang.t("gui.action.start"));
-            let why = blocker.map(|code| format!("{code}: {}", code.text(lang).name)).unwrap_or_default();
+            let why = blocker
+                .map(|code| format!("{code}: {}", code.text(lang).name))
+                .unwrap_or_default();
             let button = big_button(ui, size, blocker.is_none(), Some(Tone::Blue), &text)
                 .on_hover_text(lang.t("gui.action.start_hint"))
                 .on_disabled_hover_text(why);
@@ -234,5 +292,9 @@ impl Rustodin {
 
 /// `Ctrl+1` or `⌘1`, as the system writes it.
 pub(crate) fn shortcut(ui: &Ui, key: &str) -> String {
-    if ui.ctx().os().is_mac() { format!("Cmd+{key}") } else { format!("Ctrl+{key}") }
+    if ui.ctx().os().is_mac() {
+        format!("Cmd+{key}")
+    } else {
+        format!("Ctrl+{key}")
+    }
 }

@@ -11,7 +11,9 @@ use rustodin_validator::{Check, Outcome, Report, Verdict};
 use crate::files::Purpose;
 use crate::gui::Rustodin;
 use crate::theme::{Tone, bold};
-use crate::widgets::{group, icon, icon_button, is_dark, notice, origin, row, speed_graph, tinted, toned, truncated};
+use crate::widgets::{
+    group, icon, icon_button, is_dark, notice, origin, row, speed_graph, tinted, toned, truncated,
+};
 use crate::worker::Command;
 
 pub(crate) const fn verdict_look(verdict: Verdict) -> (Tone, &'static str) {
@@ -73,22 +75,30 @@ impl Rustodin {
         let lang = self.lang;
         let unavailable = lang.t("gui.unavailable");
         let device = snapshot.device.as_deref();
-        let text = |fact| device.and_then(|d| d.text(fact)).unwrap_or(unavailable).to_owned();
+        let text = |fact| {
+            device
+                .and_then(|d| d.text(fact))
+                .unwrap_or(unavailable)
+                .to_owned()
+        };
         group(ui, lang.t("gui.device.title"), |ui| {
-            Grid::new("device-summary").num_columns(4).spacing([12.0, 3.0]).show(ui, |ui| {
-                let label = |ui: &mut Ui, key: &str| ui.weak(lang.t(key));
-                label(ui, "device.model");
-                ui.label(bold(text(DeviceFact::Model)));
-                label(ui, "gui.device.connection");
-                let mode = device.map(|d| d.mode).unwrap_or_default();
-                ui.label(lang.t(mode.key()));
-                ui.end_row();
-                label(ui, "gui.device.installed");
-                ui.label(text(DeviceFact::Bootloader));
-                label(ui, "device.bootloader_revision");
-                ui.label(text(DeviceFact::BootloaderRevision));
-                ui.end_row();
-            });
+            Grid::new("device-summary")
+                .num_columns(4)
+                .spacing([12.0, 3.0])
+                .show(ui, |ui| {
+                    let label = |ui: &mut Ui, key: &str| ui.weak(lang.t(key));
+                    label(ui, "device.model");
+                    ui.label(bold(text(DeviceFact::Model)));
+                    label(ui, "gui.device.connection");
+                    let mode = device.map(|d| d.mode).unwrap_or_default();
+                    ui.label(lang.t(mode.key()));
+                    ui.end_row();
+                    label(ui, "gui.device.installed");
+                    ui.label(text(DeviceFact::Bootloader));
+                    label(ui, "device.bootloader_revision");
+                    ui.label(text(DeviceFact::BootloaderRevision));
+                    ui.end_row();
+                });
         });
     }
 
@@ -103,27 +113,49 @@ impl Rustodin {
                 });
                 return;
             };
-            Grid::new("operation").num_columns(2).spacing([12.0, 3.0]).show(ui, |ui| {
-                if let Some(item) = &progress.item {
-                    let position = progress
-                        .position
-                        .map(|(index, count)| format!("  ({}/{count})", index + 1))
-                        .unwrap_or_default();
-                    row(ui, lang.t("gui.operation.item"), bold(format!("{item}{position}")));
-                }
-                let amount = format!("{} / {}", format::bytes(progress.done), format::bytes(progress.total));
-                row(ui, lang.t("gui.operation.amount"), amount);
-                if let Some(speed) = progress.bytes_per_second {
-                    row(ui, lang.t("gui.operation.speed"), format!("{}/s", format::bytes(speed as u64)));
-                }
-                let left = progress.remaining.map_or_else(|| "—".to_owned(), format::clock);
-                row(ui, lang.t("gui.operation.left"), left);
-            });
+            Grid::new("operation")
+                .num_columns(2)
+                .spacing([12.0, 3.0])
+                .show(ui, |ui| {
+                    if let Some(item) = &progress.item {
+                        let position = progress
+                            .position
+                            .map(|(index, count)| format!("  ({}/{count})", index + 1))
+                            .unwrap_or_default();
+                        row(
+                            ui,
+                            lang.t("gui.operation.item"),
+                            bold(format!("{item}{position}")),
+                        );
+                    }
+                    let amount = format!(
+                        "{} / {}",
+                        format::bytes(progress.done),
+                        format::bytes(progress.total)
+                    );
+                    row(ui, lang.t("gui.operation.amount"), amount);
+                    if let Some(speed) = progress.bytes_per_second {
+                        row(
+                            ui,
+                            lang.t("gui.operation.speed"),
+                            format!("{}/s", format::bytes(speed as u64)),
+                        );
+                    }
+                    let left = progress
+                        .remaining
+                        .map_or_else(|| "—".to_owned(), format::clock);
+                    row(ui, lang.t("gui.operation.left"), left);
+                });
             if progress.samples.len() > 1 {
                 speed_graph(ui, &progress.samples, lang.t("gui.operation.graph"));
             }
             if snapshot.state.is_critical() {
-                toned(ui, Tone::Amber, icon::WARNING, lang.t("gui.operation.do_not_disconnect"));
+                toned(
+                    ui,
+                    Tone::Amber,
+                    icon::WARNING,
+                    lang.t("gui.operation.do_not_disconnect"),
+                );
             }
         });
     }
@@ -138,11 +170,19 @@ impl Rustodin {
                 }
                 ui.horizontal_wrapped(|ui| {
                     let files = format!("{} {}", icon::FOLDER, lang.t("gui.slots.open_files"));
-                    if ui.button(files).on_hover_text(lang.t("gui.slots.open_files_hint")).clicked() {
+                    if ui
+                        .button(files)
+                        .on_hover_text(lang.t("gui.slots.open_files_hint"))
+                        .clicked()
+                    {
                         self.files.ask(Purpose::LoadFiles);
                     }
                     let folder = format!("{} {}", icon::FOLDER, lang.t("gui.slots.open_folder"));
-                    if ui.button(folder).on_hover_text(lang.t("gui.slots.open_folder_hint")).clicked() {
+                    if ui
+                        .button(folder)
+                        .on_hover_text(lang.t("gui.slots.open_folder_hint"))
+                        .clicked()
+                    {
                         self.files.ask(Purpose::LoadFolder);
                     }
                     ui.weak(lang.t("gui.slots.drop"));
@@ -164,7 +204,12 @@ impl Rustodin {
             if ui.add(button).on_hover_text(hint).clicked() {
                 self.files.ask(Purpose::Assign(slot));
             }
-            let others: Vec<_> = snapshot.firmware.duplicates.iter().filter(|(s, _)| *s == slot).collect();
+            let others: Vec<_> = snapshot
+                .firmware
+                .duplicates
+                .iter()
+                .filter(|(s, _)| *s == slot)
+                .collect();
             let gap = ui.spacing().item_spacing.x;
             let mut width = ui.available_width();
             if view.is_some() {
@@ -207,7 +252,11 @@ impl Rustodin {
             Some(Integrity::NoChecksum) => (Tone::Amber, icon::WARNING),
             Some(Integrity::Mismatch { .. }) => (Tone::Red, icon::FAIL),
         };
-        let stroke = if tone == Tone::Red { Stroke::new(1.5, tone.ink(dark)) } else { border };
+        let stroke = if tone == Tone::Red {
+            Stroke::new(1.5, tone.ink(dark))
+        } else {
+            border
+        };
         eframe::egui::Frame::new()
             .fill(ui.visuals().extreme_bg_color)
             .stroke(stroke)
@@ -230,7 +279,10 @@ impl Rustodin {
                         view.path.display(),
                         view.kind,
                         format::bytes(view.len),
-                        view.version.as_ref().map(|v| format!(" · {v}")).unwrap_or_default(),
+                        view.version
+                            .as_ref()
+                            .map(|v| format!(" · {v}"))
+                            .unwrap_or_default(),
                         lang.t(integrity_key(&view.integrity)),
                     );
                     truncated(ui, view.file_name.as_str(), &details);
@@ -242,32 +294,49 @@ impl Rustodin {
         let lang = self.lang;
         let set = &snapshot.firmware;
         group(ui, lang.t("gui.firmware.title"), |ui| {
-            Grid::new("firmware-summary").num_columns(2).spacing([12.0, 3.0]).show(ui, |ui| {
-                for fact in FirmwareFact::ALL {
-                    ui.weak(lang.t(fact.key()));
-                    match snapshot.firmware_fact(*fact) {
-                        Some(value) => {
-                            ui.horizontal(|ui| {
-                                ui.label(&value.value);
-                                origin(ui, lang, value);
-                            });
+            Grid::new("firmware-summary")
+                .num_columns(2)
+                .spacing([12.0, 3.0])
+                .show(ui, |ui| {
+                    for fact in FirmwareFact::ALL {
+                        ui.weak(lang.t(fact.key()));
+                        match snapshot.firmware_fact(*fact) {
+                            Some(value) => {
+                                ui.horizontal(|ui| {
+                                    ui.label(&value.value);
+                                    origin(ui, lang, value);
+                                });
+                            }
+                            None => {
+                                ui.weak(lang.t("gui.unavailable"));
+                            }
                         }
-                        None => {
-                            ui.weak(lang.t("gui.unavailable"));
-                        }
+                        ui.end_row();
                     }
-                    ui.end_row();
-                }
-                row(ui, lang.t("gui.firmware.size"), format::bytes(set.total_len()));
-                let expanded = set.expanded_len().map_or_else(|| lang.t("gui.unavailable").to_owned(), format::bytes);
-                row(ui, lang.t("gui.firmware.expanded"), expanded);
-                let count: usize = set.packages().map(|(_, p)| p.flashable().count()).sum();
-                let names: Vec<&str> =
-                    set.packages().flat_map(|(_, p)| p.flashable().map(|i| i.name.as_str())).collect();
-                row(ui, lang.t("gui.firmware.images"), count.to_string()).on_hover_text(names.join("\n"));
-            });
+                    row(
+                        ui,
+                        lang.t("gui.firmware.size"),
+                        format::bytes(set.total_len()),
+                    );
+                    let expanded = set
+                        .expanded_len()
+                        .map_or_else(|| lang.t("gui.unavailable").to_owned(), format::bytes);
+                    row(ui, lang.t("gui.firmware.expanded"), expanded);
+                    let count: usize = set.packages().map(|(_, p)| p.flashable().count()).sum();
+                    let names: Vec<&str> = set
+                        .packages()
+                        .flat_map(|(_, p)| p.flashable().map(|i| i.name.as_str()))
+                        .collect();
+                    row(ui, lang.t("gui.firmware.images"), count.to_string())
+                        .on_hover_text(names.join("\n"));
+                });
             if set.erases_data() {
-                toned(ui, Tone::Amber, icon::WARNING, lang.t("gui.firmware.erases"));
+                toned(
+                    ui,
+                    Tone::Amber,
+                    icon::WARNING,
+                    lang.t("gui.firmware.erases"),
+                );
             } else {
                 toned(ui, Tone::Grey, icon::INFO, lang.t("gui.firmware.keeps"));
             }
@@ -277,9 +346,17 @@ impl Rustodin {
     fn compatibility(&mut self, ui: &mut Ui, snapshot: &Snapshot) {
         let lang = self.lang;
         group(ui, lang.t("gui.compatibility.title"), |ui| {
-            let checked = snapshot.firmware.packages().all(|(_, p)| p.integrity != Integrity::NotChecked);
+            let checked = snapshot
+                .firmware
+                .packages()
+                .all(|(_, p)| p.integrity != Integrity::NotChecked);
             let Some(report) = snapshot.report.as_deref().filter(|_| checked) else {
-                toned(ui, Tone::Grey, icon::UNKNOWN, lang.t("gui.compatibility.pending"));
+                toned(
+                    ui,
+                    Tone::Grey,
+                    icon::UNKNOWN,
+                    lang.t("gui.compatibility.pending"),
+                );
                 return;
             };
             verdict_banner(ui, lang, report);
@@ -287,8 +364,15 @@ impl Rustodin {
             for check in report.reasons() {
                 self.check_line(ui, check);
             }
-            let passed: Vec<&Check> = report.checks.iter().filter(|c| c.outcome == Outcome::Pass).collect();
-            let title = lang.tf("gui.compatibility.passed", &[("count", &passed.len().to_string())]);
+            let passed: Vec<&Check> = report
+                .checks
+                .iter()
+                .filter(|c| c.outcome == Outcome::Pass)
+                .collect();
+            let title = lang.tf(
+                "gui.compatibility.passed",
+                &[("count", &passed.len().to_string())],
+            );
             ui.collapsing(title, |ui| {
                 for check in passed {
                     self.check_line(ui, check);
@@ -306,7 +390,8 @@ impl Rustodin {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(bold(check.title(lang)));
                     if let Some(code) = check.code {
-                        let link = Label::new(RichText::new(code.as_str()).underline()).sense(Sense::click());
+                        let link = Label::new(RichText::new(code.as_str()).underline())
+                            .sense(Sense::click());
                         let hint = lang.t("gui.open_guide");
                         if ui.add(link).on_hover_text(hint).clicked() {
                             self.open_guide(code.guide());
@@ -325,11 +410,21 @@ impl Rustodin {
         if ctx.input(|i| i.raw.hovered_files.is_empty()) {
             return;
         }
-        let painter = ctx.layer_painter(LayerId::new(Order::Foreground, Id::new("drop")));
+        let painter = ctx.layer_painter(LayerId::unique(Order::Foreground, Id::unique("drop")));
         let rect = ctx.content_rect();
         painter.rect_filled(rect, 0.0, Color32::from_black_alpha(170));
-        let text = if self.state().is_busy() { "gui.why.busy" } else { "gui.slots.drop_here" };
-        painter.text(rect.center(), Align2::CENTER_CENTER, self.lang.t(text), FontId::proportional(24.0), Color32::WHITE);
+        let text = if self.state().is_busy() {
+            "gui.why.busy"
+        } else {
+            "gui.slots.drop_here"
+        };
+        painter.text(
+            rect.center(),
+            Align2::CENTER_CENTER,
+            self.lang.t(text),
+            FontId::proportional(24.0),
+            Color32::WHITE,
+        );
     }
 }
 

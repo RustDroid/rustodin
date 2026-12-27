@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 
-use rustodin_core::{AppState, ConnectionMode, DeviceProfile, FirmwareFact, FirmwareKind, Slot, Sourced};
+use rustodin_core::{
+    AppState, ConnectionMode, DeviceProfile, FirmwareFact, FirmwareKind, Slot, Sourced,
+};
 use rustodin_diagnostics::{Diagnosis, ErrorCode};
 use rustodin_firmware::{FirmwareSet, Integrity, Package};
 use rustodin_pit::Pit;
@@ -77,7 +79,11 @@ impl Snapshot {
             return Some(ErrorCode::SysState);
         }
         if self.simulator.is_none() {
-            if self.device.as_ref().is_none_or(|d| d.mode != ConnectionMode::Download) {
+            if self
+                .device
+                .as_ref()
+                .is_none_or(|d| d.mode != ConnectionMode::Download)
+            {
                 return Some(ErrorCode::DevMode);
             }
             if !hardware {
