@@ -85,19 +85,27 @@ impl Rustodin {
                 .to_owned()
         };
         group(ui, lang.t("gui.device.title"), |ui| {
+            // One pair of values for each row in the smallest window.
+            let narrow = ui.available_width() < 420.0;
             Grid::new("device-summary")
-                .num_columns(4)
+                .num_columns(if narrow { 2 } else { 4 })
                 .spacing([12.0, 3.0])
                 .show(ui, |ui| {
                     let label = |ui: &mut Ui, key: &str| ui.weak(lang.t(key));
                     label(ui, "device.model");
                     ui.label(bold(text(DeviceFact::Model)));
+                    if narrow {
+                        ui.end_row();
+                    }
                     label(ui, "gui.device.connection");
                     let mode = device.map(|d| d.mode).unwrap_or_default();
                     ui.label(lang.t(mode.key()));
                     ui.end_row();
                     label(ui, "gui.device.installed");
                     ui.label(text(DeviceFact::Bootloader));
+                    if narrow {
+                        ui.end_row();
+                    }
                     label(ui, "device.bootloader_revision");
                     ui.label(text(DeviceFact::BootloaderRevision));
                     ui.end_row();
@@ -324,14 +332,11 @@ impl Rustodin {
                         }
                         ui.end_row();
                     }
-                    row(
-                        ui,
-                        lang.t("gui.firmware.size"),
-                        lang.bytes(set.total_len()),
+                    row(ui, lang.t("gui.firmware.size"), lang.bytes(set.total_len()));
+                    let expanded = set.expanded_len().map_or_else(
+                        || lang.t("gui.unavailable").to_owned(),
+                        |len| lang.bytes(len),
                     );
-                    let expanded = set
-                        .expanded_len()
-                        .map_or_else(|| lang.t("gui.unavailable").to_owned(), |len| lang.bytes(len));
                     row(ui, lang.t("gui.firmware.expanded"), expanded);
                     let count: usize = set.packages().map(|(_, p)| p.flashable().count()).sum();
                     let names: Vec<&str> = set

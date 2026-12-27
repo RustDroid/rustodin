@@ -119,10 +119,8 @@ impl Rustodin {
                         });
                         let limit = entry.capacity_upper_bound(pit.version);
                         ui.label(
-                            limit.map_or_else(
-                                || "—".to_owned(),
-                                |l| format!("≤ {}", lang.bytes(l)),
-                            ),
+                            limit
+                                .map_or_else(|| "—".to_owned(), |l| format!("≤ {}", lang.bytes(l))),
                         );
                         if advanced {
                             ui.label(entry.device_type_label(pit.version));

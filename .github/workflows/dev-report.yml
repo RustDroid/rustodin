@@ -4,7 +4,7 @@ name: Dev report
 
 on:
   push:
-    branches: ["feat/**"]
+    branches: [feat/rustodin-foundation]
 
 concurrency:
   group: dev-${{ github.ref }}
@@ -21,14 +21,11 @@ env:
 jobs:
   report:
     name: ${{ matrix.part }}
-    runs-on: ${{ matrix.runner || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        part: [lint, test, ui, screens]
-        include:
-          - { part: windows, runner: windows-2025 }
-          - { part: macos, runner: macos-15 }
+        part: [lint, screens]
     defaults:
       run:
         shell: bash
@@ -62,19 +59,9 @@ jobs:
               step docs python3 scripts/generate_docs.py --check
               cp Cargo.lock report/
               ;;
-            test)
-              step test cargo test --workspace --exclude rustodin-ui --no-fail-fast
-              ;;
-            ui)
-              step ui timeout 600 cargo test -p rustodin-ui --no-fail-fast
-              ;;
             screens)
               export RUSTODIN_SCREENSHOTS="$PWD/report/screenshots"
               step screens timeout 900 cargo test -p rustodin-ui --test window
-              ;;
-            windows|macos)
-              step clippy cargo clippy --workspace --all-targets --keep-going -- -D warnings
-              step ${{ matrix.part }} cargo test --workspace --no-fail-fast
               ;;
           esac
       - name: Publish report

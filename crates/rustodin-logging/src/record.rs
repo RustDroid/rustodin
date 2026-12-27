@@ -1,5 +1,5 @@
 use chrono::{DateTime, Local};
-use rustodin_core::{Lang, i18n};
+use rustodin_core::Lang;
 use rustodin_diagnostics::{ErrorCode, Stage};
 use serde::{Deserialize, Serialize};
 
@@ -107,7 +107,7 @@ impl LogRecord {
             .iter()
             .map(|(k, v)| (k.as_str(), v.as_str()))
             .collect();
-        i18n::fill(lang.t(&self.key), &args)
+        lang.tf(&self.key, &args)
     }
 
     /// One line. The technical form adds the operation, module, stage and code.

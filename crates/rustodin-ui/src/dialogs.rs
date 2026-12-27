@@ -343,11 +343,7 @@ impl Rustodin {
                 .spacing([12.0, 3.0])
                 .show(ui, |ui| {
                     row(ui, lang.t("gui.strip.time"), format::clock(report.elapsed));
-                    row(
-                        ui,
-                        lang.t("gui.operation.amount"),
-                        lang.bytes(report.bytes),
-                    );
+                    row(ui, lang.t("gui.operation.amount"), lang.bytes(report.bytes));
                     if !report.partitions.is_empty() {
                         let count = report.partitions.len().to_string();
                         let key = if report.operation == Operation::DryRun {
