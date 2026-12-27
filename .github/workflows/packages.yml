@@ -27,6 +27,7 @@ jobs:
   windows:
     name: Windows ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -64,9 +65,12 @@ jobs:
           cd dist && 7z a -bso0 "../out/Rustodin-portable-windows-${{ matrix.arch }}.zip" .
       - name: Start the installed program
         if: matrix.arch == 'x64'
+        timeout-minutes: 5
         shell: pwsh
         run: |
-          Start-Process -Wait out\Rustodin-setup-x64.exe -ArgumentList "/VERYSILENT", "/DIR=$env:RUNNER_TEMP\rustodin"
+          # Without /CURRENTUSER, Setup asks who to install for, even when silent.
+          $options = "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=$env:RUNNER_TEMP\rustodin"
+          Start-Process -Wait out\Rustodin-setup-x64.exe -ArgumentList $options
           & "$env:RUNNER_TEMP\rustodin\rustodin-cli.exe" --version
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v7
@@ -78,6 +82,7 @@ jobs:
   linux:
     name: Linux ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -124,6 +129,7 @@ jobs:
   macos:
     name: macOS ${{ matrix.arch }}
     runs-on: macos-15
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -161,6 +167,7 @@ jobs:
     name: Checksums
     needs: [windows, linux, macos]
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     permissions:
       contents: write
       id-token: write

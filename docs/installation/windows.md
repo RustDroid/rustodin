@@ -15,6 +15,12 @@ The programs are not signed yet, so SmartScreen shows a warning. Compare the SHA
 Get-FileHash .\Rustodin-setup-x64.exe -Algorithm SHA256
 ```
 
+To install without any window, for many computers:
+
+```powershell
+.\Rustodin-setup-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER
+```
+
 ## Driver
 
 1. Install the [Samsung USB driver](https://developer.samsung.com/android-usb-driver).
