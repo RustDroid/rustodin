@@ -86,7 +86,7 @@ impl Rustodin {
         };
         group(ui, lang.t("gui.device.title"), |ui| {
             // One pair of values for each row in the smallest window.
-            let narrow = ui.available_width() < 420.0;
+            let narrow = ui.available_width() < 500.0;
             Grid::new("device-summary")
                 .num_columns(if narrow { 2 } else { 4 })
                 .spacing([12.0, 3.0])

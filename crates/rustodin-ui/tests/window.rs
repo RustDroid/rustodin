@@ -321,6 +321,13 @@ fn it_fits_a_small_window() {
     let mut window = Window::open(settings(Lang::PtBr, Preference::Light), [860.0, 600.0]);
     window.simulate(Scenario::Success);
     window.screenshot("small-light-pt");
+    window.harness.get_by_label("Limpar BL");
+    for label in ["Download Mode", "Limpar BL"] {
+        for node in window.harness.query_all_by_label(label) {
+            let right = node.rect().right();
+            assert!(right < 850.0, "{label} ends at {right}");
+        }
+    }
     for page in [Page::Device, Page::Firmware, Page::Guide, Page::Settings] {
         window.harness.state_mut().open_page(page);
         window.settle();

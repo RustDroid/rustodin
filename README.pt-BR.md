@@ -85,7 +85,18 @@ O que muda é tudo em volta desse botão. O Rustodin lê o firmware antes de toc
 ## 🖥️ Visão geral
 
 <!-- screenshots:start -->
-As capturas de tela são feitas pelo CI a partir do aplicativo real.
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/flash-light-pt.png">
+  <img src="assets/screenshots/flash-dark-pt.png" width="100%" alt="A página Flash: log à esquerda, arquivos e relatório de compatibilidade à direita">
+</picture>
+
+| **Firmware.** O que há dentro e a comparação com o aparelho | **Aparelho.** Informações, ferramentas e verificação da conexão |
+|:---:|:---:|
+| <img src="assets/screenshots/firmware-dark-pt.png" alt="Firmware. O que há dentro e a comparação com o aparelho"> | <img src="assets/screenshots/device-dark-pt.png" alt="Aparelho. Informações, ferramentas e verificação da conexão"> |
+| **Guias.** 36 guias sem internet, com pesquisa | **Gravação.** Partição, velocidade e tempo restante |
+| <img src="assets/screenshots/guides-dark-pt.png" alt="Guias. 36 guias sem internet, com pesquisa"> | <img src="assets/screenshots/flashing-light-pt.png" alt="Gravação. Partição, velocidade e tempo restante"> |
+
+<sub>Aplicativo real, capturado pelo CI com o aparelho simulado e um firmware de exemplo.</sub>
 <!-- screenshots:end -->
 
 <img src="assets/dividers/circuit.svg" width="100%" alt="">

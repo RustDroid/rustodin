@@ -55,7 +55,7 @@ With `RUSTODIN_SCREENSHOTS` set to a folder, they also save pictures. The ones i
 RUSTODIN_SCREENSHOTS=$PWD/screenshots cargo test -p rustodin-ui
 ```
 
-This needs a graphics driver. `mesa-vulkan-drivers` provides one that works without a graphics card.
+This needs a graphics driver. `mesa-vulkan-drivers` provides one that works without a graphics card. Each CI run also keeps the pictures in its `screenshots` artifact.
 
 ## Fuzzing
 

@@ -85,7 +85,18 @@ What changes is everything around that button. Rustodin reads the firmware befor
 ## 🖥️ Preview
 
 <!-- screenshots:start -->
-The interface is under construction. Screenshots will be captured from the real application by the CI pipeline and added here; no mockups are shown in their place.
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/flash-light-en.png">
+  <img src="assets/screenshots/flash-dark-en.png" width="100%" alt="The Flash page: log on the left, files and compatibility report on the right">
+</picture>
+
+| **Firmware.** What is inside, and how it compares with the device | **Device.** Information, tools and connection check |
+|:---:|:---:|
+| <img src="assets/screenshots/firmware-dark-en.png" alt="Firmware. What is inside, and how it compares with the device"> | <img src="assets/screenshots/device-dark-en.png" alt="Device. Information, tools and connection check"> |
+| **Guide.** 36 offline guides with search | **Errors.** Cause, next step and state of the device |
+| <img src="assets/screenshots/guides-dark-en.png" alt="Guide. 36 offline guides with search"> | <img src="assets/screenshots/error-light-en.png" alt="Errors. Cause, next step and state of the device"> |
+
+<sub>Real application, captured by CI with the built-in simulated device and sample firmware.</sub>
 <!-- screenshots:end -->
 
 <img src="assets/dividers/circuit.svg" width="100%" alt="">
