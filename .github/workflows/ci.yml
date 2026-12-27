@@ -55,6 +55,27 @@ jobs:
       - run: scripts/explain.sh cargo test --workspace --locked --no-fail-fast
       - run: scripts/explain.sh cargo build --release --locked
 
+  # The pictures of the README come from here.
+  screenshots:
+    name: Screenshots
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Graphics driver
+        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-x11-0 mesa-vulkan-drivers
+      - run: rustup show
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - run: scripts/explain.sh cargo test -p rustodin-ui --test window --locked
+        env:
+          RUSTODIN_SCREENSHOTS: ${{ github.workspace }}/screenshots
+      - uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: screenshots
+          if-no-files-found: error
+
   fuzz:
     name: Fuzz ${{ matrix.target }}
     runs-on: ubuntu-24.04

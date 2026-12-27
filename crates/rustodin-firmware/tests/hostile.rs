@@ -9,9 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use lz4_flex::frame::{FrameEncoder, FrameInfo};
 use rustodin_firmware::reader::check_image;
-use rustodin_firmware::{
-    Compression, FirmwareError, Job, Package, hash, scan, zipped,
-};
+use rustodin_firmware::{Compression, FirmwareError, Job, Package, hash, scan, zipped};
 use tempfile::TempDir;
 
 fn header(name: &str, size: u64) -> tar::Header {

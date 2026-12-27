@@ -49,8 +49,12 @@ fn reading_a_large_package_uses_little_memory() {
     file.write_all(header("vendor.img.lz4", packed.len() as u64).as_bytes())
         .unwrap();
     file.write_all(&packed).unwrap();
-    file.write_all(&vec![0; packed.len().next_multiple_of(512) - packed.len() + 1024])
-        .unwrap();
+    file.write_all(&vec![
+        0;
+        packed.len().next_multiple_of(512) - packed.len()
+            + 1024
+    ])
+    .unwrap();
     drop((file, block, packed));
 
     let before = peak();
