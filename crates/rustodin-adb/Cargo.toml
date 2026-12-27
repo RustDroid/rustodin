@@ -1,0 +1,17 @@
+[package]
+name = "rustodin-adb"
+description = "Client for the local ADB server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+rustodin-core.workspace = true
+rustodin-diagnostics.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

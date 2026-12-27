@@ -31,8 +31,16 @@ impl Capabilities {
 
     const fn new(raw: u32) -> Self {
         // Zero means the part size is fixed.
-        let (part_len, sequence_parts) = if raw == 0 { Self::LEGACY } else { Self::NEGOTIATED };
-        Self { raw, part_len, sequence_parts }
+        let (part_len, sequence_parts) = if raw == 0 {
+            Self::LEGACY
+        } else {
+            Self::NEGOTIATED
+        };
+        Self {
+            raw,
+            part_len,
+            sequence_parts,
+        }
     }
 
     #[must_use]
@@ -102,13 +110,17 @@ impl WriteAuthorization {
     /// Never valid for a real device.
     #[must_use]
     pub const fn simulated() -> Self {
-        Self { kind: TransportKind::Simulated }
+        Self {
+            kind: TransportKind::Simulated,
+        }
     }
 
     #[must_use]
     pub const fn hardware(consent: HardwareConsent) -> Option<Self> {
         if consent.experimental_enabled && consent.analysis_allows && consent.user_confirmed {
-            Some(Self { kind: TransportKind::Hardware })
+            Some(Self {
+                kind: TransportKind::Hardware,
+            })
         } else {
             None
         }
@@ -132,8 +144,11 @@ pub struct Session {
 
 impl Session {
     pub(crate) fn begin(transport: Box<dyn Transport>) -> Result<Self, ProtocolError> {
-        let mut session =
-            Self { transport, capabilities: Capabilities::new(0), writes_allowed: false };
+        let mut session = Self {
+            transport,
+            capabilities: Capabilities::new(0),
+            writes_allowed: false,
+        };
         let raw = session.command(&[wire::SESSION, wire::SESSION_BEGIN, 0], REPLY)?;
         session.capabilities = Capabilities::new(raw);
         if raw != 0 {
@@ -144,7 +159,10 @@ impl Session {
             if status != 0 {
                 let mut received = wire::SESSION.to_le_bytes().to_vec();
                 received.extend(status.to_le_bytes());
-                return Err(ProtocolError::UnexpectedReply { command: wire::SESSION, received });
+                return Err(ProtocolError::UnexpectedReply {
+                    command: wire::SESSION,
+                    received,
+                });
             }
         }
         Ok(session)
@@ -175,7 +193,10 @@ impl Session {
             self.send(&[wire::PIT, wire::PIT_BLOCK, index])?;
             let block = self.transport.read(want, REPLY)?;
             if block.len() != want {
-                return Err(ProtocolError::UnexpectedReply { command: wire::PIT, received: block });
+                return Err(ProtocolError::UnexpectedReply {
+                    command: wire::PIT,
+                    received: block,
+                });
             }
             data.extend(block);
             index += 1;
@@ -201,7 +222,10 @@ impl Session {
     pub fn announce_total(&mut self, bytes: u64) -> Result<(), ProtocolError> {
         self.ensure_writable()?;
         let (low, high) = (bytes as u32, (bytes >> 32) as u32);
-        self.command(&[wire::SESSION, wire::SESSION_TOTAL_BYTES, low, high], REPLY)?;
+        self.command(
+            &[wire::SESSION, wire::SESSION_TOTAL_BYTES, low, high],
+            REPLY,
+        )?;
         Ok(())
     }
 
@@ -236,7 +260,9 @@ impl Session {
             self.command(&[wire::FILE, wire::FILE_SEQUENCE, padded], REPLY)?;
             for index in 0..parts as u32 {
                 let want = (len - sent).min(part_len) as usize;
-                image.read_exact(&mut part[..want]).map_err(|e| ProtocolError::Source(e.to_string()))?;
+                image
+                    .read_exact(&mut part[..want])
+                    .map_err(|e| ProtocolError::Source(e.to_string()))?;
                 part[want..].fill(0);
                 if index > 0 {
                     // Required by some bootloaders and ignored by others.
@@ -259,19 +285,44 @@ impl Session {
             reply.expect(wire::FILE)?;
         }
         if reply.value != expected {
-            return Err(ProtocolError::PartMismatch { expected, received: reply.value });
+            return Err(ProtocolError::PartMismatch {
+                expected,
+                received: reply.value,
+            });
         }
         Ok(())
     }
 
-    fn finish_sequence(&mut self, target: &Target, bytes: u32, last: bool) -> Result<(), ProtocolError> {
+    fn finish_sequence(
+        &mut self,
+        target: &Target,
+        bytes: u32,
+        last: bool,
+    ) -> Result<(), ProtocolError> {
         let last = u32::from(last);
         let fields = match target.destination {
             Destination::Ap => {
-                vec![wire::FILE, wire::FILE_SEQUENCE_END, 0, bytes, 0, target.device_type, target.id, last]
+                vec![
+                    wire::FILE,
+                    wire::FILE_SEQUENCE_END,
+                    0,
+                    bytes,
+                    0,
+                    target.device_type,
+                    target.id,
+                    last,
+                ]
             }
             Destination::Cp => {
-                vec![wire::FILE, wire::FILE_SEQUENCE_END, 1, bytes, 0, target.device_type, last]
+                vec![
+                    wire::FILE,
+                    wire::FILE_SEQUENCE_END,
+                    1,
+                    bytes,
+                    0,
+                    target.device_type,
+                    last,
+                ]
             }
         };
         let _ = self.transport.write_empty(EMPTY);
@@ -291,7 +342,11 @@ impl Session {
     }
 
     const fn ensure_writable(&self) -> Result<(), ProtocolError> {
-        if self.writes_allowed { Ok(()) } else { Err(ProtocolError::WritesLocked) }
+        if self.writes_allowed {
+            Ok(())
+        } else {
+            Err(ProtocolError::WritesLocked)
+        }
     }
 
     fn send(&mut self, fields: &[u32]) -> Result<(), ProtocolError> {
@@ -314,14 +369,30 @@ mod tests {
 
     #[test]
     fn hardware_needs_every_consent() {
-        let full = HardwareConsent { experimental_enabled: true, analysis_allows: true, user_confirmed: true };
+        let full = HardwareConsent {
+            experimental_enabled: true,
+            analysis_allows: true,
+            user_confirmed: true,
+        };
         assert!(WriteAuthorization::hardware(full).is_some());
         for missing in [
-            HardwareConsent { experimental_enabled: false, ..full },
-            HardwareConsent { analysis_allows: false, ..full },
-            HardwareConsent { user_confirmed: false, ..full },
+            HardwareConsent {
+                experimental_enabled: false,
+                ..full
+            },
+            HardwareConsent {
+                analysis_allows: false,
+                ..full
+            },
+            HardwareConsent {
+                user_confirmed: false,
+                ..full
+            },
         ] {
-            assert!(WriteAuthorization::hardware(missing).is_none(), "{missing:?}");
+            assert!(
+                WriteAuthorization::hardware(missing).is_none(),
+                "{missing:?}"
+            );
         }
     }
 

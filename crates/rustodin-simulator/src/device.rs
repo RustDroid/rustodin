@@ -58,8 +58,13 @@ enum Phase {
     Open,
     /// An image was announced; `target` is unknown until the sequence ends.
     File,
-    Sequence { parts: u32, received: u32 },
-    SequenceDone { bytes: u64 },
+    Sequence {
+        parts: u32,
+        received: u32,
+    },
+    SequenceDone {
+        bytes: u64,
+    },
     /// The session ended; only a reboot request is still accepted.
     Ended,
     Closed,
@@ -127,7 +132,9 @@ impl SimulatedDevice {
     /// Plugs the cable in.
     #[must_use]
     pub fn connect(&self) -> SimulatedTransport {
-        SimulatedTransport { device: self.clone() }
+        SimulatedTransport {
+            device: self.clone(),
+        }
     }
 
     #[must_use]
@@ -188,9 +195,10 @@ impl Transport for SimulatedTransport {
             if !state.connected {
                 return Err(TransportError::Disconnected);
             }
-            state.bytes_per_second.filter(|_| data.len() > CONTROL_LEN).map(|rate| {
-                Duration::from_secs_f64(data.len() as f64 / rate as f64)
-            })
+            state
+                .bytes_per_second
+                .filter(|_| data.len() > CONTROL_LEN)
+                .map(|rate| Duration::from_secs_f64(data.len() as f64 / rate as f64))
         };
         if let Some(delay) = delay {
             thread::sleep(delay);
@@ -199,7 +207,11 @@ impl Transport for SimulatedTransport {
     }
 
     fn write_empty(&mut self, _timeout: Duration) -> Result<(), TransportError> {
-        if self.device.lock().connected { Ok(()) } else { Err(TransportError::Disconnected) }
+        if self.device.lock().connected {
+            Ok(())
+        } else {
+            Err(TransportError::Disconnected)
+        }
     }
 
     /// Never waits: a missing answer is reported at once as a timeout.
@@ -226,12 +238,14 @@ impl State {
                 self.outbox.push_back(wire::HELLO_REPLY.to_vec());
             }
             (Phase::Idle, wire::INFO) => {
-                let text = format!("@#MODEL={MODEL};VENDOR=RUSTODIN;SALES=SIM;VER={VERSION};DID=00;@#");
+                let text =
+                    format!("@#MODEL={MODEL};VENDOR=RUSTODIN;SALES=SIM;VER={VERSION};DID=00;@#");
                 self.outbox.push_back(text.into_bytes());
             }
             (Phase::Idle | Phase::Closed, _) => {
                 // A real device ignores what it does not understand here.
-                self.violations.push(format!("{} bytes outside a session", data.len()));
+                self.violations
+                    .push(format!("{} bytes outside a session", data.len()));
             }
             _ if data.len() == CONTROL_LEN => self.command(data),
             _ => self.refuse(0, "packet of the wrong size"),
@@ -272,7 +286,10 @@ impl State {
                     self.refuse(group, "sequence size is not a multiple of the part size");
                     return;
                 }
-                self.phase = Phase::Sequence { parts: (len / self.part_len) as u32, received: 0 };
+                self.phase = Phase::Sequence {
+                    parts: (len / self.part_len) as u32,
+                    received: 0,
+                };
                 self.reply(group, 0);
             }
             (wire::FILE, wire::FILE_SEQUENCE_END, Phase::SequenceDone { bytes }) => {
@@ -287,7 +304,10 @@ impl State {
                 self.rebooted = true;
                 self.reply(group, 0);
             }
-            _ => self.refuse(group, &format!("command {group:#x}/{request:#x} during {:?}", self.phase)),
+            _ => self.refuse(
+                group,
+                &format!("command {group:#x}/{request:#x} during {:?}", self.phase),
+            ),
         }
     }
 
@@ -332,7 +352,9 @@ impl State {
         self.outbox.push_back(reply_bytes(0, received));
         let received = received + 1;
         self.phase = if received == parts {
-            Phase::SequenceDone { bytes: u64::from(parts) * self.part_len as u64 }
+            Phase::SequenceDone {
+                bytes: u64::from(parts) * self.part_len as u64,
+            }
         } else {
             Phase::Sequence { parts, received }
         };
@@ -344,8 +366,20 @@ impl State {
         let [destination, bytes, a, b] = fields;
         let bytes = u64::from(bytes);
         let (partition, last) = match destination {
-            0 => (self.pit.entries.iter().find(|e| e.id == a && e.binary_type == BinaryType::Ap), b),
-            1 => (self.pit.entries.iter().find(|e| e.binary_type == BinaryType::Cp), a),
+            0 => (
+                self.pit
+                    .entries
+                    .iter()
+                    .find(|e| e.id == a && e.binary_type == BinaryType::Ap),
+                b,
+            ),
+            1 => (
+                self.pit
+                    .entries
+                    .iter()
+                    .find(|e| e.binary_type == BinaryType::Cp),
+                a,
+            ),
             _ => (None, 0),
         };
         let Some(name) = partition.map(|e| e.name.clone()) else {
@@ -356,7 +390,10 @@ impl State {
             self.refuse(group, "byte count does not match the blocks received");
             return;
         }
-        if self.scenario == Scenario::VerificationFailure && last == 1 && self.image_bytes > self.fail_after {
+        if self.scenario == Scenario::VerificationFailure
+            && last == 1
+            && self.image_bytes > self.fail_after
+        {
             self.fail(-5);
             return;
         }
@@ -379,7 +416,8 @@ impl State {
 
     fn fail(&mut self, code: i32) {
         self.phase = Phase::Closed;
-        self.outbox.push_back(reply_bytes(wire::FAILURE, code.cast_unsigned()));
+        self.outbox
+            .push_back(reply_bytes(wire::FAILURE, code.cast_unsigned()));
     }
 
     fn refuse(&mut self, group: u32, reason: &str) {

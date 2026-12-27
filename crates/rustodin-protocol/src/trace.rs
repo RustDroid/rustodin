@@ -27,7 +27,9 @@ pub struct Traced<F> {
 
 impl<F> fmt::Debug for Traced<F> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Traced").field("inner", &self.inner).finish_non_exhaustive()
+        f.debug_struct("Traced")
+            .field("inner", &self.inner)
+            .finish_non_exhaustive()
     }
 }
 
@@ -39,7 +41,11 @@ impl<F: FnMut(TraceEvent) + Send> Traced<F> {
     fn report(&mut self, direction: Direction, data: &[u8]) {
         if data.len() <= CONTROL_LEN {
             let head = data[..data.len().min(32)].to_vec();
-            (self.sink)(TraceEvent { direction, len: data.len(), head });
+            (self.sink)(TraceEvent {
+                direction,
+                len: data.len(),
+                head,
+            });
         }
     }
 }

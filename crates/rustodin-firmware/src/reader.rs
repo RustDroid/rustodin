@@ -35,7 +35,8 @@ impl std::fmt::Debug for Inner {
 impl ImageReader {
     pub fn open(path: &Path, image: &Image) -> Result<Self, FirmwareError> {
         let mut file = File::open(path).map_err(FirmwareError::io(path))?;
-        file.seek(SeekFrom::Start(image.offset)).map_err(FirmwareError::io(path))?;
+        file.seek(SeekFrom::Start(image.offset))
+            .map_err(FirmwareError::io(path))?;
         Ok(Self::from_section(file, image))
     }
 
@@ -43,7 +44,8 @@ impl ImageReader {
     /// is the very one that was analyzed.
     pub fn from_file(file: &File, path: &Path, image: &Image) -> Result<Self, FirmwareError> {
         let mut file = file.try_clone().map_err(FirmwareError::io(path))?;
-        file.seek(SeekFrom::Start(image.offset)).map_err(FirmwareError::io(path))?;
+        file.seek(SeekFrom::Start(image.offset))
+            .map_err(FirmwareError::io(path))?;
         Ok(Self::from_section(file, image))
     }
 
@@ -51,11 +53,17 @@ impl ImageReader {
         let section = file.take(image.stored_len);
         let inner = match image.compression {
             Compression::None => Inner::Plain(section),
-            Compression::Lz4 => {
-                Inner::Lz4(Box::new(FrameDecoder::new(BufReader::with_capacity(256 * 1024, section))))
-            }
+            Compression::Lz4 => Inner::Lz4(Box::new(FrameDecoder::new(BufReader::with_capacity(
+                256 * 1024,
+                section,
+            )))),
         };
-        Self { inner, name: image.name.clone(), expected: image.image_len, produced: 0 }
+        Self {
+            inner,
+            name: image.name.clone(),
+            expected: image.image_len,
+            produced: 0,
+        }
     }
 
     /// Fills `buffer` completely unless the image ends first.
@@ -81,7 +89,9 @@ impl ImageReader {
                 // Packages may concatenate frames, so try once more if the
                 // section still has data.
                 let result = match first {
-                    Ok(0) if !buffer.is_empty() && section_left(decoder) > 0 => decoder.read(buffer),
+                    Ok(0) if !buffer.is_empty() && section_left(decoder) > 0 => {
+                        decoder.read(buffer)
+                    }
                     other => other,
                 };
                 result.map_err(|e| self.unreadable(&e))?
@@ -90,7 +100,10 @@ impl ImageReader {
         self.produced += read as u64;
         let limit = self.expected.unwrap_or(limits::MAX_IMAGE);
         if self.produced > limit {
-            return Err(FirmwareError::Limit(format!("{} expands beyond {limit} bytes", self.name)));
+            return Err(FirmwareError::Limit(format!(
+                "{} expands beyond {limit} bytes",
+                self.name
+            )));
         }
         Ok(read)
     }
@@ -112,9 +125,10 @@ impl ImageReader {
                 path: self.name.clone().into(),
                 source: io::Error::new(error.kind(), error.to_string()),
             },
-            Inner::Lz4(_) => {
-                FirmwareError::Lz4 { image: self.name.clone(), reason: error.to_string() }
-            }
+            Inner::Lz4(_) => FirmwareError::Lz4 {
+                image: self.name.clone(),
+                reason: error.to_string(),
+            },
         }
     }
 
@@ -152,10 +166,20 @@ impl Read for ImageReader {
 /// Decodes an image and applies the structural checks its format allows.
 /// Returns the number of bytes a device would receive.
 pub fn check_image(path: &Path, image: &Image, job: Job<'_>) -> Result<u64, FirmwareError> {
-    let mut reader = ImageReader::open(path, image)?;
+    check_open_image(&mut ImageReader::open(path, image)?, image, job)
+}
+
+/// Like [`check_image`], for a reader that is still at the beginning.
+pub fn check_open_image(
+    reader: &mut ImageReader,
+    image: &Image,
+    job: Job<'_>,
+) -> Result<u64, FirmwareError> {
     if image.content == crate::Format::Sparse {
-        crate::sparse::validate(&mut reader)
-            .map_err(|reason| FirmwareError::Sparse { image: image.name.clone(), reason })?;
+        crate::sparse::validate(reader).map_err(|reason| FirmwareError::Sparse {
+            image: image.name.clone(),
+            reason,
+        })?;
     }
     reader.drain(job)
 }

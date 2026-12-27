@@ -24,7 +24,10 @@ pub fn footer(tail: &[u8]) -> Option<FooterLocation> {
     if !raw.starts_with(b"AVBf") {
         return None;
     }
-    Some(FooterLocation { offset: be64(raw, 20)?, len: be64(raw, 28)? })
+    Some(FooterLocation {
+        offset: be64(raw, 20)?,
+        len: be64(raw, 28)?,
+    })
 }
 
 /// Collects the property descriptors of a vbmeta block.
@@ -40,7 +43,12 @@ pub fn properties(vbmeta: &[u8]) -> Option<BTreeMap<String, String>> {
     if offset.checked_add(len)? > aux_len {
         return None;
     }
-    let start = usize::try_from((HEADER_LEN as u64).checked_add(auth_len)?.checked_add(offset)?).ok()?;
+    let start = usize::try_from(
+        (HEADER_LEN as u64)
+            .checked_add(auth_len)?
+            .checked_add(offset)?,
+    )
+    .ok()?;
     let end = start.checked_add(usize::try_from(len).ok()?)?;
     let mut rest = vbmeta.get(start..end)?;
 
@@ -49,10 +57,10 @@ pub fn properties(vbmeta: &[u8]) -> Option<BTreeMap<String, String>> {
         let tag = be64(rest, 0)?;
         let body_len = usize::try_from(be64(rest, 8)?).ok()?;
         let body = rest.get(16..16usize.checked_add(body_len)?)?;
-        if tag == PROPERTY {
-            if let Some((key, value)) = property(body) {
-                found.insert(key, value);
-            }
+        if tag == PROPERTY
+            && let Some((key, value)) = property(body)
+        {
+            found.insert(key, value);
         }
         rest = &rest[16 + body_len..];
     }
@@ -65,13 +73,16 @@ fn property(body: &[u8]) -> Option<(String, String)> {
     let key_end = 16usize.checked_add(key_len)?;
     let value_start = key_end.checked_add(1)?;
     let key = std::str::from_utf8(body.get(16..key_end)?).ok()?;
-    let value = std::str::from_utf8(body.get(value_start..value_start.checked_add(value_len)?)?).ok()?;
+    let value =
+        std::str::from_utf8(body.get(value_start..value_start.checked_add(value_len)?)?).ok()?;
     let printable = |s: &str| s.chars().all(|c| !c.is_control());
     (printable(key) && printable(value)).then(|| (key.to_owned(), value.to_owned()))
 }
 
 fn be64(data: &[u8], at: usize) -> Option<u64> {
-    Some(u64::from_be_bytes(data.get(at..at.checked_add(8)?)?.try_into().ok()?))
+    Some(u64::from_be_bytes(
+        data.get(at..at.checked_add(8)?)?.try_into().ok()?,
+    ))
 }
 
 /// The parts of an Android build fingerprint:
@@ -138,7 +149,10 @@ mod tests {
             ("com.android.build.system.fingerprint", FINGERPRINT),
         ]);
         let found = properties(&block).unwrap();
-        assert_eq!(found["com.android.build.system.security_patch"], "2023-11-01");
+        assert_eq!(
+            found["com.android.build.system.security_patch"],
+            "2023-11-01"
+        );
         assert_eq!(found.len(), 2);
     }
 
@@ -171,7 +185,13 @@ mod tests {
         tail[at..at + 4].copy_from_slice(b"AVBf");
         tail[at + 20..at + 28].copy_from_slice(&4096u64.to_be_bytes());
         tail[at + 28..at + 36].copy_from_slice(&512u64.to_be_bytes());
-        assert_eq!(footer(&tail), Some(FooterLocation { offset: 4096, len: 512 }));
+        assert_eq!(
+            footer(&tail),
+            Some(FooterLocation {
+                offset: 4096,
+                len: 512
+            })
+        );
         assert_eq!(footer(&[0; 64]), None);
         assert_eq!(footer(&[0; 3]), None);
     }

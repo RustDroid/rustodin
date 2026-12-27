@@ -34,7 +34,11 @@ pub fn hash_file(path: &Path, job: Job<'_>) -> Result<Hashes, FirmwareError> {
         done += read as u64;
         job.step(done, total)?;
     }
-    Ok(Hashes { md5: hex(&md5.finalize()), sha256: hex(&sha256.finalize()), len: done })
+    Ok(Hashes {
+        md5: hex(&md5.finalize()),
+        sha256: hex(&sha256.finalize()),
+        len: done,
+    })
 }
 
 /// MD5 of the first `len` bytes of a file.
@@ -45,7 +49,9 @@ pub(crate) fn md5_prefix(path: &Path, len: u64, job: Job<'_>) -> Result<String, 
     let mut done = 0u64;
     while done < len {
         let want = usize::try_from(len - done).unwrap_or(BLOCK).min(BLOCK);
-        let read = file.read(&mut buffer[..want]).map_err(FirmwareError::io(path))?;
+        let read = file
+            .read(&mut buffer[..want])
+            .map_err(FirmwareError::io(path))?;
         if read == 0 {
             break;
         }
@@ -71,6 +77,9 @@ mod tests {
             hashes.sha256,
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
-        assert_eq!(md5_prefix(&path, 0, Job::quiet()).unwrap(), "d41d8cd98f00b204e9800998ecf8427e");
+        assert_eq!(
+            md5_prefix(&path, 0, Job::quiet()).unwrap(),
+            "d41d8cd98f00b204e9800998ecf8427e"
+        );
     }
 }

@@ -40,7 +40,8 @@ impl FirmwareSet {
     /// data, so it wins, and the other is kept as an alternative.
     pub fn place(&mut self, package: Package) -> Placed {
         if let Some(pit) = &package.pit {
-            self.pit.get_or_insert_with(|| (package.path.clone(), pit.clone()));
+            self.pit
+                .get_or_insert_with(|| (package.path.clone(), pit.clone()));
         }
         if package.kind.value == FirmwareKind::Pit {
             return Placed::Pit;
@@ -54,7 +55,8 @@ impl FirmwareSet {
                 self.slots.insert(slot, package);
                 return Placed::Slot(slot);
             }
-            let upgrade = current.kind.value == FirmwareKind::Csc && package.kind.value == FirmwareKind::HomeCsc;
+            let upgrade = current.kind.value == FirmwareKind::Csc
+                && package.kind.value == FirmwareKind::HomeCsc;
             if !upgrade {
                 self.duplicates.push((slot, package));
                 return Placed::Duplicate(slot);
@@ -71,17 +73,19 @@ impl FirmwareSet {
     /// Loads a package into the slot the user chose, replacing what was there.
     pub fn assign(&mut self, slot: Slot, package: Package) {
         if let Some(pit) = &package.pit {
-            self.pit.get_or_insert_with(|| (package.path.clone(), pit.clone()));
+            self.pit
+                .get_or_insert_with(|| (package.path.clone(), pit.clone()));
         }
-        self.duplicates.retain(|(s, p)| *s != slot || p.path != package.path);
+        self.duplicates
+            .retain(|(s, p)| *s != slot || p.path != package.path);
         self.slots.insert(slot, package);
     }
 
     pub fn clear_slot(&mut self, slot: Slot) {
-        if let Some(old) = self.slots.remove(&slot) {
-            if self.pit.as_ref().is_some_and(|(path, _)| *path == old.path) {
-                self.pit = None;
-            }
+        if let Some(old) = self.slots.remove(&slot)
+            && self.pit.as_ref().is_some_and(|(path, _)| *path == old.path)
+        {
+            self.pit = None;
         }
         self.duplicates.retain(|(s, _)| *s != slot);
     }
@@ -100,7 +104,9 @@ impl FirmwareSet {
     #[must_use]
     pub fn fact(&self, fact: FirmwareFact) -> Option<&Sourced<String>> {
         let order = match fact {
-            FirmwareFact::BootloaderRevision => [Slot::Bl, Slot::Ap, Slot::Csc, Slot::Cp, Slot::UserData],
+            FirmwareFact::BootloaderRevision => {
+                [Slot::Bl, Slot::Ap, Slot::Csc, Slot::Cp, Slot::UserData]
+            }
             FirmwareFact::Csc => [Slot::Csc, Slot::Ap, Slot::Bl, Slot::Cp, Slot::UserData],
             _ => [Slot::Ap, Slot::Bl, Slot::Csc, Slot::Cp, Slot::UserData],
         };
@@ -115,7 +121,8 @@ impl FirmwareSet {
 
     /// Version strings by slot.
     pub fn versions(&self) -> impl Iterator<Item = (Slot, &Sourced<FirmwareVersion>)> {
-        self.packages().filter_map(|(slot, package)| Some((slot, package.version.as_ref()?)))
+        self.packages()
+            .filter_map(|(slot, package)| Some((slot, package.version.as_ref()?)))
     }
 
     #[must_use]
@@ -133,7 +140,8 @@ impl FirmwareSet {
     pub fn erases_data(&self) -> bool {
         self.slots.values().any(|p| {
             matches!(p.kind.value, FirmwareKind::Csc | FirmwareKind::UserData)
-                || p.flashable().any(|i| crate::classify::plain_name(&i.name).starts_with("userdata"))
+                || p.flashable()
+                    .any(|i| crate::classify::plain_name(&i.name).starts_with("userdata"))
         })
     }
 }

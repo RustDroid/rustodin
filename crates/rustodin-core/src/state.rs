@@ -34,8 +34,19 @@ use AppState::{
 
 impl AppState {
     pub const ALL: [Self; 13] = [
-        Disconnected, Connected, Identifying, LoadingFirmware, Validating, Ready, Simulating,
-        Preparing, Flashing, Verifying, Completed, Failed, RecoveryRequired,
+        Disconnected,
+        Connected,
+        Identifying,
+        LoadingFirmware,
+        Validating,
+        Ready,
+        Simulating,
+        Preparing,
+        Flashing,
+        Verifying,
+        Completed,
+        Failed,
+        RecoveryRequired,
     ];
 
     /// States that may directly follow this one.
@@ -43,12 +54,23 @@ impl AppState {
     pub const fn successors(self) -> &'static [Self] {
         match self {
             Disconnected => &[Connected, LoadingFirmware, Validating, Simulating],
-            Connected => &[Disconnected, Identifying, LoadingFirmware, Validating, Simulating],
+            Connected => &[
+                Disconnected,
+                Identifying,
+                LoadingFirmware,
+                Validating,
+                Simulating,
+            ],
             Identifying => &[Connected, Disconnected, Validating, Failed],
             LoadingFirmware => &[Validating, Connected, Disconnected, Failed],
             Validating => &[Ready, Connected, Disconnected, Failed],
             Ready => &[
-                Simulating, Preparing, LoadingFirmware, Validating, Identifying, Connected,
+                Simulating,
+                Preparing,
+                LoadingFirmware,
+                Validating,
+                Identifying,
+                Connected,
                 Disconnected,
             ],
             Simulating => &[Ready, Connected, Disconnected, Failed],
@@ -57,8 +79,20 @@ impl AppState {
             // From here on, stopping early always means recovery is needed.
             Flashing => &[Verifying, RecoveryRequired],
             Verifying => &[Completed, RecoveryRequired],
-            Completed => &[Connected, Disconnected, Identifying, LoadingFirmware, Validating],
-            Failed => &[Connected, Disconnected, Identifying, LoadingFirmware, Validating],
+            Completed => &[
+                Connected,
+                Disconnected,
+                Identifying,
+                LoadingFirmware,
+                Validating,
+            ],
+            Failed => &[
+                Connected,
+                Disconnected,
+                Identifying,
+                LoadingFirmware,
+                Validating,
+            ],
             RecoveryRequired => &[Connected, Disconnected],
         }
     }
@@ -78,7 +112,11 @@ impl AppState {
     /// Some worker is running, so no other operation may start.
     #[must_use]
     pub const fn is_busy(self) -> bool {
-        self.is_critical() || matches!(self, Identifying | LoadingFirmware | Validating | Simulating)
+        self.is_critical()
+            || matches!(
+                self,
+                Identifying | LoadingFirmware | Validating | Simulating
+            )
     }
 
     #[must_use]
@@ -146,7 +184,11 @@ impl StateMachine {
         if !from.can_become(to) {
             return Err(InvalidTransition { from, to });
         }
-        let transition = Transition { from, to, at: Local::now() };
+        let transition = Transition {
+            from,
+            to,
+            at: Local::now(),
+        };
         self.state = to;
         if self.history.len() == Self::HISTORY_LIMIT {
             self.history.remove(0);
@@ -171,8 +213,19 @@ mod tests {
     #[test]
     fn a_full_flash_follows_the_expected_path() {
         let machine = machine_at(&[
-            Connected, Identifying, Connected, LoadingFirmware, Validating, Ready, Simulating,
-            Ready, Preparing, Flashing, Verifying, Completed, Connected,
+            Connected,
+            Identifying,
+            Connected,
+            LoadingFirmware,
+            Validating,
+            Ready,
+            Simulating,
+            Ready,
+            Preparing,
+            Flashing,
+            Verifying,
+            Completed,
+            Connected,
         ]);
         assert_eq!(machine.state(), Connected);
         assert_eq!(machine.history().len(), 13);
@@ -181,8 +234,16 @@ mod tests {
     #[test]
     fn flashing_is_reachable_only_through_ready_and_preparing() {
         for state in AppState::ALL {
-            assert_eq!(state.can_become(Preparing), state == Ready, "{state:?} -> Preparing");
-            assert_eq!(state.can_become(Flashing), state == Preparing, "{state:?} -> Flashing");
+            assert_eq!(
+                state.can_become(Preparing),
+                state == Ready,
+                "{state:?} -> Preparing"
+            );
+            assert_eq!(
+                state.can_become(Flashing),
+                state == Preparing,
+                "{state:?} -> Flashing"
+            );
         }
     }
 
@@ -200,7 +261,13 @@ mod tests {
     fn an_invalid_step_is_refused_and_changes_nothing() {
         let mut machine = machine_at(&[Connected]);
         let error = machine.go(Flashing).unwrap_err();
-        assert_eq!(error, InvalidTransition { from: Connected, to: Flashing });
+        assert_eq!(
+            error,
+            InvalidTransition {
+                from: Connected,
+                to: Flashing
+            }
+        );
         assert_eq!(machine.state(), Connected);
         assert_eq!(machine.history().len(), 1);
     }

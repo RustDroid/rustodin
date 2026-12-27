@@ -21,10 +21,15 @@ pub fn find(root: &Path, job: Job<'_>) -> Result<Vec<PathBuf>, FirmwareError> {
         for entry in entries.flatten() {
             seen += 1;
             if seen > limits::MAX_SCAN_FILES {
-                return Err(FirmwareError::Limit(format!("more than {} files", limits::MAX_SCAN_FILES)));
+                return Err(FirmwareError::Limit(format!(
+                    "more than {} files",
+                    limits::MAX_SCAN_FILES
+                )));
             }
             job.step(seen as u64, 0)?;
-            let Ok(kind) = entry.file_type() else { continue };
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
             if kind.is_dir() && depth < limits::MAX_SCAN_DEPTH {
                 folders.push((entry.path(), depth + 1));
             } else if kind.is_file() && looks_like_firmware(&entry.path()) {
@@ -38,13 +43,18 @@ pub fn find(root: &Path, job: Job<'_>) -> Result<Vec<PathBuf>, FirmwareError> {
 
 fn looks_like_firmware(path: &Path) -> bool {
     use std::io::Read;
-    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_ascii_lowercase();
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
     let known = [".tar", ".tar.md5", ".md5", ".zip", ".pit", ".img", ".lz4"];
     if !known.iter().any(|suffix| name.ends_with(suffix)) {
         return false;
     }
     let mut head = Vec::new();
-    let read = std::fs::File::open(path).and_then(|f| f.take(HEAD_LEN as u64).read_to_end(&mut head));
+    let read =
+        std::fs::File::open(path).and_then(|f| f.take(HEAD_LEN as u64).read_to_end(&mut head));
     match (read, Format::of(&head)) {
         (Err(_), _) | (_, Format::Unknown) => false,
         (_, Format::Zip) => crate::zipped::holds_firmware(path),

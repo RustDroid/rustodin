@@ -18,7 +18,11 @@ pub enum FirmwareError {
     #[error("{image}: invalid sparse image: {reason}")]
     Sparse { image: String, reason: String },
     #[error("{image}: ends early, {expected} bytes expected, {found} found")]
-    Short { image: String, expected: u64, found: u64 },
+    Short {
+        image: String,
+        expected: u64,
+        found: u64,
+    },
     #[error("invalid PIT: {0}")]
     Pit(#[from] rustodin_pit::PitError),
     #[error("not enough disk space: {needed} bytes needed, {available} available")]
@@ -33,10 +37,16 @@ pub enum FirmwareError {
 
 impl FirmwareError {
     pub(crate) fn io(path: &Path) -> impl FnOnce(io::Error) -> Self + '_ {
-        move |source| Self::Io { path: path.to_owned(), source }
+        move |source| Self::Io {
+            path: path.to_owned(),
+            source,
+        }
     }
 
     pub(crate) fn archive(path: &Path, reason: impl ToString) -> Self {
-        Self::Archive { path: path.to_owned(), reason: reason.to_string() }
+        Self::Archive {
+            path: path.to_owned(),
+            reason: reason.to_string(),
+        }
     }
 }

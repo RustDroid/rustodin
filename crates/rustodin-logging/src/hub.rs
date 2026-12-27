@@ -64,7 +64,9 @@ impl LogHub {
             session: None,
             trace: false,
         };
-        Self { inner: Arc::new(Mutex::new(inner)) }
+        Self {
+            inner: Arc::new(Mutex::new(inner)),
+        }
     }
 
     /// A panic elsewhere must not take the log down with it.
@@ -94,7 +96,10 @@ impl LogHub {
             write_json(&mut writer, record)?;
         }
         writer.flush()?;
-        inner.session = Some(Session { path: path.clone(), writer });
+        inner.session = Some(Session {
+            path: path.clone(),
+            writer,
+        });
         Ok(path)
     }
 
@@ -146,7 +151,11 @@ impl LogHub {
             op: inner.op,
             module: entry.module,
             stage: entry.stage,
-            args: entry.args.iter().map(|(k, v)| (k.clone(), clean(v))).collect(),
+            args: entry
+                .args
+                .iter()
+                .map(|(k, v)| (k.clone(), clean(v)))
+                .collect(),
             details: entry.details.as_deref().map(clean),
             key: entry.key,
             code: entry.code,
@@ -180,7 +189,9 @@ impl LogHub {
 
     #[must_use]
     pub fn view(&self) -> LogView {
-        LogView { records: self.lock().records.iter().cloned().collect() }
+        LogView {
+            records: self.lock().records.iter().cloned().collect(),
+        }
     }
 }
 

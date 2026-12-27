@@ -25,14 +25,20 @@ pub(crate) struct Reply {
 impl Reply {
     /// Decodes a reply to `command`, turning failures into errors.
     pub fn parse(command: u32, raw: &[u8]) -> Result<Self, ProtocolError> {
-        let unexpected = || ProtocolError::UnexpectedReply { command, received: raw.to_vec() };
+        let unexpected = || ProtocolError::UnexpectedReply {
+            command,
+            received: raw.to_vec(),
+        };
         let field = |at: usize| -> Option<u32> {
             Some(u32::from_le_bytes(raw.get(at..at + 4)?.try_into().ok()?))
         };
         if raw.len() != REPLY_LEN {
             return Err(unexpected());
         }
-        let (kind, value) = (field(0).ok_or_else(unexpected)?, field(4).ok_or_else(unexpected)?);
+        let (kind, value) = (
+            field(0).ok_or_else(unexpected)?,
+            field(4).ok_or_else(unexpected)?,
+        );
         if kind == wire::FAILURE || kind == wire::FAILURE_SHORT {
             let failure = DeviceFailure(value.cast_signed());
             return Err(ProtocolError::Refused { command, failure });
@@ -68,13 +74,25 @@ mod tests {
     fn replies_are_checked() {
         let ok = Reply::parse(0x64, &[0x64, 0, 0, 0, 7, 0, 0, 0]).unwrap();
         assert_eq!(ok.expect(0x64), Ok(7));
-        assert!(matches!(ok.expect(0x65), Err(ProtocolError::UnexpectedReply { .. })));
-        assert!(matches!(Reply::parse(0x64, &[0x64]), Err(ProtocolError::UnexpectedReply { .. })));
+        assert!(matches!(
+            ok.expect(0x65),
+            Err(ProtocolError::UnexpectedReply { .. })
+        ));
+        assert!(matches!(
+            Reply::parse(0x64, &[0x64]),
+            Err(ProtocolError::UnexpectedReply { .. })
+        ));
         for kind in [[0xFF, 0, 0, 0], [0xFF; 4]] {
             let mut raw = kind.to_vec();
             raw.extend((-5i32).to_le_bytes());
             let error = Reply::parse(0x66, &raw).unwrap_err();
-            assert_eq!(error, ProtocolError::Refused { command: 0x66, failure: DeviceFailure(-5) });
+            assert_eq!(
+                error,
+                ProtocolError::Refused {
+                    command: 0x66,
+                    failure: DeviceFailure(-5)
+                }
+            );
             assert!(error.to_string().contains("-5 (Auth)"));
         }
     }

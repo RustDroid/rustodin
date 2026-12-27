@@ -29,10 +29,17 @@ pub fn read(path: &Path) -> Result<Option<Footer>, FirmwareError> {
     let mut file = File::open(path).map_err(FirmwareError::io(path))?;
     let len = file.metadata().map_err(FirmwareError::io(path))?.len();
     let start = len.saturating_sub(TAIL);
-    file.seek(SeekFrom::Start(start)).map_err(FirmwareError::io(path))?;
+    file.seek(SeekFrom::Start(start))
+        .map_err(FirmwareError::io(path))?;
     let mut tail = Vec::new();
-    file.take(TAIL).read_to_end(&mut tail).map_err(FirmwareError::io(path))?;
-    Ok(parse(&tail).map(|(at, md5, name)| Footer { md5, name, covered: start + at as u64 }))
+    file.take(TAIL)
+        .read_to_end(&mut tail)
+        .map_err(FirmwareError::io(path))?;
+    Ok(parse(&tail).map(|(at, md5, name)| Footer {
+        md5,
+        name,
+        covered: start + at as u64,
+    }))
 }
 
 fn parse(tail: &[u8]) -> Option<(usize, String, String)> {
@@ -54,12 +61,17 @@ fn parse(tail: &[u8]) -> Option<(usize, String, String)> {
 
 /// Recomputes the digest and compares it with the checksum line.
 pub fn verify(path: &Path, job: Job<'_>) -> Result<Integrity, FirmwareError> {
-    let Some(footer) = read(path)? else { return Ok(Integrity::NoChecksum) };
+    let Some(footer) = read(path)? else {
+        return Ok(Integrity::NoChecksum);
+    };
     let actual = md5_prefix(path, footer.covered, job)?;
     Ok(if actual == footer.md5 {
         Integrity::Verified { md5: actual }
     } else {
-        Integrity::Mismatch { expected: footer.md5, actual }
+        Integrity::Mismatch {
+            expected: footer.md5,
+            actual,
+        }
     })
 }
 
@@ -86,8 +98,14 @@ mod tests {
     fn verifies_an_intact_file() {
         let (_dir, path) = write(&package(&[0u8; 5000]));
         let footer = read(&path).unwrap().unwrap();
-        assert_eq!((footer.covered, footer.name.as_str()), (5000, "AP_S918BXXU3BWK5.tar"));
-        assert!(matches!(verify(&path, Job::quiet()).unwrap(), Integrity::Verified { .. }));
+        assert_eq!(
+            (footer.covered, footer.name.as_str()),
+            (5000, "AP_S918BXXU3BWK5.tar")
+        );
+        assert!(matches!(
+            verify(&path, Job::quiet()).unwrap(),
+            Integrity::Verified { .. }
+        ));
     }
 
     #[test]
@@ -95,7 +113,10 @@ mod tests {
         let mut data = package(&[0u8; 5000]);
         data[2500] ^= 1;
         let (_dir, path) = write(&data);
-        assert!(matches!(verify(&path, Job::quiet()).unwrap(), Integrity::Mismatch { .. }));
+        assert!(matches!(
+            verify(&path, Job::quiet()).unwrap(),
+            Integrity::Mismatch { .. }
+        ));
     }
 
     #[test]
@@ -111,6 +132,9 @@ mod tests {
         let mut body = vec![0u8; 512];
         body.extend(b"abc\0");
         let (_dir, path) = write(&package(&body));
-        assert!(matches!(verify(&path, Job::quiet()).unwrap(), Integrity::Verified { .. }));
+        assert!(matches!(
+            verify(&path, Job::quiet()).unwrap(),
+            Integrity::Verified { .. }
+        ));
     }
 }

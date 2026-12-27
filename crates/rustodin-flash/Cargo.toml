@@ -1,0 +1,24 @@
+[package]
+name = "rustodin-flash"
+description = "Prepares, simulates and runs flash operations"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+rustodin-core.workspace = true
+rustodin-diagnostics.workspace = true
+rustodin-firmware.workspace = true
+rustodin-pit.workspace = true
+rustodin-protocol.workspace = true
+rustodin-validator.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+rustodin-simulator.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

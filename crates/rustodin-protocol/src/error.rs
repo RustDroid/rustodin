@@ -44,7 +44,10 @@ pub enum ProtocolError {
     #[error("the device answered {received:02x?} to command 0x{command:02x}")]
     UnexpectedReply { command: u32, received: Vec<u8> },
     #[error("the device refused command 0x{command:02x} with code {failure}")]
-    Refused { command: u32, failure: DeviceFailure },
+    Refused {
+        command: u32,
+        failure: DeviceFailure,
+    },
     #[error("the device confirmed block {received} instead of {expected}")]
     PartMismatch { expected: u32, received: u32 },
     #[error("the device reported an invalid PIT size: {0} bytes")]

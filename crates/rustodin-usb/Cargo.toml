@@ -1,0 +1,23 @@
+[package]
+name = "rustodin-usb"
+description = "USB detection and transport for Samsung devices"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+nusb.workspace = true
+rustodin-core.workspace = true
+rustodin-diagnostics.workspace = true
+rustodin-protocol.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+# Samsung's own Windows driver exposes Download Mode as a serial port.
+[target."cfg(windows)".dependencies]
+serialport.workspace = true
+
+[lints]
+workspace = true

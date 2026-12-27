@@ -77,15 +77,25 @@ impl Format {
 /// Validates the header checksum, so that a random file with "ustar" at the
 /// right place is not mistaken for an archive.
 fn is_tar(head: &[u8]) -> bool {
-    let Some(header) = head.get(..512) else { return false };
+    let Some(header) = head.get(..512) else {
+        return false;
+    };
     if header[0] == 0 {
         return false;
     }
-    let Some(stored) = octal(&header[148..156]) else { return false };
+    let Some(stored) = octal(&header[148..156]) else {
+        return false;
+    };
     let sum: u64 = header
         .iter()
         .enumerate()
-        .map(|(i, b)| if (148..156).contains(&i) { 32 } else { u64::from(*b) })
+        .map(|(i, b)| {
+            if (148..156).contains(&i) {
+                32
+            } else {
+                u64::from(*b)
+            }
+        })
         .sum();
     sum == stored
 }

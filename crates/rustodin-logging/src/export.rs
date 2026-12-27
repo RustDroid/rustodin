@@ -8,7 +8,12 @@ use crate::{LogRecord, LogView};
 
 /// Writes a readable log. The caller chooses the file; an existing one is
 /// replaced, because the save dialog already asked about it.
-pub fn export_text(records: &[Arc<LogRecord>], lang: Lang, technical: bool, path: &Path) -> io::Result<()> {
+pub fn export_text(
+    records: &[Arc<LogRecord>],
+    lang: Lang,
+    technical: bool,
+    path: &Path,
+) -> io::Result<()> {
     let mut out = io::BufWriter::new(std::fs::File::create(path)?);
     for record in records {
         writeln!(out, "{}", record.line(lang, technical))?;

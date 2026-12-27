@@ -149,11 +149,16 @@ impl Pit {
         }
         let end = HEADER_LEN + count as usize * ENTRY_LEN;
         if data.len() < end {
-            return Err(PitError::Truncated { needed: end, found: data.len() });
+            return Err(PitError::Truncated {
+                needed: end,
+                found: data.len(),
+            });
         }
         let (raw_entries, _) = data[HEADER_LEN..end].as_chunks::<ENTRY_LEN>();
-        let entries =
-            raw_entries.iter().map(|raw| parse_entry(raw)).collect::<Result<Vec<_>, _>>()?;
+        let entries = raw_entries
+            .iter()
+            .map(|raw| parse_entry(raw))
+            .collect::<Result<Vec<_>, _>>()?;
         Ok(Self {
             version: detect_version(&entries),
             gang_name: c_string(&data[8..16]),
@@ -208,8 +213,15 @@ impl Pit {
         out.extend(self.reserved.to_le_bytes());
         for e in &self.entries {
             for value in [
-                e.binary_type.raw(), e.device_type, e.id, e.attributes, e.update_attributes,
-                e.block_size_or_start, e.block_count, e.file_offset, e.file_size,
+                e.binary_type.raw(),
+                e.device_type,
+                e.id,
+                e.attributes,
+                e.update_attributes,
+                e.block_size_or_start,
+                e.block_count,
+                e.file_offset,
+                e.file_size,
             ] {
                 out.extend(value.to_le_bytes());
             }
@@ -224,8 +236,14 @@ impl Pit {
 /// In V1 the field holds one block size shared by every entry. In V2 it is the
 /// start block, which necessarily varies.
 fn detect_version(entries: &[PitEntry]) -> PitVersion {
-    let varies = entries.windows(2).any(|w| w[0].block_size_or_start != w[1].block_size_or_start);
-    if varies { PitVersion::V2 } else { PitVersion::V1 }
+    let varies = entries
+        .windows(2)
+        .any(|w| w[0].block_size_or_start != w[1].block_size_or_start);
+    if varies {
+        PitVersion::V2
+    } else {
+        PitVersion::V1
+    }
 }
 
 fn parse_entry(raw: &[u8]) -> Result<PitEntry, PitError> {
@@ -249,7 +267,10 @@ fn u32_at(data: &[u8], offset: usize) -> Result<u32, PitError> {
     data.get(offset..offset + 4)
         .and_then(|b| b.try_into().ok())
         .map(u32::from_le_bytes)
-        .ok_or(PitError::Truncated { needed: offset + 4, found: data.len() })
+        .ok_or(PitError::Truncated {
+            needed: offset + 4,
+            found: data.len(),
+        })
 }
 
 fn push_padded(out: &mut Vec<u8>, text: &str, len: usize) {
@@ -325,21 +346,36 @@ mod tests {
         assert_eq!(pit.target_for("boot.img.lz4").unwrap().name, "BOOT");
         assert!(pit.target_for("vendor_boot.img").is_none());
         assert!(pit.target_for("BOOT.IMG").is_none());
-        assert!(pit.target_for("").is_none(), "partitions without a file must never match");
+        assert!(
+            pit.target_for("").is_none(),
+            "partitions without a file must never match"
+        );
     }
 
     #[test]
     fn capacity_is_unknown_when_the_table_says_zero() {
         let pit = sample();
-        assert_eq!(pit.entries[0].capacity_upper_bound(pit.version), Some(409_600));
+        assert_eq!(
+            pit.entries[0].capacity_upper_bound(pit.version),
+            Some(409_600)
+        );
         assert_eq!(pit.entries[2].capacity_upper_bound(pit.version), None);
     }
 
     #[test]
     fn rejects_damaged_tables() {
         let good = sample().to_bytes();
-        assert_eq!(Pit::parse(&[]), Err(PitError::Truncated { needed: 4, found: 0 }));
-        assert!(matches!(Pit::parse(&good[..60]), Err(PitError::Truncated { .. })));
+        assert_eq!(
+            Pit::parse(&[]),
+            Err(PitError::Truncated {
+                needed: 4,
+                found: 0
+            })
+        );
+        assert!(matches!(
+            Pit::parse(&good[..60]),
+            Err(PitError::Truncated { .. })
+        ));
         let mut bad = good.clone();
         bad[0] = 0;
         assert!(matches!(Pit::parse(&bad), Err(PitError::BadMagic(_))));

@@ -9,7 +9,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use lz4_flex::frame::{FrameEncoder, FrameInfo};
 use rustodin_firmware::reader::check_image;
-use rustodin_firmware::{Compression, FirmwareError, ImageReader, Job, Package, hash, scan, zipped};
+use rustodin_firmware::{
+    Compression, FirmwareError, ImageReader, Job, Package, hash, scan, zipped,
+};
 use tempfile::TempDir;
 
 fn header(name: &str, size: u64) -> tar::Header {
@@ -34,8 +36,11 @@ fn tar(files: &[(&str, &[u8])]) -> Vec<u8> {
 }
 
 fn lz4(data: &[u8], claimed: Option<u64>) -> Vec<u8> {
-    let mut encoder = FrameEncoder::with_frame_info(FrameInfo::new().content_size(claimed), Vec::new());
+    let mut encoder =
+        FrameEncoder::with_frame_info(FrameInfo::new().content_size(claimed), Vec::new());
     encoder.write_all(data).unwrap();
+    // Without this, a single-block frame records its size on its own.
+    encoder.flush().unwrap();
     encoder.finish().unwrap()
 }
 
@@ -52,8 +57,21 @@ fn inspect(data: &[u8]) -> Result<Package, FirmwareError> {
 
 #[test]
 fn names_that_escape_the_archive_are_refused() {
-    for name in ["../boot.img", "/etc/passwd", "a/../../b", "C:\\boot.img", "boot\n.img", "a//b"] {
-        assert!(matches!(inspect(&tar(&[(name, b"x")])), Err(FirmwareError::UnsafeName(_))), "{name}");
+    for name in [
+        "../boot.img",
+        "/etc/passwd",
+        "a/../../b",
+        "C:\\boot.img",
+        "boot\n.img",
+        "a//b",
+    ] {
+        assert!(
+            matches!(
+                inspect(&tar(&[(name, b"x")])),
+                Err(FirmwareError::UnsafeName(_))
+            ),
+            "{name}"
+        );
     }
 }
 
@@ -85,7 +103,10 @@ fn repeated_names_are_refused() {
 fn thousands_of_entries_hit_the_limit() {
     let names: Vec<String> = (0..5000).map(|i| format!("f{i}")).collect();
     let files: Vec<(&str, &[u8])> = names.iter().map(|n| (n.as_str(), &b""[..])).collect();
-    assert!(matches!(inspect(&tar(&files)), Err(FirmwareError::Limit(_))));
+    assert!(matches!(
+        inspect(&tar(&files)),
+        Err(FirmwareError::Limit(_))
+    ));
 }
 
 #[test]
@@ -94,7 +115,10 @@ fn lz4_that_lies_about_its_size_is_caught() {
     let mut honest = lz4(&[7; 300_000], Some(300_000));
     let good = save(&dir, "good.tar", &tar(&[("boot.img.lz4", &honest)]));
     let package = Package::inspect(&good).unwrap();
-    assert_eq!(check_image(&good, &package.images[0], Job::quiet()).unwrap(), 300_000);
+    assert_eq!(
+        check_image(&good, &package.images[0], Job::quiet()).unwrap(),
+        300_000
+    );
 
     // Declares fewer bytes than it holds. The header checksum is made to match
     // so that only the size check can notice.
@@ -111,18 +135,26 @@ fn lz4_that_lies_about_its_size_is_caught() {
 fn an_absurd_declared_size_is_refused_before_decoding() {
     let mut data = lz4(b"x", Some(1));
     data[6..14].copy_from_slice(&u64::MAX.to_le_bytes());
-    assert!(matches!(inspect(&tar(&[("super.img.lz4", &data)])), Err(FirmwareError::Limit(_))));
+    assert!(matches!(
+        inspect(&tar(&[("super.img.lz4", &data)])),
+        Err(FirmwareError::Limit(_))
+    ));
 }
 
 #[test]
 fn damaged_lz4_data_never_passes() {
     let dir = tempfile::tempdir().unwrap();
-    let body: Vec<u8> = (0..200_000u32).flat_map(|i| (i * i).to_le_bytes()).collect();
+    let body: Vec<u8> = (0..200_000u32)
+        .flat_map(|i| i.wrapping_mul(i).to_le_bytes())
+        .collect();
     let good = lz4(&body, Some(body.len() as u64));
     for cut in [20, 1000, good.len() - 5] {
         let path = save(&dir, "cut.tar", &tar(&[("boot.img.lz4", &good[..cut])]));
         let package = Package::inspect(&path).unwrap();
-        assert!(check_image(&path, &package.images[0], Job::quiet()).is_err(), "cut at {cut}");
+        assert!(
+            check_image(&path, &package.images[0], Job::quiet()).is_err(),
+            "cut at {cut}"
+        );
     }
 }
 
@@ -135,18 +167,38 @@ fn concatenated_lz4_frames_are_read_to_the_end() {
     let package = Package::inspect(&path).unwrap();
     assert_eq!(package.images[0].compression, Compression::Lz4);
     assert_eq!(package.images[0].image_len, None);
-    assert_eq!(check_image(&path, &package.images[0], Job::quiet()).unwrap(), 150_000);
+    assert_eq!(
+        check_image(&path, &package.images[0], Job::quiet()).unwrap(),
+        150_000
+    );
+}
+
+#[test]
+fn a_second_frame_beyond_the_recorded_size_is_not_ignored() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut data = lz4(&[1; 70_000], Some(70_000));
+    data.extend(lz4(&[2; 80_000], Some(80_000)));
+    let path = save(&dir, "two.tar", &tar(&[("boot.img.lz4", &data)]));
+    let package = Package::inspect(&path).unwrap();
+    assert!(check_image(&path, &package.images[0], Job::quiet()).is_err());
 }
 
 #[test]
 fn ordinary_files_are_not_firmware() {
     let dir = tempfile::tempdir().unwrap();
-    for (name, data) in [("notes.txt", &b"hello"[..]), ("empty.tar", b""), ("photo.zip", b"PK\x03\x04")] {
+    for (name, data) in [
+        ("notes.txt", &b"hello"[..]),
+        ("empty.tar", b""),
+        ("photo.zip", b"PK\x03\x04"),
+    ] {
         let path = save(&dir, name, data);
         assert!(Package::inspect(&path).is_err(), "{name}");
     }
     assert!(Package::inspect(dir.path()).is_err());
-    assert_eq!(scan::find(dir.path(), Job::quiet()).unwrap(), Vec::<PathBuf>::new());
+    assert_eq!(
+        scan::find(dir.path(), Job::quiet()).unwrap(),
+        Vec::<PathBuf>::new()
+    );
 }
 
 #[test]
@@ -155,8 +207,16 @@ fn a_file_edited_after_analysis_is_refused() {
     let path = save(&dir, "AP.tar", &tar(&[("boot.img", b"original")]));
     let package = Package::inspect(&path).unwrap();
     package.ensure_unchanged().unwrap();
-    File::options().append(true).open(&path).unwrap().write_all(b"more").unwrap();
-    assert!(matches!(package.ensure_unchanged(), Err(FirmwareError::Changed(_))));
+    File::options()
+        .append(true)
+        .open(&path)
+        .unwrap()
+        .write_all(b"more")
+        .unwrap();
+    assert!(matches!(
+        package.ensure_unchanged(),
+        Err(FirmwareError::Changed(_))
+    ));
 }
 
 #[test]
@@ -172,7 +232,9 @@ fn hashing_can_be_cancelled() {
 fn zip(files: &[(&str, &[u8])]) -> Vec<u8> {
     let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
     for (name, data) in files {
-        writer.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+        writer
+            .start_file(*name, zip::write::SimpleFileOptions::default())
+            .unwrap();
         writer.write_all(data).unwrap();
     }
     writer.finish().unwrap().into_inner()
@@ -182,13 +244,21 @@ fn zip(files: &[(&str, &[u8])]) -> Vec<u8> {
 fn a_zip_is_extracted_flat_and_only_once() {
     let dir = tempfile::tempdir().unwrap();
     let ap = tar(&[("boot.img", &[3; 9000])]);
-    let path = save(&dir, "firmware.zip", &zip(&[("fw/AP_x.tar.md5", &ap), ("fw/readme.txt", b"hi")]));
+    let path = save(
+        &dir,
+        "firmware.zip",
+        &zip(&[("fw/AP_x.tar.md5", &ap), ("fw/readme.txt", b"hi")]),
+    );
     assert_eq!(zipped::members(&path).unwrap().len(), 1);
     let out = dir.path().join("out");
     let files = zipped::extract(&path, &out, Job::quiet()).unwrap();
     assert_eq!(files, [out.join("AP_x.tar.md5")]);
     assert_eq!(fs::read(&files[0]).unwrap(), ap);
-    assert_eq!(fs::read_dir(&out).unwrap().count(), 1, "no temporary file may remain");
+    assert_eq!(
+        fs::read_dir(&out).unwrap().count(),
+        1,
+        "no temporary file may remain"
+    );
     // A second extraction reuses the file; a different one is never replaced.
     zipped::extract(&path, &out, Job::quiet()).unwrap();
     fs::write(&files[0], b"mine").unwrap();
@@ -216,7 +286,8 @@ fn archives_beyond_four_gigabytes_work() {
     let mut file = File::create(&path).unwrap();
     file.write_all(header("super.img", BIG).as_bytes()).unwrap();
     file.seek(SeekFrom::Start(512 + BIG)).unwrap();
-    file.write_all(&tar(&[("boot.img", b"after the hole")])).unwrap();
+    file.write_all(&tar(&[("boot.img", b"after the hole")]))
+        .unwrap();
     drop(file);
 
     let package = Package::inspect(&path).unwrap();
@@ -228,7 +299,10 @@ fn archives_beyond_four_gigabytes_work() {
 #[cfg(unix)]
 fn read_all(path: &Path, image: &rustodin_firmware::Image) -> Vec<u8> {
     let mut out = Vec::new();
-    ImageReader::open(path, image).unwrap().read_to_end(&mut out).unwrap();
+    ImageReader::open(path, image)
+        .unwrap()
+        .read_to_end(&mut out)
+        .unwrap();
     out
 }
 
@@ -236,7 +310,11 @@ fn read_all(path: &Path, image: &rustodin_firmware::Image) -> Vec<u8> {
 fn mutated_archives_never_panic() {
     let dir = tempfile::tempdir().unwrap();
     let image = lz4(&[5; 5000], Some(5000));
-    let good = tar(&[("boot.img.lz4", &image), ("meta-data/fota.zip", b"PK"), ("x.pit", &[0x76, 0x98, 0x34, 0x12])]);
+    let good = tar(&[
+        ("boot.img.lz4", &image),
+        ("meta-data/fota.zip", b"PK"),
+        ("x.pit", &[0x76, 0x98, 0x34, 0x12]),
+    ]);
     let mut seed = 0x1234_5678_9ABC_DEF1u64;
     for round in 0..1500 {
         let mut data = good.clone();

@@ -28,7 +28,8 @@ impl SparseHeader {
     pub fn parse(head: &[u8]) -> Result<Self, String> {
         let head = head.get(..HEADER).ok_or("header is truncated")?;
         let u16_at = |i: usize| u16::from_le_bytes([head[i], head[i + 1]]);
-        let u32_at = |i: usize| u32::from_le_bytes([head[i], head[i + 1], head[i + 2], head[i + 3]]);
+        let u32_at =
+            |i: usize| u32::from_le_bytes([head[i], head[i + 1], head[i + 2], head[i + 3]]);
         if u32_at(0) != MAGIC {
             return Err("bad magic".into());
         }
@@ -42,10 +43,12 @@ impl SparseHeader {
             blocks: u32_at(16),
             chunks: u32_at(20),
         };
-        if usize::from(header.header_len) < HEADER || usize::from(header.chunk_header_len) < CHUNK_HEADER {
+        if usize::from(header.header_len) < HEADER
+            || usize::from(header.chunk_header_len) < CHUNK_HEADER
+        {
             return Err("header sizes are too small".into());
         }
-        if header.block_size == 0 || header.block_size % 4 != 0 {
+        if header.block_size == 0 || !header.block_size.is_multiple_of(4) {
             return Err(format!("invalid block size {}", header.block_size));
         }
         Ok(header)
@@ -69,7 +72,9 @@ pub fn validate(reader: &mut dyn Read) -> Result<SparseHeader, String> {
     let mut blocks = 0u64;
     for index in 0..header.chunks {
         let mut raw = [0u8; CHUNK_HEADER];
-        reader.read_exact(&mut raw).map_err(|_| format!("chunk {index} is missing"))?;
+        reader
+            .read_exact(&mut raw)
+            .map_err(|_| format!("chunk {index} is missing"))?;
         let kind = u16::from_le_bytes([raw[0], raw[1]]);
         let count = u64::from(u32::from_le_bytes([raw[4], raw[5], raw[6], raw[7]]));
         let total = u64::from(u32::from_le_bytes([raw[8], raw[9], raw[10], raw[11]]));
@@ -83,21 +88,33 @@ pub fn validate(reader: &mut dyn Read) -> Result<SparseHeader, String> {
             other => return Err(format!("chunk {index} has unknown type 0x{other:04x}")),
         };
         if body != expected {
-            return Err(format!("chunk {index} holds {body} bytes instead of {expected}"));
+            return Err(format!(
+                "chunk {index} holds {body} bytes instead of {expected}"
+            ));
         }
-        skip(reader, u64::from(header.chunk_header_len) - CHUNK_HEADER as u64)?;
+        skip(
+            reader,
+            u64::from(header.chunk_header_len) - CHUNK_HEADER as u64,
+        )?;
         skip(reader, body).map_err(|_| format!("chunk {index} is truncated"))?;
         blocks += count;
     }
     if blocks != u64::from(header.blocks) {
-        return Err(format!("chunks cover {blocks} blocks instead of {}", header.blocks));
+        return Err(format!(
+            "chunks cover {blocks} blocks instead of {}",
+            header.blocks
+        ));
     }
     Ok(header)
 }
 
 fn skip(reader: &mut dyn Read, len: u64) -> Result<(), String> {
     let copied = io::copy(&mut reader.take(len), &mut io::sink()).map_err(|e| e.to_string())?;
-    if copied == len { Ok(()) } else { Err(format!("{} bytes are missing", len - copied)) }
+    if copied == len {
+        Ok(())
+    } else {
+        Err(format!("{} bytes are missing", len - copied))
+    }
 }
 
 #[cfg(test)]
@@ -125,7 +142,10 @@ mod tests {
 
     #[test]
     fn accepts_a_coherent_image() {
-        let data = image(&[(RAW, 2, &[1; 16]), (FILL, 3, &[0; 4]), (DONT_CARE, 5, &[])], 10);
+        let data = image(
+            &[(RAW, 2, &[1; 16]), (FILL, 3, &[0; 4]), (DONT_CARE, 5, &[])],
+            10,
+        );
         let header = validate(&mut data.as_slice()).unwrap();
         assert_eq!(header.expanded_len(), 80);
     }
@@ -150,6 +170,10 @@ mod tests {
     fn a_huge_chunk_count_fails_instead_of_looping() {
         let mut data = image(&[], 0);
         data[20..24].copy_from_slice(&u32::MAX.to_le_bytes());
-        assert!(validate(&mut data.as_slice()).unwrap_err().contains("missing"));
+        assert!(
+            validate(&mut data.as_slice())
+                .unwrap_err()
+                .contains("missing")
+        );
     }
 }

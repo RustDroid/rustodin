@@ -26,18 +26,30 @@ impl SupportReport<'_> {
             let _ = writeln!(out, "{s}");
         };
         line(format!("Rustodin {}", self.version));
-        line(format!("{} {}", std::env::consts::OS, std::env::consts::ARCH));
+        line(format!(
+            "{} {}",
+            std::env::consts::OS,
+            std::env::consts::ARCH
+        ));
         if let Some(device) = self.device {
             line(String::new());
             line(format!("## {}", lang.t("report.device")));
             if device.simulated {
                 line(lang.t("report.simulated").to_owned());
             }
-            line(format!("{}: {}", lang.t("report.mode"), lang.t(device.mode.key())));
+            line(format!(
+                "{}: {}",
+                lang.t("report.mode"),
+                lang.t(device.mode.key())
+            ));
             for (fact, value) in &device.facts {
                 // Masking is not enough here: the report is meant to be public.
                 if !fact.is_personal() {
-                    line(format!("{}: {}", lang.t(DeviceFact::key(*fact)), value.value));
+                    line(format!(
+                        "{}: {}",
+                        lang.t(DeviceFact::key(*fact)),
+                        value.value
+                    ));
                 }
             }
         }
@@ -75,8 +87,18 @@ mod tests {
     #[test]
     fn personal_data_never_reaches_the_report() {
         let mut device = DeviceProfile::new(ConnectionMode::AndroidAdb);
-        device.set(DeviceFact::Model, "SM-S918B", Source::AdbProperty, Confidence::High);
-        device.set(DeviceFact::Serial, "ce0718271a2b", Source::AdbProperty, Confidence::High);
+        device.set(
+            DeviceFact::Model,
+            "SM-S918B",
+            Source::AdbProperty,
+            Confidence::High,
+        );
+        device.set(
+            DeviceFact::Serial,
+            "ce0718271a2b",
+            Source::AdbProperty,
+            Confidence::High,
+        );
         let report = SupportReport {
             version: "0.0.0",
             device: Some(&device),

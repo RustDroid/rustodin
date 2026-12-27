@@ -31,8 +31,10 @@ impl Link {
     pub fn device_info(&mut self) -> Result<DownloadInfo, ProtocolError> {
         self.transport.write(wire::INFO, HELLO_TIMEOUT)?;
         let reply = self.transport.read(1024, HELLO_TIMEOUT)?;
-        DownloadInfo::parse(&reply)
-            .ok_or(ProtocolError::UnexpectedReply { command: 0, received: reply })
+        DownloadInfo::parse(&reply).ok_or(ProtocolError::UnexpectedReply {
+            command: 0,
+            received: reply,
+        })
     }
 
     /// Performs the handshake and opens a session.
@@ -79,7 +81,11 @@ impl DownloadInfo {
 }
 
 fn printable(text: &str) -> String {
-    text.chars().filter(|c| !c.is_control()).collect::<String>().trim().to_owned()
+    text.chars()
+        .filter(|c| !c.is_control())
+        .collect::<String>()
+        .trim()
+        .to_owned()
 }
 
 #[cfg(test)]
@@ -88,7 +94,8 @@ mod tests {
 
     #[test]
     fn reads_the_documented_form() {
-        let raw = b"@#MODEL=SM-S918B;VENDOR=SAMSUNG;FWVER=;SALES=OXM;VER=S918BXXU3BWK5;DID=2B;@#\0\0";
+        let raw =
+            b"@#MODEL=SM-S918B;VENDOR=SAMSUNG;FWVER=;SALES=OXM;VER=S918BXXU3BWK5;DID=2B;@#\0\0";
         let info = DownloadInfo::parse(raw).unwrap();
         assert_eq!(info.get("MODEL"), Some("SM-S918B"));
         assert_eq!(info.get("SALES"), Some("OXM"));

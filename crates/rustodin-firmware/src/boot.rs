@@ -25,7 +25,11 @@ impl BootInfo {
         let header_version = if declared <= 4 { declared } else { 0 };
         let packed = u32_at(if header_version >= 3 { 16 } else { 44 })?;
         let (version, patch) = unpack(packed);
-        Some(Self { header_version, os_version: version, patch_level: patch })
+        Some(Self {
+            header_version,
+            os_version: version,
+            patch_level: patch,
+        })
     }
 }
 

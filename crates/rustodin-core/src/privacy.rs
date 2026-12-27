@@ -98,18 +98,25 @@ fn is_imei(token: &str) -> bool {
 
 fn is_mac(token: &str) -> bool {
     let parts: Vec<&str> = token.split(':').collect();
-    parts.len() == 6 && parts.iter().all(|p| p.len() == 2 && p.bytes().all(|b| b.is_ascii_hexdigit()))
+    parts.len() == 6
+        && parts
+            .iter()
+            .all(|p| p.len() == 2 && p.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
 fn is_email(token: &str) -> bool {
-    token.split_once('@').is_some_and(|(user, host)| !user.is_empty() && host.contains('.'))
+    token
+        .split_once('@')
+        .is_some_and(|(user, host)| !user.is_empty() && host.contains('.'))
 }
 
 /// Retail serials look like `R5CT1234XYZ`: an `R` followed by ten characters.
 fn is_samsung_serial(token: &str) -> bool {
     token.len() == 11
         && token.starts_with('R')
-        && token.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+        && token
+            .bytes()
+            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
         && token.bytes().filter(u8::is_ascii_digit).count() >= 2
 }
 
@@ -119,9 +126,15 @@ mod tests {
 
     #[test]
     fn masks_the_known_shapes() {
-        let clean = Sanitizer::new()
-            .clean("serial=R5CT1234XYZ imei 356938035643809, mac A4:5E:60:C2:11:0F (user@example.com)");
-        for secret in ["R5CT1234XYZ", "356938035643809", "A4:5E:60:C2:11:0F", "user@example.com"] {
+        let clean = Sanitizer::new().clean(
+            "serial=R5CT1234XYZ imei 356938035643809, mac A4:5E:60:C2:11:0F (user@example.com)",
+        );
+        for secret in [
+            "R5CT1234XYZ",
+            "356938035643809",
+            "A4:5E:60:C2:11:0F",
+            "user@example.com",
+        ] {
             assert!(!clean.contains(secret), "{secret} leaked in {clean}");
         }
         assert!(clean.contains("serial=R5•••••••YZ"), "{clean}");
@@ -129,7 +142,8 @@ mod tests {
 
     #[test]
     fn keeps_the_technical_details_that_support_needs() {
-        let text = "SM-S918B S918BXXU3BWK5 boot.img 04E8:685D 2023-11 0x12349876 FW-BOOT-002 [14:32:01]";
+        let text =
+            "SM-S918B S918BXXU3BWK5 boot.img 04E8:685D 2023-11 0x12349876 FW-BOOT-002 [14:32:01]";
         assert_eq!(Sanitizer::new().clean(text), text);
     }
 

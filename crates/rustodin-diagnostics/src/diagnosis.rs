@@ -28,9 +28,20 @@ pub enum Stage {
 
 impl Stage {
     pub const ALL: [Self; 14] = [
-        Self::Startup, Self::Detection, Self::Identification, Self::Loading, Self::Integrity,
-        Self::Compatibility, Self::Connection, Self::PitRead, Self::DryRun, Self::Preparation,
-        Self::Transfer, Self::Finish, Self::Tools, Self::Settings,
+        Self::Startup,
+        Self::Detection,
+        Self::Identification,
+        Self::Loading,
+        Self::Integrity,
+        Self::Compatibility,
+        Self::Connection,
+        Self::PitRead,
+        Self::DryRun,
+        Self::Preparation,
+        Self::Transfer,
+        Self::Finish,
+        Self::Tools,
+        Self::Settings,
     ];
 
     #[must_use]
@@ -65,7 +76,10 @@ pub enum DeviceCondition {
     OnlyRead,
     /// Writing started. `completed` lists partitions the device confirmed and
     /// `current` the one that was being written.
-    WriteStarted { completed: Vec<String>, current: Option<String> },
+    WriteStarted {
+        completed: Vec<String>,
+        current: Option<String>,
+    },
     #[default]
     Unknown,
 }
@@ -79,10 +93,17 @@ impl DeviceCondition {
             Self::Unknown => lang.t("condition.unknown").to_owned(),
             Self::WriteStarted { completed, current } => {
                 let none = lang.t("condition.none");
-                let done = if completed.is_empty() { none.to_owned() } else { completed.join(", ") };
+                let done = if completed.is_empty() {
+                    none.to_owned()
+                } else {
+                    completed.join(", ")
+                };
                 lang.tf(
                     "condition.write_started",
-                    &[("completed", &done), ("current", current.as_deref().unwrap_or(none))],
+                    &[
+                        ("completed", &done),
+                        ("current", current.as_deref().unwrap_or(none)),
+                    ],
                 )
             }
         }
@@ -147,7 +168,10 @@ impl Diagnosis {
         for (label, value) in &self.context {
             line(&format!("  {}: {value}", lang.t(label)));
         }
-        for (title, items) in [("diagnosis.causes", &text.causes), ("diagnosis.fixes", &text.fixes)] {
+        for (title, items) in [
+            ("diagnosis.causes", &text.causes),
+            ("diagnosis.fixes", &text.fixes),
+        ] {
             line("");
             line(&format!("{}:", lang.t(title)));
             for item in items {
@@ -156,12 +180,21 @@ impl Diagnosis {
         }
         line("");
         let facts = [
-            ("diagnosis.severity", lang.t(self.code.severity().key()).to_owned()),
+            (
+                "diagnosis.severity",
+                lang.t(self.code.severity().key()).to_owned(),
+            ),
             ("diagnosis.stage", lang.t(self.stage.key()).to_owned()),
-            ("diagnosis.retry", lang.t(self.code.retry().key()).to_owned()),
+            (
+                "diagnosis.retry",
+                lang.t(self.code.retry().key()).to_owned(),
+            ),
             ("diagnosis.condition", self.condition.describe(lang)),
             ("diagnosis.original", self.original.clone()),
-            ("diagnosis.time", self.at.format("%Y-%m-%d %H:%M:%S").to_string()),
+            (
+                "diagnosis.time",
+                self.at.format("%Y-%m-%d %H:%M:%S").to_string(),
+            ),
         ];
         for (label, value) in facts {
             line(&format!("{}: {value}", lang.t(label)));
@@ -177,12 +210,24 @@ mod tests {
     #[test]
     fn every_label_is_translated() {
         let keys = Stage::ALL.iter().map(|s| s.key()).chain([
-            "condition.not_contacted", "condition.only_read", "condition.unknown", "condition.none",
-            "condition.write_started", "diagnosis.error", "diagnosis.causes", "diagnosis.fixes",
-            "diagnosis.severity", "diagnosis.stage", "diagnosis.retry", "diagnosis.condition",
-            "diagnosis.original", "diagnosis.time",
+            "condition.not_contacted",
+            "condition.only_read",
+            "condition.unknown",
+            "condition.none",
+            "condition.write_started",
+            "diagnosis.error",
+            "diagnosis.causes",
+            "diagnosis.fixes",
+            "diagnosis.severity",
+            "diagnosis.stage",
+            "diagnosis.retry",
+            "diagnosis.condition",
+            "diagnosis.original",
+            "diagnosis.time",
         ]);
-        let more = ErrorCode::ALL.iter().flat_map(|c| [c.severity().key(), c.retry().key()]);
+        let more = ErrorCode::ALL
+            .iter()
+            .flat_map(|c| [c.severity().key(), c.retry().key()]);
         for key in keys.chain(more) {
             assert!(Lang::EnUs.has(key), "{key}");
         }
@@ -190,12 +235,19 @@ mod tests {
 
     #[test]
     fn the_copy_is_complete_and_sanitized() {
-        let diagnosis = Diagnosis::new(ErrorCode::FwBootOlder, Stage::Compatibility, "serial R5CT1234XYZ")
-            .with("context.installed_revision", "5")
-            .with("context.firmware_revision", "3");
+        let diagnosis = Diagnosis::new(
+            ErrorCode::FwBootOlder,
+            Stage::Compatibility,
+            "serial R5CT1234XYZ",
+        )
+        .with("context.installed_revision", "5")
+        .with("context.firmware_revision", "3");
         for lang in Lang::ALL {
             let text = diagnosis.render(lang, &Sanitizer::new());
-            assert!(text.contains("FW-BOOT-002") && text.contains(": 5") && text.contains(": 3"), "{text}");
+            assert!(
+                text.contains("FW-BOOT-002") && text.contains(": 5") && text.contains(": 3"),
+                "{text}"
+            );
             assert!(!text.contains("R5CT1234XYZ"), "{text}");
         }
     }
@@ -207,6 +259,9 @@ mod tests {
             current: Some("VBMETA".into()),
         };
         let text = condition.describe(Lang::PtBr);
-        assert!(text.contains("BOOT, SUPER") && text.contains("VBMETA"), "{text}");
+        assert!(
+            text.contains("BOOT, SUPER") && text.contains("VBMETA"),
+            "{text}"
+        );
     }
 }

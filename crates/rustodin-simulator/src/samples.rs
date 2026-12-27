@@ -54,18 +54,24 @@ pub fn write_samples(folder: &Path, corrupt: bool) -> io::Result<SampleSet> {
         csc: path("CSC_OXM", &csc_version, "_MULTI_CERT"),
         home_csc: path("HOME_CSC_OXM", &csc_version, "_MULTI_CERT"),
     };
-    package(&set.bl, &[
-        ("sboot.bin.lz4", lz4(&signed(pattern(2 * MIB, 1)))?),
-        ("param.bin.lz4", lz4(&pattern(MIB / 2, 2))?),
-        ("cm.bin.lz4", lz4(&pattern(MIB / 4, 3))?),
-        ("vbmeta.img.lz4", lz4(&vbmeta())?),
-    ])?;
-    package(&set.ap, &[
-        ("boot.img.lz4", lz4(&boot_image(4 * MIB))?),
-        ("recovery.img.lz4", lz4(&boot_image(5 * MIB))?),
-        ("super.img.lz4", lz4(&sparse_image(24 * MIB))?),
-        ("vbmeta.img.lz4", lz4(&vbmeta())?),
-    ])?;
+    package(
+        &set.bl,
+        &[
+            ("sboot.bin.lz4", lz4(&signed(pattern(2 * MIB, 1)))?),
+            ("param.bin.lz4", lz4(&pattern(MIB / 2, 2))?),
+            ("cm.bin.lz4", lz4(&pattern(MIB / 4, 3))?),
+            ("vbmeta.img.lz4", lz4(&vbmeta())?),
+        ],
+    )?;
+    package(
+        &set.ap,
+        &[
+            ("boot.img.lz4", lz4(&boot_image(4 * MIB))?),
+            ("recovery.img.lz4", lz4(&boot_image(5 * MIB))?),
+            ("super.img.lz4", lz4(&sparse_image(24 * MIB))?),
+            ("vbmeta.img.lz4", lz4(&vbmeta())?),
+        ],
+    )?;
     package(&set.cp, &[("modem.bin.lz4", lz4(&pattern(6 * MIB, 4))?)])?;
     let csc = [
         ("cache.img.lz4", lz4(&sparse_image(MIB))?),
@@ -100,7 +106,10 @@ fn package(path: &Path, files: &[(&str, Vec<u8>)]) -> io::Result<()> {
     }
     let data = builder.into_inner()?;
     let digest = hex(&Md5::digest(&data));
-    let name = path.file_stem().and_then(|n| n.to_str()).unwrap_or("sample.tar");
+    let name = path
+        .file_stem()
+        .and_then(|n| n.to_str())
+        .unwrap_or("sample.tar");
     let mut file = File::create(path)?;
     file.write_all(&data)?;
     writeln!(file, "{digest}  {name}")
@@ -155,7 +164,8 @@ fn boot_image(len: usize) -> Vec<u8> {
 }
 
 fn vbmeta() -> Vec<u8> {
-    let fingerprint = format!("rustodin/simdevxx/simdev:14/UP1A.000000.000/{VERSION}:user/release-keys");
+    let fingerprint =
+        format!("rustodin/simdevxx/simdev:14/UP1A.000000.000/{VERSION}:user/release-keys");
     avb::build_for_tests(&[
         ("com.android.build.system.os_version", "14"),
         ("com.android.build.system.security_patch", "2023-11-01"),
@@ -182,7 +192,11 @@ fn sparse_image(len: usize) -> Vec<u8> {
         out.extend((12 + body.len() as u32).to_le_bytes());
         out.extend(body);
     };
-    chunk(0xCAC1, blocks, &pattern(blocks as usize * BLOCK, len as u64));
+    chunk(
+        0xCAC1,
+        blocks,
+        &pattern(blocks as usize * BLOCK, len as u64),
+    );
     chunk(0xCAC3, 8, &[]);
     out
 }

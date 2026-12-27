@@ -13,7 +13,9 @@ pub mod slot;
 pub mod state;
 pub mod version;
 
-pub use facts::{Confidence, ConnectionMode, DeviceFact, DeviceProfile, FirmwareFact, Source, Sourced};
+pub use facts::{
+    Confidence, ConnectionMode, DeviceFact, DeviceProfile, FirmwareFact, Source, Sourced,
+};
 pub use i18n::Lang;
 pub use model::ModelNumber;
 pub use privacy::Sanitizer;

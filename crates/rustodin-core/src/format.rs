@@ -13,7 +13,11 @@ pub fn bytes(count: u64) -> String {
         value /= 1024.0;
         unit += 1;
     }
-    if unit == 0 { format!("{count} B") } else { format!("{value:.1} {}", UNITS[unit]) }
+    if unit == 0 {
+        format!("{count} B")
+    } else {
+        format!("{value:.1} {}", UNITS[unit])
+    }
 }
 
 /// `04:07`, or `1:04:07` past the hour.
@@ -31,11 +35,12 @@ pub fn clock(duration: Duration) -> String {
 /// Lowercase hexadecimal.
 #[must_use]
 pub fn hex(data: &[u8]) -> String {
-    data.iter().fold(String::with_capacity(data.len() * 2), |mut out, byte| {
-        // Writing to a String cannot fail.
-        let _ = write!(out, "{byte:02x}");
-        out
-    })
+    data.iter()
+        .fold(String::with_capacity(data.len() * 2), |mut out, byte| {
+            // Writing to a String cannot fail.
+            let _ = write!(out, "{byte:02x}");
+            out
+        })
 }
 
 /// Reads a fixed-size, NUL-padded ASCII field. Control characters are dropped
@@ -45,7 +50,13 @@ pub fn c_string(field: &[u8]) -> String {
     let end = field.iter().position(|b| *b == 0).unwrap_or(field.len());
     field[..end]
         .iter()
-        .map(|b| if (0x20..0x7f).contains(b) { *b as char } else { '\u{fffd}' })
+        .map(|b| {
+            if (0x20..0x7f).contains(b) {
+                *b as char
+            } else {
+                '\u{fffd}'
+            }
+        })
         .collect::<String>()
         .trim()
         .to_owned()

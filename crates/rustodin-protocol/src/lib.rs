@@ -18,7 +18,9 @@ mod transport;
 pub use error::{DeviceFailure, ProtocolError};
 pub use link::{DownloadInfo, Link};
 pub use packet::CONTROL_LEN;
-pub use session::{After, Capabilities, Destination, HardwareConsent, Session, Target, WriteAuthorization};
+pub use session::{
+    After, Capabilities, Destination, HardwareConsent, Session, Target, WriteAuthorization,
+};
 pub use trace::{Direction, TraceEvent, Traced};
 pub use transport::{Transport, TransportError, TransportKind};
 

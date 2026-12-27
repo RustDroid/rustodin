@@ -86,3 +86,180 @@ timeout = "Aparelho para de responder"
 corrupt_file = "Arquivo danificado"
 transfer_error = "Erro de gravação no aparelho"
 verification_failure = "Imagem recusada pelo aparelho"
+
+[severity]
+warning = "Aviso"
+error = "Erro"
+critical = "Crítico"
+
+[retry]
+safe = "Pode tentar de novo"
+after_fix = "Tente de novo depois de corrigir a causa"
+after_recovery = "Somente depois de recuperar o aparelho"
+never = "Não tente de novo com este arquivo"
+
+[stage]
+startup = "Inicialização"
+detection = "Detecção"
+identification = "Identificação"
+loading = "Carregamento dos arquivos"
+integrity = "Verificação de integridade"
+compatibility = "Análise de compatibilidade"
+connection = "Conexão"
+pit_read = "Leitura da tabela de partições"
+dry_run = "Simulação"
+preparation = "Preparação"
+transfer = "Transferência"
+finish = "Finalização"
+tools = "Ferramentas do aparelho"
+settings = "Configurações"
+
+[condition]
+not_contacted = "Nenhum comando foi enviado ao aparelho nesta operação."
+only_read = "Só comandos de leitura foram enviados. Nada foi gravado."
+unknown = "Desconhecido. Confira o aparelho antes de continuar."
+none = "nenhuma"
+write_started = "A gravação começou. Partições confirmadas: {completed}. Partição interrompida: {current}. O aparelho pode não iniciar até que um firmware completo seja gravado."
+
+[diagnosis]
+error = "Erro"
+causes = "Causas possíveis"
+fixes = "O que fazer"
+severity = "Gravidade"
+stage = "Etapa"
+retry = "Tentar de novo"
+condition = "Estado do aparelho"
+original = "Mensagem original"
+time = "Horário"
+
+[context]
+partition = "Partição"
+file = "Arquivo"
+installed_revision = "Revisão instalada"
+firmware_revision = "Revisão do firmware"
+device_model = "Modelo do aparelho"
+firmware_model = "Modelo do firmware"
+
+[report]
+device = "Aparelho"
+simulated = "Aparelho simulado"
+mode = "Modo"
+firmware = "Firmware"
+verdict = "Compatibilidade"
+problem = "Problema"
+log = "Registro"
+
+[verdict]
+compatible = "COMPATÍVEL"
+attention = "ATENÇÃO"
+incompatible = "INCOMPATÍVEL"
+not_verified = "NÃO VERIFICADO"
+compatible_meaning = "Nenhuma incompatibilidade conhecida foi encontrada. Nenhuma ferramenta pode prometer que uma gravação não vai falhar."
+attention_meaning = "Nada impede a gravação, mas leia antes os pontos abaixo."
+incompatible_meaning = "A gravação está bloqueada, porque pode danificar o aparelho."
+not_verified_meaning = "Faltam informações essenciais. Isso não quer dizer que o firmware seja seguro."
+
+[operation]
+flash = "Gravação"
+dry_run = "Simulação"
+simulated_flash = "Gravação simulada"
+
+[check.model]
+title = "Modelo"
+pass = "Aparelho e firmware são {device}."
+fail = "O firmware é para {firmware}, mas o aparelho é {device}."
+fail_family = "O firmware é para {firmware}, mas o aparelho é {device}. Eles são da mesma família, mas são aparelhos diferentes e não são intercambiáveis."
+carried_over = "O modelo {device} foi lido antes de reiniciar no Download Mode. Confirme que é o mesmo aparelho."
+manual = "O modelo {device} foi digitado por você. Confira em Configurações, Sobre o telefone."
+unknown_device = "O aparelho não informou o modelo."
+unknown_firmware = "Não foi possível determinar o modelo do firmware."
+
+[check.packages]
+title = "Pacotes"
+pass = "BL, AP, CP e CSC estão presentes."
+incomplete = "Faltando: {missing}. Modelos sem modem não têm CP. Misturar arquivos de versões diferentes pode impedir o aparelho de iniciar."
+recovery = "Só foi selecionada uma imagem de recovery."
+fail = "Os arquivos são de modelos diferentes: {models}."
+
+[check.integrity]
+title = "Integridade dos arquivos"
+pass = "Todos os MD5 conferem. Isso mostra que os arquivos chegaram inteiros, não quem os criou."
+fail = "A soma de verificação não confere em: {slots}."
+unknown = "Ainda não verificado: {slots}."
+attention = "Sem soma de verificação para comparar em: {slots}."
+
+[check.contents]
+title = "Conteúdo dos pacotes"
+pass = "O conteúdo corresponde aos campos selecionados."
+wrong_slot = "O arquivo em {slot} é, na verdade, um pacote {kind}."
+unknown_kind = "O conteúdo de {slot} não foi reconhecido."
+misleading_name = "O nome diz {claimed}, mas o conteúdo é {found}."
+
+[check.bootloader]
+title = "Revisão do bootloader"
+pass = "Aparelho: {device}. Firmware: {firmware}."
+fail = "O aparelho tem a revisão {device} e o firmware tem a {firmware}. O aparelho recusa esse downgrade."
+newer = "O firmware aumenta a revisão de {device} para {firmware}. Depois disso, firmwares mais antigos não podem mais ser instalados."
+unknown = "A revisão instalada ou a do firmware é desconhecida."
+recovery = "Uma imagem de recovery não informa a revisão do bootloader."
+
+[check.release]
+title = "Versão"
+pass = "BL, AP e CSC são da mesma versão ({release})."
+attention = "Os arquivos são de versões diferentes: {versions}."
+
+[check.android]
+title = "Versão do Android"
+same = "Android {device} nos dois lados."
+newer = "Atualização do Android {device} para o {firmware}."
+older = "Downgrade do Android {device} para o {firmware}. Normalmente o aparelho precisa ser restaurado para iniciar."
+unknown = "Uma das versões é desconhecida."
+
+[check.security_patch]
+title = "Patch de segurança"
+pass = "Aparelho: {device}. Firmware: {firmware}."
+older = "O firmware é mais antigo ({firmware}) que o instalado ({device})."
+unknown = "Uma das datas é desconhecida."
+
+[check.region]
+title = "Região (CSC)"
+pass = "O grupo {firmware} do firmware corresponde ao aparelho ({device})."
+attention = "O aparelho informa {device} e o firmware é {firmware}. Recursos da operadora podem mudar e os dados podem ser apagados."
+unknown_device = "O aparelho não informou o CSC. O do firmware é {firmware}."
+unknown_firmware = "Não foi possível determinar o CSC do firmware."
+
+[check.partitions]
+title = "Partições"
+pass = "Todas as {count} imagens têm destino na tabela de partições do aparelho."
+unmapped = "Sem partição correspondente para: {files}."
+too_large = "{file} tem {size}, mas a partição comporta no máximo {capacity}."
+unknown = "A tabela de partições do aparelho ainda não foi lida."
+
+[check.partition_table]
+title = "Tabela de partições"
+pass = "A tabela do firmware é igual à do aparelho."
+attention = "{count} partições são diferentes: {partitions}. O firmware pode exigir reparticionamento, que o Rustodin não faz."
+
+[check.user_data]
+title = "Dados do usuário"
+kept = "HOME_CSC normalmente mantém os dados. Mesmo assim, faça backup."
+erased = "O pacote selecionado normalmente apaga tudo no aparelho. Faça backup antes."
+not_selected = "Nenhum pacote que apaga dados foi selecionado. Mesmo assim, faça backup."
+
+[check.signature]
+title = "Assinatura"
+bootloader_decides = "O Rustodin não confere a assinatura da Samsung. O bootloader faz isso durante a gravação."
+locked = "A imagem não tem o bloco de assinatura da Samsung e o bootloader está bloqueado, então o aparelho vai recusá-la."
+unlocked = "A imagem não tem o bloco de assinatura da Samsung. Ela só funciona com o bootloader desbloqueado e altera de forma permanente o bit de garantia Knox."
+unknown_lock = "A imagem não tem o bloco de assinatura da Samsung, e o estado do bootloader é desconhecido."
+
+[check.battery]
+title = "Bateria"
+pass = "{level}%."
+low = "{level}%. Carregue até pelo menos 50%."
+unknown = "O nível é desconhecido. Confira se está em pelo menos 50%."
+
+[check.mode]
+title = "Modo de conexão"
+pass = "O aparelho está em Download Mode."
+attention = "O aparelho precisa estar em Download Mode para ser gravado."

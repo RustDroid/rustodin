@@ -28,11 +28,16 @@ fn open(path: &Path) -> Result<ZipArchive<BufReader<File>>, FirmwareError> {
 pub fn members(path: &Path) -> Result<Vec<Member>, FirmwareError> {
     let mut archive = open(path)?;
     if archive.len() > limits::MAX_ENTRIES {
-        return Err(FirmwareError::Limit(format!("more than {} files in the archive", limits::MAX_ENTRIES)));
+        return Err(FirmwareError::Limit(format!(
+            "more than {} files in the archive",
+            limits::MAX_ENTRIES
+        )));
     }
     let mut found = Vec::new();
     for index in 0..archive.len() {
-        let entry = archive.by_index_raw(index).map_err(|e| FirmwareError::archive(path, e))?;
+        let entry = archive
+            .by_index_raw(index)
+            .map_err(|e| FirmwareError::archive(path, e))?;
         if !entry.is_file() {
             continue;
         }
@@ -41,9 +46,16 @@ pub fn members(path: &Path) -> Result<Vec<Member>, FirmwareError> {
             return Err(FirmwareError::UnsafeName(raw));
         }
         // Taking the last component makes the destination flat and safe.
-        let name = raw.rsplit(['/', '\\']).next().unwrap_or_default().to_owned();
+        let name = raw
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or_default()
+            .to_owned();
         let lower = name.to_ascii_lowercase();
-        if ![".tar", ".tar.md5", ".pit", ".img", ".lz4"].iter().any(|s| lower.ends_with(s)) {
+        if ![".tar", ".tar.md5", ".pit", ".img", ".lz4"]
+            .iter()
+            .any(|s| lower.ends_with(s))
+        {
             continue;
         }
         if entry.encrypted() {
@@ -52,16 +64,29 @@ pub fn members(path: &Path) -> Result<Vec<Member>, FirmwareError> {
         if name.chars().any(|c| c.is_control() || c == ':') || name.starts_with('.') {
             return Err(FirmwareError::UnsafeName(raw));
         }
-        if found.iter().any(|m: &Member| m.name.eq_ignore_ascii_case(&name)) {
-            return Err(FirmwareError::archive(path, format!("{name} appears twice")));
+        if found
+            .iter()
+            .any(|m: &Member| m.name.eq_ignore_ascii_case(&name))
+        {
+            return Err(FirmwareError::archive(
+                path,
+                format!("{name} appears twice"),
+            ));
         }
-        found.push(Member { index, name, len: entry.size() });
+        found.push(Member {
+            index,
+            name,
+            len: entry.size(),
+        });
     }
     Ok(found)
 }
 
 pub(crate) fn holds_firmware(path: &Path) -> bool {
-    members(path).is_ok_and(|m| m.iter().any(|m| !m.name.to_ascii_lowercase().ends_with(".img")))
+    members(path).is_ok_and(|m| {
+        m.iter()
+            .any(|m| !m.name.to_ascii_lowercase().ends_with(".img"))
+    })
 }
 
 /// Extracts the firmware packages into `folder`. Existing files are kept: a
@@ -72,7 +97,10 @@ pub fn extract(path: &Path, folder: &Path, job: Job<'_>) -> Result<Vec<PathBuf>,
     fs::create_dir_all(folder).map_err(FirmwareError::io(folder))?;
     let available = fs4::available_space(folder).map_err(FirmwareError::io(folder))?;
     if available < total {
-        return Err(FirmwareError::Space { needed: total, available });
+        return Err(FirmwareError::Space {
+            needed: total,
+            available,
+        });
     }
     let mut archive = open(path)?;
     let mut done = 0u64;
@@ -84,18 +112,25 @@ pub fn extract(path: &Path, folder: &Path, job: Job<'_>) -> Result<Vec<PathBuf>,
             out.push(target);
             continue;
         }
-        let entry = archive.by_index(member.index).map_err(|e| FirmwareError::archive(path, e))?;
+        let entry = archive
+            .by_index(member.index)
+            .map_err(|e| FirmwareError::archive(path, e))?;
         let partial = folder.join(format!("{}.partial", member.name));
         let result = copy_member(entry, &partial, member, &mut done, total, job)
             .map_err(|e| match e {
-                FirmwareError::Io { source, .. } if source.kind() == std::io::ErrorKind::InvalidData => {
+                FirmwareError::Io { source, .. }
+                    if source.kind() == std::io::ErrorKind::InvalidData =>
+                {
                     FirmwareError::archive(path, format!("{}: {source}", member.name))
                 }
                 other => other,
             })
             .and_then(|()| {
                 if target.exists() {
-                    return Err(FirmwareError::archive(&target, "a different file with this name exists"));
+                    return Err(FirmwareError::archive(
+                        &target,
+                        "a different file with this name exists",
+                    ));
                 }
                 fs::rename(&partial, &target).map_err(FirmwareError::io(&target))
             });
@@ -128,20 +163,30 @@ fn copy_member(
     let mut entry = entry.take(member.len + 1);
     let mut written = 0u64;
     loop {
-        let read = entry.read(&mut buffer).map_err(FirmwareError::io(partial))?;
+        let read = entry
+            .read(&mut buffer)
+            .map_err(FirmwareError::io(partial))?;
         if read == 0 {
             break;
         }
         written += read as u64;
         if written > member.len {
-            return Err(FirmwareError::Limit(format!("{} is larger than declared", member.name)));
+            return Err(FirmwareError::Limit(format!(
+                "{} is larger than declared",
+                member.name
+            )));
         }
-        file.write_all(&buffer[..read]).map_err(FirmwareError::io(partial))?;
+        file.write_all(&buffer[..read])
+            .map_err(FirmwareError::io(partial))?;
         *done += read as u64;
         job.step(*done, total)?;
     }
     if written != member.len {
-        return Err(FirmwareError::Short { image: member.name.clone(), expected: member.len, found: written });
+        return Err(FirmwareError::Short {
+            image: member.name.clone(),
+            expected: member.len,
+            found: written,
+        });
     }
     file.sync_all().map_err(FirmwareError::io(partial))
 }

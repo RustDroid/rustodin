@@ -72,7 +72,8 @@ impl FirmwareVersion {
     /// Finds the first version string among the `_`-separated parts of a name.
     #[must_use]
     pub fn find_in(text: &str) -> Option<Self> {
-        text.split(|c: char| !c.is_ascii_alphanumeric()).find_map(Self::parse)
+        text.split(|c: char| !c.is_ascii_alphanumeric())
+            .find_map(Self::parse)
     }
 
     /// `2023-11`
@@ -145,7 +146,15 @@ mod tests {
 
     #[test]
     fn rejects_noise() {
-        for text in ["", "MQB71553456", "S918BXXU3BWZ5", "S918B", "S918BXXU3B-K5", "REV00", "ééééééééééééé"] {
+        for text in [
+            "",
+            "MQB71553456",
+            "S918BXXU3BWZ5",
+            "S918B",
+            "S918BXXU3B-K5",
+            "REV00",
+            "ééééééééééééé",
+        ] {
             assert!(FirmwareVersion::parse(text).is_none(), "{text}");
         }
     }

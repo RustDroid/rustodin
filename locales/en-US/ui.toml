@@ -86,3 +86,180 @@ timeout = "Device stops answering"
 corrupt_file = "Damaged file"
 transfer_error = "Write error on the device"
 verification_failure = "Image rejected by the device"
+
+[severity]
+warning = "Warning"
+error = "Error"
+critical = "Critical"
+
+[retry]
+safe = "You can try again"
+after_fix = "Try again after fixing the cause"
+after_recovery = "Only after recovering the device"
+never = "Do not try again with this file"
+
+[stage]
+startup = "Startup"
+detection = "Detection"
+identification = "Identification"
+loading = "Loading files"
+integrity = "Integrity check"
+compatibility = "Compatibility analysis"
+connection = "Connection"
+pit_read = "Reading the partition table"
+dry_run = "Dry run"
+preparation = "Preparation"
+transfer = "Transfer"
+finish = "Finishing"
+tools = "Device tools"
+settings = "Settings"
+
+[condition]
+not_contacted = "No command was sent to the device in this operation."
+only_read = "Only read commands were sent. Nothing was written."
+unknown = "Unknown. Check the device before continuing."
+none = "none"
+write_started = "Writing started. Confirmed partitions: {completed}. Interrupted partition: {current}. The device may not start until a complete firmware is flashed."
+
+[diagnosis]
+error = "Error"
+causes = "Possible causes"
+fixes = "What to do"
+severity = "Severity"
+stage = "Stage"
+retry = "Trying again"
+condition = "Device state"
+original = "Original message"
+time = "Time"
+
+[context]
+partition = "Partition"
+file = "File"
+installed_revision = "Installed revision"
+firmware_revision = "Firmware revision"
+device_model = "Device model"
+firmware_model = "Firmware model"
+
+[report]
+device = "Device"
+simulated = "Simulated device"
+mode = "Mode"
+firmware = "Firmware"
+verdict = "Compatibility"
+problem = "Problem"
+log = "Log"
+
+[verdict]
+compatible = "COMPATIBLE"
+attention = "ATTENTION"
+incompatible = "INCOMPATIBLE"
+not_verified = "NOT VERIFIED"
+compatible_meaning = "No known incompatibility was found. No tool can promise that a flash will not fail."
+attention_meaning = "Nothing blocks the flash, but read the points below first."
+incompatible_meaning = "The flash is blocked, because it could damage the device."
+not_verified_meaning = "Essential information is missing. This does not mean the firmware is safe."
+
+[operation]
+flash = "Flash"
+dry_run = "Dry run"
+simulated_flash = "Simulated flash"
+
+[check.model]
+title = "Model"
+pass = "Device and firmware are both {device}."
+fail = "The firmware is for {firmware}, but the device is {device}."
+fail_family = "The firmware is for {firmware}, but the device is {device}. They share a family, yet they are different devices and are not interchangeable."
+carried_over = "The model {device} was read before the restart into Download Mode. Confirm that it is the same device."
+manual = "The model {device} was typed by you. Check it in Settings, About phone."
+unknown_device = "The device did not report its model."
+unknown_firmware = "The firmware model could not be determined."
+
+[check.packages]
+title = "Packages"
+pass = "BL, AP, CP and CSC are present."
+incomplete = "Missing: {missing}. Models without a modem have no CP. Mixing files from different releases can leave the device unable to start."
+recovery = "Only a recovery image was selected."
+fail = "The files are for different models: {models}."
+
+[check.integrity]
+title = "File integrity"
+pass = "Every MD5 matches. This shows that the files arrived intact, not who made them."
+fail = "The checksum does not match in: {slots}."
+unknown = "Not checked yet: {slots}."
+attention = "No checksum to compare in: {slots}."
+
+[check.contents]
+title = "Package contents"
+pass = "The contents match the selected slots."
+wrong_slot = "The file in {slot} is actually a {kind} package."
+unknown_kind = "The contents of {slot} were not recognized."
+misleading_name = "The name says {claimed}, but the contents are {found}."
+
+[check.bootloader]
+title = "Bootloader revision"
+pass = "Device: {device}. Firmware: {firmware}."
+fail = "The device has revision {device} and the firmware has {firmware}. The device refuses this downgrade."
+newer = "The firmware raises the revision from {device} to {firmware}. After that, older firmware can no longer be installed."
+unknown = "The installed revision or the one in the firmware is unknown."
+recovery = "A recovery image does not carry a bootloader revision."
+
+[check.release]
+title = "Release"
+pass = "BL, AP and CSC are from the same release ({release})."
+attention = "The files are from different releases: {versions}."
+
+[check.android]
+title = "Android version"
+same = "Android {device} on both sides."
+newer = "Update from Android {device} to {firmware}."
+older = "Downgrade from Android {device} to {firmware}. The device usually needs a factory reset to start."
+unknown = "One of the versions is unknown."
+
+[check.security_patch]
+title = "Security patch"
+pass = "Device: {device}. Firmware: {firmware}."
+older = "The firmware is older ({firmware}) than the installed one ({device})."
+unknown = "One of the dates is unknown."
+
+[check.region]
+title = "Region (CSC)"
+pass = "The firmware group {firmware} matches the device ({device})."
+attention = "The device reports {device} and the firmware is {firmware}. Carrier features may change and data may be erased."
+unknown_device = "The device did not report its CSC. The firmware is {firmware}."
+unknown_firmware = "The CSC of the firmware could not be determined."
+
+[check.partitions]
+title = "Partitions"
+pass = "All {count} images have a destination in the partition table of the device."
+unmapped = "No matching partition for: {files}."
+too_large = "{file} is {size}, but the partition holds at most {capacity}."
+unknown = "The partition table of the device has not been read yet."
+
+[check.partition_table]
+title = "Partition table"
+pass = "The firmware table is equal to the one on the device."
+attention = "{count} partitions differ: {partitions}. The firmware may need repartitioning, which Rustodin does not do."
+
+[check.user_data]
+title = "User data"
+kept = "HOME_CSC normally keeps user data. A backup is still recommended."
+erased = "The selected package normally erases everything on the device. Make a backup first."
+not_selected = "No package that erases data was selected. A backup is still recommended."
+
+[check.signature]
+title = "Signature"
+bootloader_decides = "Rustodin does not check Samsung's signature. The bootloader does that during the flash."
+locked = "The image has no Samsung signature block and the bootloader is locked, so the device will refuse it."
+unlocked = "The image has no Samsung signature block. It only works with the bootloader unlocked, and changes the Knox warranty bit permanently."
+unknown_lock = "The image has no Samsung signature block, and the state of the bootloader is unknown."
+
+[check.battery]
+title = "Battery"
+pass = "{level}%."
+low = "{level}%. Charge to at least 50%."
+unknown = "The level is unknown. Make sure it is at least 50%."
+
+[check.mode]
+title = "Connection mode"
+pass = "The device is in Download Mode."
+attention = "The device has to be in Download Mode to be flashed."

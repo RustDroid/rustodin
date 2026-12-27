@@ -17,7 +17,13 @@ pub enum Level {
 
 impl Level {
     pub const ALL: [Self; 7] = [
-        Self::Trace, Self::Debug, Self::Info, Self::Success, Self::Warning, Self::Error, Self::Critical,
+        Self::Trace,
+        Self::Debug,
+        Self::Info,
+        Self::Success,
+        Self::Warning,
+        Self::Error,
+        Self::Critical,
     ];
 
     #[must_use]
@@ -96,8 +102,11 @@ pub struct LogRecord {
 impl LogRecord {
     #[must_use]
     pub fn message(&self, lang: Lang) -> String {
-        let args: Vec<(&str, &str)> =
-            self.args.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+        let args: Vec<(&str, &str)> = self
+            .args
+            .iter()
+            .map(|(k, v)| (k.as_str(), v.as_str()))
+            .collect();
         i18n::fill(lang.t(&self.key), &args)
     }
 
@@ -111,8 +120,15 @@ impl LogRecord {
             return format!("[{time}] [{}] {message}{code}", self.level.label());
         }
         let time = self.at.format("%H:%M:%S%.3f");
-        let stage = self.stage.map(|s| format!(" ({})", lang.t(s.key()))).unwrap_or_default();
-        let details = self.details.as_ref().map(|d| format!(" | {d}")).unwrap_or_default();
+        let stage = self
+            .stage
+            .map(|s| format!(" ({})", lang.t(s.key())))
+            .unwrap_or_default();
+        let details = self
+            .details
+            .as_ref()
+            .map(|d| format!(" | {d}"))
+            .unwrap_or_default();
         format!(
             "[{time}] [{}] #{} {}{stage}: {message}{code}{details}",
             self.level.label(),
@@ -137,7 +153,15 @@ pub struct RecordBuilder {
 impl RecordBuilder {
     #[must_use]
     pub fn new(level: Level, module: Module, key: impl Into<String>) -> Self {
-        Self { level, module, key: key.into(), args: Vec::new(), stage: None, details: None, code: None }
+        Self {
+            level,
+            module,
+            key: key.into(),
+            args: Vec::new(),
+            stage: None,
+            details: None,
+            code: None,
+        }
     }
 
     #[must_use]
@@ -176,7 +200,12 @@ pub struct Filter {
 
 impl Default for Filter {
     fn default() -> Self {
-        Self { levels: Level::ALL.to_vec(), device: None, search: String::new(), technical: false }
+        Self {
+            levels: Level::ALL.to_vec(),
+            device: None,
+            search: String::new(),
+            technical: false,
+        }
     }
 }
 

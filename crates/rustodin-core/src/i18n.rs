@@ -73,7 +73,11 @@ impl Lang {
     /// Looks a key up, falling back to English and then to the key.
     #[must_use]
     pub fn t(self, key: &str) -> &'static str {
-        if let Some(text) = self.table().get(key).or_else(|| Self::EnUs.table().get(key)) {
+        if let Some(text) = self
+            .table()
+            .get(key)
+            .or_else(|| Self::EnUs.table().get(key))
+        {
             return text;
         }
         missing(key)
@@ -131,7 +135,11 @@ fn load(text: &str) -> Table {
 
 fn flatten(prefix: &str, table: &toml::Table, out: &mut Table) {
     for (key, value) in table {
-        let path = if prefix.is_empty() { key.clone() } else { format!("{prefix}.{key}") };
+        let path = if prefix.is_empty() {
+            key.clone()
+        } else {
+            format!("{prefix}.{key}")
+        };
         match value {
             toml::Value::Table(inner) => flatten(&path, inner, out),
             toml::Value::String(text) => {
@@ -149,7 +157,9 @@ fn flatten(prefix: &str, table: &toml::Table, out: &mut Table) {
 fn missing(key: &str) -> &'static str {
     use std::sync::Mutex;
     static MISSING: Mutex<Option<HashMap<String, &'static str>>> = Mutex::new(None);
-    let Ok(mut guard) = MISSING.lock() else { return "?" };
+    let Ok(mut guard) = MISSING.lock() else {
+        return "?";
+    };
     let map = guard.get_or_insert_with(HashMap::new);
     if let Some(known) = map.get(key) {
         return known;
@@ -173,13 +183,20 @@ mod tests {
         assert!(english.len() > 100, "ui.toml did not parse");
         assert_eq!(english, portuguese);
         for key in english {
-            assert_eq!(placeholders(Lang::EnUs.t(key)), placeholders(Lang::PtBr.t(key)), "{key}");
+            assert_eq!(
+                placeholders(Lang::EnUs.t(key)),
+                placeholders(Lang::PtBr.t(key)),
+                "{key}"
+            );
         }
     }
 
     fn placeholders(text: &str) -> Vec<&str> {
-        let mut found: Vec<&str> =
-            text.split('{').skip(1).filter_map(|part| part.split_once('}').map(|(n, _)| n)).collect();
+        let mut found: Vec<&str> = text
+            .split('{')
+            .skip(1)
+            .filter_map(|part| part.split_once('}').map(|(n, _)| n))
+            .collect();
         found.sort_unstable();
         found
     }
@@ -189,17 +206,30 @@ mod tests {
         let states = AppState::ALL.iter().map(|s| s.key());
         let device = DeviceFact::ALL.iter().map(|f| f.key());
         let firmware = FirmwareFact::ALL.iter().map(|f| f.key());
-        let confidence = [Confidence::Low, Confidence::Medium, Confidence::High].map(Confidence::key);
-        let modes = [ConnectionMode::Disconnected, ConnectionMode::Download, ConnectionMode::Other]
-            .map(ConnectionMode::key);
-        for key in states.chain(device).chain(firmware).chain(confidence).chain(modes) {
+        let confidence =
+            [Confidence::Low, Confidence::Medium, Confidence::High].map(Confidence::key);
+        let modes = [
+            ConnectionMode::Disconnected,
+            ConnectionMode::Download,
+            ConnectionMode::Other,
+        ]
+        .map(ConnectionMode::key);
+        for key in states
+            .chain(device)
+            .chain(firmware)
+            .chain(confidence)
+            .chain(modes)
+        {
             assert!(Lang::EnUs.has(key), "missing {key}");
         }
     }
 
     #[test]
     fn placeholders_are_filled_once() {
-        assert_eq!(fill("{a} and {b}", &[("a", "{b}"), ("b", "2")]), "{b} and 2");
+        assert_eq!(
+            fill("{a} and {b}", &[("a", "{b}"), ("b", "2")]),
+            "{b} and 2"
+        );
         assert_eq!(fill("{unknown} {", &[]), "{unknown} {");
     }
 

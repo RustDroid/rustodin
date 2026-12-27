@@ -19,14 +19,24 @@ fn samples_are_recognized_by_content() {
     assert_eq!(ap.kind.value, FirmwareKind::Ap);
     assert!(matches!(ap.integrity, Integrity::Verified { .. }));
     assert_eq!(ap.images.len(), 4);
-    assert_eq!(ap.images.iter().find(|i| i.name == "super.img.lz4").unwrap().content, Format::Sparse);
+    assert_eq!(
+        ap.images
+            .iter()
+            .find(|i| i.name == "super.img.lz4")
+            .unwrap()
+            .content,
+        Format::Sparse
+    );
     for image in ap.flashable() {
         let len = check_image(&ap.path, image, Job::quiet()).unwrap();
         assert_eq!(Some(len), image.image_len, "{}", image.name);
     }
 
     let version = ap.version.as_ref().unwrap();
-    assert_eq!((version.value.raw.as_str(), version.confidence), (VERSION, Confidence::High));
+    assert_eq!(
+        (version.value.raw.as_str(), version.confidence),
+        (VERSION, Confidence::High)
+    );
     let fact = |f| ap.fact(f).map(|s| s.value.as_str());
     assert_eq!(fact(FirmwareFact::Model), Some(MODEL));
     assert_eq!(fact(FirmwareFact::AndroidVersion), Some("14"));
@@ -66,7 +76,11 @@ fn home_csc_wins_and_the_pit_is_only_for_reference() {
     assert_eq!(pit.entries.len(), 12);
 
     let csc = Package::inspect(&samples.csc).unwrap();
-    assert!(csc.images.iter().any(|i| i.name.ends_with(".pit") && !i.flashable));
+    assert!(
+        csc.images
+            .iter()
+            .any(|i| i.name.ends_with(".pit") && !i.flashable)
+    );
     set.assign(Slot::Csc, csc);
     assert!(set.erases_data());
 }

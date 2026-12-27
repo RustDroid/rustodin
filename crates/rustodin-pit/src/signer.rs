@@ -26,7 +26,9 @@ impl SignerInfo {
     /// Finds the last signer block in `data`.
     #[must_use]
     pub fn find(data: &[u8]) -> Option<Self> {
-        let at = data.windows(SIGNER_MAGIC.len()).rposition(|w| w == SIGNER_MAGIC)?;
+        let at = data
+            .windows(SIGNER_MAGIC.len())
+            .rposition(|w| w == SIGNER_MAGIC)?;
         Self::parse(data.get(at..at + INFO_LEN)?)
     }
 
@@ -40,7 +42,9 @@ impl SignerInfo {
             variant: c_string(raw.get(144..148)?),
         };
         // A stray magic in unrelated data yields unprintable fields.
-        let readable = [&info.version, &info.model].iter().all(|s| !s.contains('\u{fffd}'));
+        let readable = [&info.version, &info.model]
+            .iter()
+            .all(|s| !s.contains('\u{fffd}'));
         readable.then_some(info)
     }
 }

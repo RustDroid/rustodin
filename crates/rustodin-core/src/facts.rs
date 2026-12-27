@@ -82,7 +82,11 @@ pub struct Sourced<T> {
 
 impl<T> Sourced<T> {
     pub const fn new(value: T, source: Source, confidence: Confidence) -> Self {
-        Self { value, source, confidence }
+        Self {
+            value,
+            source,
+            confidence,
+        }
     }
 }
 
@@ -217,20 +221,34 @@ pub struct DeviceProfile {
 impl DeviceProfile {
     #[must_use]
     pub fn new(mode: ConnectionMode) -> Self {
-        Self { mode, ..Self::default() }
+        Self {
+            mode,
+            ..Self::default()
+        }
     }
 
     /// Records a fact. A stronger value is never replaced by a weaker one.
-    pub fn set(&mut self, fact: DeviceFact, value: impl Into<String>, source: Source, confidence: Confidence) {
+    pub fn set(
+        &mut self,
+        fact: DeviceFact,
+        value: impl Into<String>,
+        source: Source,
+        confidence: Confidence,
+    ) {
         let value = value.into();
         let value = value.trim();
         if value.is_empty() {
             return;
         }
-        if self.facts.get(&fact).is_some_and(|known| known.confidence > confidence) {
+        if self
+            .facts
+            .get(&fact)
+            .is_some_and(|known| known.confidence > confidence)
+        {
             return;
         }
-        self.facts.insert(fact, Sourced::new(value.to_owned(), source, confidence));
+        self.facts
+            .insert(fact, Sourced::new(value.to_owned(), source, confidence));
     }
 
     #[must_use]
@@ -251,12 +269,17 @@ impl DeviceProfile {
     /// The installed bootloader version, when the device reports the full string.
     #[must_use]
     pub fn bootloader(&self) -> Option<FirmwareVersion> {
-        self.text(DeviceFact::Bootloader).and_then(FirmwareVersion::parse)
+        self.text(DeviceFact::Bootloader)
+            .and_then(FirmwareVersion::parse)
     }
 
     #[must_use]
     pub fn battery_percent(&self) -> Option<u8> {
-        self.text(DeviceFact::BatteryLevel)?.trim_end_matches('%').trim().parse().ok()
+        self.text(DeviceFact::BatteryLevel)?
+            .trim_end_matches('%')
+            .trim()
+            .parse()
+            .ok()
     }
 }
 
@@ -267,24 +290,44 @@ mod tests {
     #[test]
     fn weaker_evidence_never_overrides_stronger() {
         let mut profile = DeviceProfile::new(ConnectionMode::AndroidAdb);
-        profile.set(DeviceFact::Model, "SM-S918B", Source::AdbProperty, Confidence::High);
+        profile.set(
+            DeviceFact::Model,
+            "SM-S918B",
+            Source::AdbProperty,
+            Confidence::High,
+        );
         profile.set(DeviceFact::Model, "SM-S911B", Source::Usb, Confidence::Low);
         assert_eq!(profile.model().unwrap().as_str(), "SM-S918B");
-        profile.set(DeviceFact::Model, "SM-S916B", Source::DownloadMode, Confidence::High);
+        profile.set(
+            DeviceFact::Model,
+            "SM-S916B",
+            Source::DownloadMode,
+            Confidence::High,
+        );
         assert_eq!(profile.model().unwrap().as_str(), "SM-S916B");
     }
 
     #[test]
     fn blank_values_are_unavailable_not_empty() {
         let mut profile = DeviceProfile::default();
-        profile.set(DeviceFact::Csc, "   ", Source::AdbProperty, Confidence::High);
+        profile.set(
+            DeviceFact::Csc,
+            "   ",
+            Source::AdbProperty,
+            Confidence::High,
+        );
         assert!(profile.get(DeviceFact::Csc).is_none());
     }
 
     #[test]
     fn battery_accepts_a_percent_sign() {
         let mut profile = DeviceProfile::default();
-        profile.set(DeviceFact::BatteryLevel, "83 %", Source::AdbService, Confidence::High);
+        profile.set(
+            DeviceFact::BatteryLevel,
+            "83 %",
+            Source::AdbService,
+            Confidence::High,
+        );
         assert_eq!(profile.battery_percent(), Some(83));
     }
 }

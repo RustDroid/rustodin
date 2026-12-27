@@ -23,7 +23,14 @@ pub fn profile(scenario: Scenario) -> DeviceProfile {
         (DeviceFact::Architecture, "arm64-v8a"),
         (DeviceFact::AndroidVersion, "14"),
         (DeviceFact::SecurityPatch, "2023-10-01"),
-        (DeviceFact::Bootloader, if other { "T000YXXU3AWJ1" } else { "T000XXXU3AWJ1" }),
+        (
+            DeviceFact::Bootloader,
+            if other {
+                "T000YXXU3AWJ1"
+            } else {
+                "T000XXXU3AWJ1"
+            },
+        ),
         (DeviceFact::BootloaderRevision, "3"),
         (DeviceFact::Csc, "SIM/OXM"),
         (DeviceFact::BootloaderLock, "locked"),

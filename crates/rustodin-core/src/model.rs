@@ -21,7 +21,11 @@ impl ModelNumber {
         let base = upper.split(['/', ' ', '_']).next().unwrap_or_default();
         let bare = base.strip_prefix("SM-").unwrap_or(base);
         let letters = bare.chars().take_while(char::is_ascii_alphabetic).count();
-        let digits = bare.chars().skip(letters).take_while(char::is_ascii_digit).count();
+        let digits = bare
+            .chars()
+            .skip(letters)
+            .take_while(char::is_ascii_digit)
+            .count();
         let plausible = (4..=9).contains(&bare.len())
             && bare.chars().all(|c| c.is_ascii_alphanumeric())
             && (1..=2).contains(&letters)
@@ -50,7 +54,9 @@ impl ModelNumber {
 
     fn family(&self) -> &str {
         let bare = self.bare();
-        let end = bare.rfind(|c: char| c.is_ascii_digit()).map_or(bare.len(), |i| i + 1);
+        let end = bare
+            .rfind(|c: char| c.is_ascii_digit())
+            .map_or(bare.len(), |i| i + 1);
         &bare[..end]
     }
 }
@@ -67,8 +73,18 @@ mod tests {
 
     #[test]
     fn normalizes_the_usual_spellings() {
-        for text in ["SM-S918B", "sm-s918b", "S918B", " SM-S918B/DS ", "SM-S918B_DS"] {
-            assert_eq!(ModelNumber::parse(text).unwrap().as_str(), "SM-S918B", "{text}");
+        for text in [
+            "SM-S918B",
+            "sm-s918b",
+            "S918B",
+            " SM-S918B/DS ",
+            "SM-S918B_DS",
+        ] {
+            assert_eq!(
+                ModelNumber::parse(text).unwrap().as_str(),
+                "SM-S918B",
+                "{text}"
+            );
         }
         assert_eq!(ModelNumber::parse("SM-G991U1").unwrap().bare(), "G991U1");
         assert_eq!(ModelNumber::parse("SM-A0466").unwrap().as_str(), "SM-A0466");
@@ -76,7 +92,15 @@ mod tests {
 
     #[test]
     fn rejects_names_that_are_not_models() {
-        for text in ["", "Galaxy S23 Ultra", "SM-", "S9", "12345", "ABCDEFGHIJKL", "SM-S918B\u{e9}"] {
+        for text in [
+            "",
+            "Galaxy S23 Ultra",
+            "SM-",
+            "S9",
+            "12345",
+            "ABCDEFGHIJKL",
+            "SM-S918B\u{e9}",
+        ] {
             assert!(ModelNumber::parse(text).is_none(), "{text}");
         }
     }

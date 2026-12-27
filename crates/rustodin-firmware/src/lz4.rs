@@ -38,6 +38,8 @@ mod tests {
             let info = FrameInfo::new().content_size(size);
             let mut encoder = FrameEncoder::with_frame_info(info, Vec::new());
             encoder.write_all(&data).unwrap();
+            // Without this, a single-block frame records its size on its own.
+            encoder.flush().unwrap();
             assert_eq!(content_size(&encoder.finish().unwrap()), Some(size));
         }
     }
