@@ -173,29 +173,32 @@ impl Pit {
     ///
     /// The table stores the flash file name (`boot.img`), and packages may hold
     /// the same file compressed (`boot.img.lz4`). Matching is otherwise exact:
-    /// guessing by similarity could write an image to the wrong partition.
+    /// guessing by similarity could write an image to the wrong partition. For
+    /// the same reason, a name claimed by two partitions belongs to neither.
     #[must_use]
     pub fn target_for(&self, file_name: &str) -> Option<&PitEntry> {
         let plain = file_name.strip_suffix(".lz4").unwrap_or(file_name);
-        self.entries.iter().find(|entry| {
+        let mut found = self.entries.iter().filter(|entry| {
             !entry.file_name.is_empty()
                 && (entry.file_name == plain || entry.file_name == file_name)
-        })
+        });
+        let first = found.next()?;
+        found.next().is_none().then_some(first)
     }
 
     /// Partitions that differ between two tables, by name.
     #[must_use]
     pub fn differences(&self, other: &Self) -> Vec<String> {
-        let mut names = Vec::new();
-        for entry in &self.entries {
-            match other.entries.iter().find(|o| o.name == entry.name) {
-                Some(o) if o.id == entry.id && o.block_count == entry.block_count => {}
-                _ => names.push(entry.name.clone()),
-            }
-        }
-        for entry in &other.entries {
-            if !self.entries.iter().any(|e| e.name == entry.name) {
-                names.push(entry.name.clone());
+        let mut names: Vec<String> = Vec::new();
+        for (own, theirs) in [(self, other), (other, self)] {
+            for entry in &own.entries {
+                // Names can repeat, so the first one is not always the match.
+                let same = theirs.entries.iter().any(|e| {
+                    e.name == entry.name && e.id == entry.id && e.block_count == entry.block_count
+                });
+                if !same && !names.contains(&entry.name) {
+                    names.push(entry.name.clone());
+                }
             }
         }
         names
@@ -410,5 +413,22 @@ mod tests {
         other.entries.remove(3);
         assert_eq!(sample().differences(&other), ["RECOVERY", "EFS"]);
         assert!(sample().differences(&sample()).is_empty());
+    }
+
+    /// Found by the fuzzer.
+    #[test]
+    fn a_table_with_repeated_names_equals_itself() {
+        let mut pit = sample();
+        pit.entries[1].name = "BOOT".into();
+        assert!(pit.differences(&pit).is_empty());
+        assert_eq!(pit.differences(&sample()), ["BOOT", "RECOVERY"]);
+    }
+
+    #[test]
+    fn a_file_claimed_by_two_partitions_has_no_destination() {
+        let mut pit = sample();
+        pit.entries[1].file_name = "boot.img".into();
+        assert!(pit.target_for("boot.img").is_none());
+        assert!(pit.target_for("boot.img.lz4").is_none());
     }
 }
