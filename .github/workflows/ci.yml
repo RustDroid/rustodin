@@ -49,6 +49,8 @@ jobs:
       - uses: actions/checkout@v7
       - run: rustup show
       - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
       - run: scripts/explain.sh cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: scripts/explain.sh cargo test --workspace --locked --no-fail-fast
       - run: scripts/explain.sh cargo build --release --locked
@@ -66,5 +68,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: fuzz
+          cache-on-failure: true
       - run: cargo install --locked cargo-fuzz@0.13.2
       - run: scripts/explain.sh cargo +nightly fuzz run ${{ matrix.target }} -- -max_total_time=60 -max_len=65536

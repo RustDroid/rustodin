@@ -44,8 +44,8 @@ impl SerialTransport {
             .timeout(Duration::from_secs(1))
             .open()
             .map_err(|e| match e.kind {
-                serialport::ErrorKind::NoDevice => UsbError::Busy(e.to_string()),
-                serialport::ErrorKind::Io(ErrorKind::PermissionDenied) => {
+                serialport::ErrorKind::NoDevice
+                | serialport::ErrorKind::Io(ErrorKind::PermissionDenied) => {
                     UsbError::Busy(e.to_string())
                 }
                 _ => UsbError::Other(e.to_string()),
@@ -99,10 +99,10 @@ impl Transport for SerialTransport {
 fn convert(error: &std::io::Error) -> TransportError {
     match error.kind() {
         ErrorKind::TimedOut => TransportError::Timeout,
-        ErrorKind::NotFound | ErrorKind::BrokenPipe | ErrorKind::NotConnected => {
-            TransportError::Disconnected
-        }
-        ErrorKind::PermissionDenied => TransportError::Disconnected,
+        ErrorKind::NotFound
+        | ErrorKind::BrokenPipe
+        | ErrorKind::NotConnected
+        | ErrorKind::PermissionDenied => TransportError::Disconnected,
         _ => TransportError::Io(error.to_string()),
     }
 }
