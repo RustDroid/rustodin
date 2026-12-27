@@ -31,18 +31,24 @@ impl App {
         let start = Instant::now();
         self.log.begin_operation();
         self.begin_cancellable();
-        self.log.write(self.info(Module::Flash, "log.dry_run").stage(Stage::DryRun));
+        self.log
+            .write(self.info(Module::Flash, "log.dry_run").stage(Stage::DryRun));
         let mut steps = Vec::new();
         let result = self.rehearse(&mut steps);
         let success = result.is_ok() && steps.iter().all(|s| s.outcome != StepOutcome::Failed);
-        let bytes = result.as_ref().map_or(0, |plan| plan.as_ref().map_or(0, |p| p.total));
+        let bytes = result
+            .as_ref()
+            .map_or(0, |plan| plan.as_ref().map_or(0, |p| p.total));
         let partitions = result
             .as_ref()
             .ok()
             .and_then(Option::as_ref)
             .map(|p| p.items.iter().map(|i| i.target.partition.clone()).collect())
             .unwrap_or_default();
-        steps.push(StepReport::new("step.hardware_pending", StepOutcome::NeedsHardware));
+        steps.push(StepReport::new(
+            "step.hardware_pending",
+            StepOutcome::NeedsHardware,
+        ));
         let report = OperationReport {
             operation: Operation::DryRun,
             success,
@@ -63,17 +69,26 @@ impl App {
 
     fn rehearse(&mut self, steps: &mut Vec<StepReport>) -> Result<Option<FlashPlan>, Diagnosis> {
         use StepOutcome::{Attention, Failed, NeedsHardware, Passed};
-        let verdict = self.report.as_ref().map_or(Verdict::NotVerified, |r| r.verdict);
+        let verdict = self
+            .report
+            .as_ref()
+            .map_or(Verdict::NotVerified, |r| r.verdict);
         steps.push(
-            StepReport::new("step.compatibility", match verdict {
-                Verdict::Compatible => Passed,
-                Verdict::Attention | Verdict::NotVerified => Attention,
-                Verdict::Incompatible => Failed,
-            })
+            StepReport::new(
+                "step.compatibility",
+                match verdict {
+                    Verdict::Compatible => Passed,
+                    Verdict::Attention | Verdict::NotVerified => Attention,
+                    Verdict::Incompatible => Failed,
+                },
+            )
             .arg("verdict", self.settings.lang().t(verdict.key())),
         );
         let connected = self.simulator.is_some()
-            || self.device.as_ref().is_some_and(|d| d.mode == rustodin_core::ConnectionMode::Download);
+            || self
+                .device
+                .as_ref()
+                .is_some_and(|d| d.mode == rustodin_core::ConnectionMode::Download);
         if connected {
             self.ensure_pit().inspect_err(|_| {
                 steps.push(StepReport::new("step.connection_failed", Failed));
@@ -83,7 +98,11 @@ impl App {
         } else {
             steps.push(StepReport::new("step.no_device", NeedsHardware));
         }
-        let own = self.firmware.pit.as_ref().map(|(_, pit)| Arc::new(pit.clone()));
+        let own = self
+            .firmware
+            .pit
+            .as_ref()
+            .map(|(_, pit)| Arc::new(pit.clone()));
         let (pit, from_device) = match (self.device_pit.clone(), own) {
             (Some(pit), _) => (pit, true),
             (None, Some(pit)) => (pit, false),
@@ -101,8 +120,15 @@ impl App {
                 .arg("count", plan.items.len())
                 .arg("size", rustodin_core::format::bytes(plan.total)),
         );
-        let key = if from_device { "step.partitions_device" } else { "step.partitions_firmware" };
-        steps.push(StepReport::new(key, if from_device { Passed } else { Attention }));
+        let key = if from_device {
+            "step.partitions_device"
+        } else {
+            "step.partitions_firmware"
+        };
+        steps.push(StepReport::new(
+            key,
+            if from_device { Passed } else { Attention },
+        ));
         Ok(Some(plan))
     }
 
@@ -124,7 +150,11 @@ impl App {
             }
         }
         let size = rustodin_core::format::bytes(set.expanded_len().unwrap_or(0));
-        steps.push(StepReport::new("step.images", StepOutcome::Passed).arg("count", count).arg("size", size));
+        steps.push(
+            StepReport::new("step.images", StepOutcome::Passed)
+                .arg("count", count)
+                .arg("size", size),
+        );
         Ok(())
     }
 
@@ -142,7 +172,11 @@ impl App {
             return Some(ErrorCode::SysState);
         }
         if self.simulator.is_none() {
-            if self.device.as_ref().is_none_or(|d| d.mode != rustodin_core::ConnectionMode::Download) {
+            if self
+                .device
+                .as_ref()
+                .is_none_or(|d| d.mode != rustodin_core::ConnectionMode::Download)
+            {
                 return Some(ErrorCode::DevMode);
             }
             if !self.settings.hardware_flash {
@@ -161,12 +195,20 @@ impl App {
     /// showed before.
     pub fn flash(&mut self, options: FlashOptions) -> Option<OperationReport> {
         if let Some(code) = self.flash_blocker() {
-            self.problem(Diagnosis::new(code, Stage::Preparation, "the flash was not started"));
+            self.problem(Diagnosis::new(
+                code,
+                Stage::Preparation,
+                "the flash was not started",
+            ));
             return None;
         }
         self.analyze()?;
         if self.state() != AppState::Ready {
-            self.problem(Diagnosis::new(ErrorCode::SecBlocked, Stage::Compatibility, "incompatible firmware"));
+            self.problem(Diagnosis::new(
+                ErrorCode::SecBlocked,
+                Stage::Compatibility,
+                "incompatible firmware",
+            ));
             return None;
         }
         if !self.go(AppState::Preparing) {
@@ -175,15 +217,22 @@ impl App {
         let start = Instant::now();
         self.log.begin_operation();
         self.begin_cancellable();
-        let operation =
-            if self.simulator.is_some() { Operation::SimulatedFlash } else { Operation::Flash };
+        let operation = if self.simulator.is_some() {
+            Operation::SimulatedFlash
+        } else {
+            Operation::Flash
+        };
         let result = self.flash_steps(options);
         self.log.end_operation();
         let (state, problem, summary) = match result {
             Ok(summary) => (AppState::Completed, None, Some(summary)),
             Err(diagnosis) => {
                 let started = matches!(diagnosis.condition, DeviceCondition::WriteStarted { .. });
-                let state = if started { AppState::RecoveryRequired } else { AppState::Failed };
+                let state = if started {
+                    AppState::RecoveryRequired
+                } else {
+                    AppState::Failed
+                };
                 (state, Some(*diagnosis), None)
             }
         };
@@ -195,7 +244,10 @@ impl App {
         self.reevaluate();
         let mut steps = Vec::new();
         if summary.as_ref().is_some_and(|s| !s.reboot_confirmed) {
-            steps.push(StepReport::new("step.reboot_unconfirmed", StepOutcome::Attention));
+            steps.push(StepReport::new(
+                "step.reboot_unconfirmed",
+                StepOutcome::Attention,
+            ));
         }
         let report = OperationReport {
             operation,
@@ -203,9 +255,13 @@ impl App {
             steps,
             partitions: match (&summary, &problem) {
                 (Some(summary), _) => summary.partitions.clone(),
-                (None, Some(Diagnosis { condition: DeviceCondition::WriteStarted { completed, .. }, .. })) => {
-                    completed.clone()
-                }
+                (
+                    None,
+                    Some(Diagnosis {
+                        condition: DeviceCondition::WriteStarted { completed, .. },
+                        ..
+                    }),
+                ) => completed.clone(),
                 _ => Vec::new(),
             },
             bytes: summary.as_ref().map_or(0, |s| s.bytes),
@@ -220,10 +276,16 @@ impl App {
         Some(report)
     }
 
-    fn flash_steps(&mut self, options: FlashOptions) -> Result<rustodin_flash::Summary, Box<Diagnosis>> {
+    fn flash_steps(
+        &mut self,
+        options: FlashOptions,
+    ) -> Result<rustodin_flash::Summary, Box<Diagnosis>> {
         self.ensure_pit().map_err(Box::new)?;
         self.reevaluate();
-        let verdict = self.report.as_ref().map_or(Verdict::NotVerified, |r| r.verdict);
+        let verdict = self
+            .report
+            .as_ref()
+            .map_or(Verdict::NotVerified, |r| r.verdict);
         let authorization = if self.simulator.is_some() && verdict != Verdict::Incompatible {
             Some(WriteAuthorization::simulated())
         } else {
@@ -234,73 +296,115 @@ impl App {
             })
         };
         let Some(authorization) = authorization else {
-            let code = if verdict == Verdict::Incompatible { ErrorCode::SecBlocked } else { ErrorCode::SecNotAuthorized };
+            let code = if verdict == Verdict::Incompatible {
+                ErrorCode::SecBlocked
+            } else {
+                ErrorCode::SecNotAuthorized
+            };
             return Err(Box::new(
-                Diagnosis::new(code, Stage::Preparation, format!("verdict {verdict:?}, confirmed {}", options.confirmed))
-                    .on_device(DeviceCondition::OnlyRead),
+                Diagnosis::new(
+                    code,
+                    Stage::Preparation,
+                    format!("verdict {verdict:?}, confirmed {}", options.confirmed),
+                )
+                .on_device(DeviceCondition::OnlyRead),
             ));
         };
         let internal = |text: &str| {
             Box::new(
-                Diagnosis::new(ErrorCode::SysInternal, Stage::Preparation, text).on_device(DeviceCondition::OnlyRead),
+                Diagnosis::new(ErrorCode::SysInternal, Stage::Preparation, text)
+                    .on_device(DeviceCondition::OnlyRead),
             )
         };
-        let pit = self.device_pit.clone().ok_or_else(|| internal("no partition table"))?;
-        self.log.write(self.info(Module::Flash, "log.preparing").stage(Stage::Preparation));
+        let pit = self
+            .device_pit
+            .clone()
+            .ok_or_else(|| internal("no partition table"))?;
+        self.log.write(
+            self.info(Module::Flash, "log.preparing")
+                .stage(Stage::Preparation),
+        );
         let plan = self
             .prepare_plan(&pit)
             .map_err(|d| Box::new(d.on_device(DeviceCondition::OnlyRead)))?;
-        let session = self.session.take().ok_or_else(|| internal("no open session"))?;
-        let after = if options.auto_reboot { After::Reboot } else { After::Stay };
+        let session = self
+            .session
+            .take()
+            .ok_or_else(|| internal("no open session"))?;
+        let after = if options.auto_reboot {
+            After::Reboot
+        } else {
+            After::Stay
+        };
 
         let start = Instant::now();
         let mut meter = RateMeter::default();
-        let mut update = ProgressUpdate { total: plan.total, ..ProgressUpdate::default() };
+        let mut update = ProgressUpdate {
+            total: plan.total,
+            ..ProgressUpdate::default()
+        };
         let mut last_event = Duration::ZERO;
-        run(session, &plan, &authorization, after, &mut |progress| match progress {
-            Progress::Started => {
-                self.go(AppState::Flashing);
-            }
-            Progress::Image { index, count, partition, file, len } => {
-                self.log.write(
-                    self.info(Module::Flash, "log.sending")
-                        .stage(Stage::Transfer)
-                        .arg("partition", partition)
-                        .arg("size", rustodin_core::format::bytes(len))
-                        .details(file),
-                );
-                update.item = Some(partition.to_owned());
-                update.position = Some((index, count));
-            }
-            Progress::Bytes { done, total, .. } => {
-                let elapsed = start.elapsed();
-                meter.update(elapsed, done);
-                update.done = done;
-                update.elapsed = elapsed;
-                // Ten updates a second are smooth enough and keep the link busy.
-                if done == total || elapsed.saturating_sub(last_event) >= Duration::from_millis(100) {
-                    last_event = elapsed;
-                    update.bytes_per_second = meter.bytes_per_second();
-                    update.remaining = meter.remaining(total);
-                    update.samples = Arc::new(meter.samples().to_vec());
-                    self.emit(Event::Progress(update.clone()));
+        run(
+            session,
+            &plan,
+            &authorization,
+            after,
+            &mut |progress| match progress {
+                Progress::Started => {
+                    self.go(AppState::Flashing);
                 }
-            }
-            Progress::ImageDone { partition } => self.log.write(
-                RecordBuilder::new(Level::Success, Module::Flash, "log.confirmed")
-                    .stage(Stage::Transfer)
-                    .arg("partition", partition),
-            ),
-            Progress::Closing => {
-                self.go(AppState::Verifying);
-            }
-        })
+                Progress::Image {
+                    index,
+                    count,
+                    partition,
+                    file,
+                    len,
+                } => {
+                    self.log.write(
+                        self.info(Module::Flash, "log.sending")
+                            .stage(Stage::Transfer)
+                            .arg("partition", partition)
+                            .arg("size", rustodin_core::format::bytes(len))
+                            .details(file),
+                    );
+                    update.item = Some(partition.to_owned());
+                    update.position = Some((index, count));
+                }
+                Progress::Bytes { done, total, .. } => {
+                    let elapsed = start.elapsed();
+                    meter.update(elapsed, done);
+                    update.done = done;
+                    update.elapsed = elapsed;
+                    // Ten updates a second are smooth enough and keep the link busy.
+                    if done == total
+                        || elapsed.saturating_sub(last_event) >= Duration::from_millis(100)
+                    {
+                        last_event = elapsed;
+                        update.bytes_per_second = meter.bytes_per_second();
+                        update.remaining = meter.remaining(total);
+                        update.samples = Arc::new(meter.samples().to_vec());
+                        self.emit(Event::Progress(update.clone()));
+                    }
+                }
+                Progress::ImageDone { partition } => self.log.write(
+                    RecordBuilder::new(Level::Success, Module::Flash, "log.confirmed")
+                        .stage(Stage::Transfer)
+                        .arg("partition", partition),
+                ),
+                Progress::Closing => {
+                    self.go(AppState::Verifying);
+                }
+            },
+        )
     }
 
     /// Logs, records and announces a finished operation.
     fn finish(&mut self, report: &OperationReport) {
-        let (level, key) =
-            if report.success { (Level::Success, "log.pass") } else { (Level::Critical, "log.fail") };
+        let (level, key) = if report.success {
+            (Level::Success, "log.pass")
+        } else {
+            (Level::Critical, "log.fail")
+        };
         let lang = self.settings.lang();
         self.log.write(
             RecordBuilder::new(level, Module::Flash, key)
@@ -311,10 +415,26 @@ impl App {
         let entry = HistoryEntry {
             at: Local::now(),
             operation: report.operation,
-            result: if report.success { OperationResult::Success } else { OperationResult::Failure },
-            model: self.device.as_ref().and_then(|d| d.model()).map(|m| m.as_str().to_owned()),
-            firmware: self.firmware.versions().next().map(|(_, v)| v.value.raw.clone()),
-            files: self.firmware.packages().map(|(s, p)| (s.to_string(), p.file_name())).collect(),
+            result: if report.success {
+                OperationResult::Success
+            } else {
+                OperationResult::Failure
+            },
+            model: self
+                .device
+                .as_ref()
+                .and_then(|d| d.model())
+                .map(|m| m.as_str().to_owned()),
+            firmware: self
+                .firmware
+                .versions()
+                .next()
+                .map(|(_, v)| v.value.raw.clone()),
+            files: self
+                .firmware
+                .packages()
+                .map(|(s, p)| (s.to_string(), p.file_name()))
+                .collect(),
             bytes: report.bytes,
             seconds: report.elapsed.as_secs(),
             code: report.problem.as_ref().map(|p| p.code),

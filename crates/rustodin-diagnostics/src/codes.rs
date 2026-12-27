@@ -105,33 +105,33 @@ catalog! {
     FwSparse = "FW-007", Error, AfterFix, "corrupted-firmware";
     FwTruncated = "FW-008", Error, AfterFix, "corrupted-firmware";
     FwEncrypted = "FW-009", Error, AfterFix, "firmware-files";
-    FwMixed = "FW-010", Error, AfterFix, "check-model";
+    FwMixed = "FW-010", Error, AfterFix, "check-compatibility";
     FwNoChecksum = "FW-011", Warning, Safe, "firmware-files";
     FwEmpty = "FW-012", Error, AfterFix, "firmware-files";
-    FwModel = "FW-MODEL-001", Critical, Never, "check-model";
+    FwModel = "FW-MODEL-001", Critical, Never, "model-mismatch";
     FwBootUnknown = "FW-BOOT-001", Warning, AfterFix, "bootloader-incompatible";
     FwBootOlder = "FW-BOOT-002", Critical, Never, "bootloader-incompatible";
     FwCsc = "FW-CSC-001", Warning, Safe, "csc-home-csc";
-    FwData = "FW-DATA-001", Warning, Safe, "csc-home-csc";
+    FwData = "FW-DATA-001", Warning, Safe, "data-loss";
 
-    PitMagic = "PIT-001", Error, AfterFix, "failure-codes";
-    PitTruncated = "PIT-002", Error, AfterFix, "failure-codes";
-    PitLimit = "PIT-003", Error, Never, "failure-codes";
-    PitRead = "PIT-004", Error, AfterFix, "failure-codes";
-    PitUnmapped = "PIT-005", Critical, Never, "check-model";
-    PitTooLarge = "PIT-006", Critical, Never, "check-model";
-    PitDifferent = "PIT-007", Warning, AfterFix, "check-model";
+    PitMagic = "PIT-001", Error, AfterFix, "partition-errors";
+    PitTruncated = "PIT-002", Error, AfterFix, "partition-errors";
+    PitLimit = "PIT-003", Error, Never, "partition-errors";
+    PitRead = "PIT-004", Error, AfterFix, "partition-errors";
+    PitUnmapped = "PIT-005", Critical, Never, "partition-errors";
+    PitTooLarge = "PIT-006", Critical, Never, "partition-errors";
+    PitDifferent = "PIT-007", Warning, AfterFix, "partition-errors";
 
     IoRead = "IO-001", Error, AfterFix, "corrupted-firmware";
-    IoWrite = "IO-002", Error, AfterFix, "firmware-files";
-    IoSpace = "IO-003", Error, AfterFix, "firmware-files";
+    IoWrite = "IO-002", Error, AfterFix, "prepare-computer";
+    IoSpace = "IO-003", Error, AfterFix, "prepare-computer";
     IoChanged = "IO-004", Error, AfterFix, "firmware-files";
 
     DevHandshake = "DEV-001", Error, AfterFix, "download-mode";
     DevReply = "DEV-002", Error, AfterFix, "failure-codes";
     DevMode = "DEV-003", Warning, AfterFix, "download-mode";
     DevUnknownModel = "DEV-004", Warning, AfterFix, "check-model";
-    DevBattery = "DEV-005", Warning, AfterFix, "download-mode";
+    DevBattery = "DEV-005", Warning, AfterFix, "prepare-computer";
     DevLocked = "DEV-006", Error, Never, "unlock-requirements";
 
     AdbServer = "ADB-001", Warning, AfterFix, "usb-debugging";
@@ -150,14 +150,14 @@ catalog! {
     FlashReboot = "FLASH-008", Warning, Safe, "stuck-in-download-mode";
 
     SecNotAuthorized = "SEC-001", Error, AfterFix, "flash-stock-rom";
-    SecBlocked = "SEC-002", Error, Never, "check-model";
+    SecBlocked = "SEC-002", Error, Never, "check-compatibility";
 
     SysState = "SYS-001", Error, Safe, "failure-codes";
     SysInternal = "SYS-002", Error, Safe, "failure-codes";
-    SysCancelled = "SYS-003", Warning, Safe, "failure-codes";
+    SysCancelled = "SYS-003", Warning, Safe, "follow-progress";
 
-    CfgRead = "CFG-001", Warning, Safe, "failure-codes";
-    CfgWrite = "CFG-002", Warning, AfterFix, "failure-codes";
+    CfgRead = "CFG-001", Warning, Safe, "prepare-computer";
+    CfgWrite = "CFG-002", Warning, AfterFix, "prepare-computer";
 }
 
 impl ErrorCode {

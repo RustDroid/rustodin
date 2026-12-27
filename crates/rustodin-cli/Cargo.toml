@@ -1,0 +1,30 @@
+[package]
+name = "rustodin-cli"
+description = "Command-line interface of Rustodin"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+clap.workspace = true
+rustodin-adb.workspace = true
+rustodin-app.workspace = true
+rustodin-core.workspace = true
+rustodin-diagnostics.workspace = true
+rustodin-firmware.workspace = true
+rustodin-guides.workspace = true
+rustodin-logging.workspace = true
+rustodin-pit.workspace = true
+rustodin-simulator.workspace = true
+rustodin-storage.workspace = true
+rustodin-usb.workspace = true
+rustodin-validator.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -41,6 +41,12 @@ impl Paths {
         }
     }
 
+    /// The user's home folder, only so that it can be hidden from logs.
+    #[must_use]
+    pub fn home() -> Option<PathBuf> {
+        directories::BaseDirs::new().map(|dirs| dirs.home_dir().to_owned())
+    }
+
     #[must_use]
     pub fn at(root: impl Into<PathBuf>) -> Self {
         Self {

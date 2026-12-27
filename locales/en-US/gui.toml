@@ -1,0 +1,8 @@
+[guide]
+basics = "Basics"
+stock_rom = "Official firmware"
+custom_recovery = "Custom recovery"
+diagnosis = "Diagnosis"
+
+[gui]
+name = "Rustodin"

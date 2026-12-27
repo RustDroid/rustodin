@@ -11,7 +11,7 @@ mod firmware;
 mod operations;
 mod snapshot;
 
-pub use app::App;
+pub use app::{App, Sink};
 pub use device::{Found, scan_devices};
 pub use events::{Event, FlashOptions, OperationReport, ProgressUpdate, StepOutcome, StepReport};
 pub use snapshot::{SlotView, Snapshot};

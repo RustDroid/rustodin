@@ -8,7 +8,9 @@ use std::time::{Duration, Instant};
 use rustodin_core::{AppState, Slot};
 use rustodin_diagnostics::{Diagnosis, ErrorCode, Stage};
 use rustodin_firmware::set::Placed;
-use rustodin_firmware::{FirmwareError, FirmwareSet, Format, Integrity, Job, Package, scan, zipped};
+use rustodin_firmware::{
+    FirmwareError, FirmwareSet, Format, Integrity, Job, Package, scan, zipped,
+};
 use rustodin_logging::{Level, Module, RecordBuilder};
 use rustodin_storage::LibraryEntry;
 use rustodin_validator::Verdict;
@@ -50,7 +52,9 @@ impl App {
             let cancel = Arc::clone(&self.cancel);
             let files = scan::find(path, Job::new(&|_, _| {}, &cancel))?;
             self.log.write(
-                self.info(Module::Firmware, "log.folder").arg("folder", path.display()).arg("count", files.len()),
+                self.info(Module::Firmware, "log.folder")
+                    .arg("folder", path.display())
+                    .arg("count", files.len()),
             );
             if files.is_empty() {
                 return Err(FirmwareError::Unrecognized(path.to_owned()));
@@ -63,7 +67,9 @@ impl App {
         if is_zip(path) {
             let folder = path.with_extension("");
             self.log.write(
-                self.info(Module::Firmware, "log.extracting").arg("file", path.display()).arg("folder", folder.display()),
+                self.info(Module::Firmware, "log.extracting")
+                    .arg("file", path.display())
+                    .arg("folder", folder.display()),
             );
             let files = self.reading(None, |job| zipped::extract(path, &folder, job))?;
             if files.is_empty() {
@@ -83,7 +89,11 @@ impl App {
             Placed::Duplicate(_) => (Level::Warning, "log.duplicate"),
             Placed::Extra => (Level::Warning, "log.no_slot"),
         };
-        self.log.write(RecordBuilder::new(level, Module::Firmware, key).arg("file", name).arg("kind", kind));
+        self.log.write(
+            RecordBuilder::new(level, Module::Firmware, key)
+                .arg("file", name)
+                .arg("kind", kind),
+        );
         Ok(())
     }
 
@@ -97,7 +107,9 @@ impl App {
         match Package::inspect(path) {
             Ok(package) => {
                 self.log.write(
-                    self.info(Module::Firmware, "log.placed").arg("file", package.file_name()).arg("kind", package.kind.value),
+                    self.info(Module::Firmware, "log.placed")
+                        .arg("file", package.file_name())
+                        .arg("kind", package.kind.value),
                 );
                 self.remember(&package);
                 let mut set = (*self.firmware).clone();
@@ -122,7 +134,13 @@ impl App {
     /// Swaps a slot with one of the files that wanted the same place.
     pub fn use_alternative(&mut self, slot: Slot, path: &Path) {
         let mut set = (*self.firmware).clone();
-        let Some(index) = set.duplicates.iter().position(|(s, p)| *s == slot && p.path == path) else { return };
+        let Some(index) = set
+            .duplicates
+            .iter()
+            .position(|(s, p)| *s == slot && p.path == path)
+        else {
+            return;
+        };
         if self.state().is_busy() {
             return;
         }
@@ -230,18 +248,26 @@ impl App {
             let name = package.file_name();
             package.ensure_unchanged()?;
             if package.format == Format::Tar {
-                self.log.write(self.info(Module::Firmware, "log.verifying").arg("file", &name));
+                self.log.write(
+                    self.info(Module::Firmware, "log.verifying")
+                        .arg("file", &name),
+                );
                 let path = package.path.clone();
-                package.integrity = self
-                    .reading(Some((name.clone(), index, count)), |job| rustodin_firmware::footer::verify(&path, job))?;
+                package.integrity = self.reading(Some((name.clone(), index, count)), |job| {
+                    rustodin_firmware::footer::verify(&path, job)
+                })?;
             } else {
                 package.integrity = Integrity::NoChecksum;
             }
             match &package.integrity {
                 Integrity::Mismatch { expected, actual } => {
                     self.problem(
-                        Diagnosis::new(ErrorCode::FwChecksum, Stage::Integrity, format!("{expected} != {actual}"))
-                            .with("context.file", name),
+                        Diagnosis::new(
+                            ErrorCode::FwChecksum,
+                            Stage::Integrity,
+                            format!("{expected} != {actual}"),
+                        )
+                        .with("context.file", name),
                     );
                 }
                 Integrity::Verified { md5 } => self.log.write(
@@ -313,5 +339,8 @@ impl App {
 fn is_zip(path: &Path) -> bool {
     use std::io::Read;
     let mut head = [0u8; 4];
-    std::fs::File::open(path).and_then(|mut f| f.read_exact(&mut head)).is_ok() && Format::of(&head) == Format::Zip
+    std::fs::File::open(path)
+        .and_then(|mut f| f.read_exact(&mut head))
+        .is_ok()
+        && Format::of(&head) == Format::Zip
 }

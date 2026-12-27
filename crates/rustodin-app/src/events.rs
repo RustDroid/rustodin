@@ -69,7 +69,11 @@ pub struct StepReport {
 impl StepReport {
     #[must_use]
     pub fn new(key: &str, outcome: StepOutcome) -> Self {
-        Self { key: key.to_owned(), args: Vec::new(), outcome }
+        Self {
+            key: key.to_owned(),
+            args: Vec::new(),
+            outcome,
+        }
     }
 
     #[must_use]
@@ -80,7 +84,11 @@ impl StepReport {
 
     #[must_use]
     pub fn text(&self, lang: rustodin_core::Lang) -> String {
-        let args: Vec<(&str, &str)> = self.args.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+        let args: Vec<(&str, &str)> = self
+            .args
+            .iter()
+            .map(|(k, v)| (k.as_str(), v.as_str()))
+            .collect();
         lang.tf(&self.key, &args)
     }
 }

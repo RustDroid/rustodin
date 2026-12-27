@@ -43,7 +43,11 @@ pub(crate) enum Presence {
 
 impl Found {
     pub(crate) fn presence(&self) -> Presence {
-        let download: Vec<&UsbDevice> = self.usb.iter().filter(|d| d.mode == UsbMode::Download).collect();
+        let download: Vec<&UsbDevice> = self
+            .usb
+            .iter()
+            .filter(|d| d.mode == UsbMode::Download)
+            .collect();
         match download.as_slice() {
             [] => {}
             [one] => return Presence::Download((*one).clone()),
@@ -52,7 +56,11 @@ impl Found {
         // The ADB server also lists emulators and other brands, so a device
         // counts only if USB shows a Samsung with the same serial number.
         for usb in &self.usb {
-            if let Some(adb) = self.adb.iter().find(|a| usb.serial.as_deref() == Some(a.serial.as_str())) {
+            if let Some(adb) = self
+                .adb
+                .iter()
+                .find(|a| usb.serial.as_deref() == Some(a.serial.as_str()))
+            {
                 return Presence::Adb(adb.clone(), Some(usb.clone()));
             }
         }
@@ -80,9 +88,19 @@ impl Presence {
             Self::Adb(adb, usb) => (adb.state.mode(), usb.as_ref()),
         };
         let mut profile = DeviceProfile::new(mode);
-        profile.set(DeviceFact::Manufacturer, "Samsung", Source::Usb, Confidence::High);
+        profile.set(
+            DeviceFact::Manufacturer,
+            "Samsung",
+            Source::Usb,
+            Confidence::High,
+        );
         if let Some(speed) = usb.and_then(|u| u.speed) {
-            profile.set(DeviceFact::UsbSpeed, speed.label(), Source::Usb, Confidence::High);
+            profile.set(
+                DeviceFact::UsbSpeed,
+                speed.label(),
+                Source::Usb,
+                Confidence::High,
+            );
         }
         Some(profile)
     }
@@ -101,7 +119,11 @@ mod tests {
     use rustodin_adb::AdbState;
 
     fn usb(product: u16, serial: &str) -> UsbDevice {
-        let mode = if product == 0x685D { UsbMode::Download } else { UsbMode::Running };
+        let mode = if product == 0x685D {
+            UsbMode::Download
+        } else {
+            UsbMode::Running
+        };
         UsbDevice {
             vendor: 0x04E8,
             product,
@@ -115,12 +137,18 @@ mod tests {
     }
 
     fn adb(serial: &str) -> AdbDevice {
-        AdbDevice { serial: serial.into(), state: AdbState::Device }
+        AdbDevice {
+            serial: serial.into(),
+            state: AdbState::Device,
+        }
     }
 
     #[test]
     fn download_mode_comes_first_and_is_never_guessed() {
-        let mut found = Found { usb: vec![usb(0x6860, "A"), usb(0x685D, "")], ..Found::default() };
+        let mut found = Found {
+            usb: vec![usb(0x6860, "A"), usb(0x685D, "")],
+            ..Found::default()
+        };
         assert!(matches!(found.presence(), Presence::Download(_)));
         found.usb.push(usb(0x685D, ""));
         assert_eq!(found.presence(), Presence::Several(2));
@@ -129,11 +157,22 @@ mod tests {
 
     #[test]
     fn other_brands_and_emulators_are_ignored() {
-        let found = Found { adb: vec![adb("emulator-5554")], ..Found::default() };
+        let found = Found {
+            adb: vec![adb("emulator-5554")],
+            ..Found::default()
+        };
         assert_eq!(found.presence(), Presence::Nothing);
-        let found = Found { usb: vec![usb(0x6860, "A")], adb: vec![adb("B")], ..Found::default() };
+        let found = Found {
+            usb: vec![usb(0x6860, "A")],
+            adb: vec![adb("B")],
+            ..Found::default()
+        };
         assert!(matches!(found.presence(), Presence::Usb(_)));
-        let found = Found { usb: vec![usb(0x6860, "A")], adb: vec![adb("B"), adb("A")], ..Found::default() };
+        let found = Found {
+            usb: vec![usb(0x6860, "A")],
+            adb: vec![adb("B"), adb("A")],
+            ..Found::default()
+        };
         assert!(matches!(found.presence(), Presence::Adb(d, _) if d.serial == "A"));
     }
 }

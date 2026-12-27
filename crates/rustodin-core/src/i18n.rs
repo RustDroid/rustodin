@@ -20,6 +20,16 @@ pub enum Lang {
 
 type Table = HashMap<String, String>;
 
+macro_rules! embedded {
+    ($tag:literal) => {
+        load(&[
+            include_str!(concat!("../../../locales/", $tag, "/ui.toml")),
+            include_str!(concat!("../../../locales/", $tag, "/gui.toml")),
+            include_str!(concat!("../../../locales/", $tag, "/cli.toml")),
+        ])
+    };
+}
+
 impl Lang {
     pub const ALL: [Self; 2] = [Self::EnUs, Self::PtBr];
 
@@ -51,13 +61,11 @@ impl Lang {
         }
     }
 
-    /// The language of the environment, English when it is not supported.
+    /// The language of the system, English when it is not supported.
     #[must_use]
     pub fn from_environment() -> Self {
-        ["LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"]
-            .iter()
-            .filter_map(|name| std::env::var(name).ok())
-            .find_map(|value| Self::from_tag(&value))
+        sys_locale::get_locales()
+            .find_map(|tag| Self::from_tag(&tag))
             .unwrap_or_default()
     }
 
@@ -65,8 +73,8 @@ impl Lang {
         static PT: OnceLock<Table> = OnceLock::new();
         static EN: OnceLock<Table> = OnceLock::new();
         match self {
-            Self::PtBr => PT.get_or_init(|| load(include_str!("../../../locales/pt-BR/ui.toml"))),
-            Self::EnUs => EN.get_or_init(|| load(include_str!("../../../locales/en-US/ui.toml"))),
+            Self::PtBr => PT.get_or_init(|| embedded!("pt-BR")),
+            Self::EnUs => EN.get_or_init(|| embedded!("en-US")),
         }
     }
 
@@ -124,12 +132,14 @@ pub fn fill(template: &str, args: &[(&str, &str)]) -> String {
     out
 }
 
-fn load(text: &str) -> Table {
-    // The files are embedded at build time and parsed by a test, so a failure
-    // here cannot reach users. Falling back to keys keeps the app usable anyway.
-    let nested: toml::Table = toml::from_str(text).unwrap_or_default();
+fn load(files: &[&str]) -> Table {
     let mut table = Table::new();
-    flatten("", &nested, &mut table);
+    for text in files {
+        // The files are embedded at build time and parsed by a test, so a failure
+        // here cannot reach users. Falling back to keys keeps the app usable anyway.
+        let nested: toml::Table = toml::from_str(text).unwrap_or_default();
+        flatten("", &nested, &mut table);
+    }
     table
 }
 
@@ -180,7 +190,9 @@ mod tests {
         let mut portuguese = Lang::PtBr.keys();
         english.sort_unstable();
         portuguese.sort_unstable();
-        assert!(english.len() > 100, "ui.toml did not parse");
+        for prefix in ["state.", "gui.", "cli."] {
+            assert!(english.iter().any(|k| k.starts_with(prefix)), "{prefix} did not parse");
+        }
         assert_eq!(english, portuguese);
         for key in english {
             assert_eq!(

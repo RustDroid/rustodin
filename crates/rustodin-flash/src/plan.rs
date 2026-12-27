@@ -4,9 +4,7 @@ use std::fs::File;
 use rustodin_core::Slot;
 use rustodin_diagnostics::{Diagnosis, ErrorCode, Stage};
 use rustodin_firmware::reader::check_open_image;
-use rustodin_firmware::{
-    FirmwareError, FirmwareSet, Image, ImageReader, Integrity, Job, Package,
-};
+use rustodin_firmware::{FirmwareError, FirmwareSet, Image, ImageReader, Integrity, Job, Package};
 use rustodin_pit::Pit;
 use rustodin_protocol::Target;
 use rustodin_validator::map_images;
@@ -82,8 +80,10 @@ pub fn prepare(set: &FirmwareSet, pit: &Pit, job: Job<'_>) -> Result<FlashPlan, 
             Integrity::Mismatch { expected, actual } => format!("{expected} != {actual}"),
             Integrity::NotChecked => "the checksum was not verified".to_owned(),
         };
-        return Err(Diagnosis::new(ErrorCode::FwChecksum, Stage::Preparation, reason)
-            .with("context.file", package.file_name()));
+        return Err(
+            Diagnosis::new(ErrorCode::FwChecksum, Stage::Preparation, reason)
+                .with("context.file", package.file_name()),
+        );
     }
 
     let mut files = BTreeMap::new();

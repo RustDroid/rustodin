@@ -39,7 +39,7 @@ fn images_arrive_byte_for_byte() {
         let device = device.keep_data();
         let mut session = open(&device);
         for len in [1, MIB - 1, MIB, MIB + 1, 30 * MIB, 30 * MIB + 1, 101 * MIB] {
-            let data: Vec<u8> = (0..len).map(|i| (i * 31 >> 3) as u8).collect();
+            let data: Vec<u8> = (0..len).map(|i| ((i * 31) >> 3) as u8).collect();
             let mut last = 0;
             session
                 .send_image(
