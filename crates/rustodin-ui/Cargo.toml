@@ -48,7 +48,7 @@ workspace = true
 
 [package.metadata.deb]
 name = "rustodin"
-maintainer = "Rustodin contributors <https://github.com/xiaowin9556/rustodin>"
+maintainer = "Rustodin contributors <https://github.com/RustDroid/rustodin>"
 copyright = "Rustodin contributors"
 section = "utils"
 priority = "optional"

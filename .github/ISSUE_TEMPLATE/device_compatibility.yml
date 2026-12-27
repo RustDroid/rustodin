@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Reading is enough, and safe. [These steps](https://github.com/xiaowin9556/rustodin/blob/main/docs/compatibility/README.md) do not change the device.
+        Reading is enough, and safe. [These steps](https://github.com/RustDroid/rustodin/blob/main/docs/compatibility/README.md) do not change the device.
         A failure is as useful as a success.
   - type: input
     id: model

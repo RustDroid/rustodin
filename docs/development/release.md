@@ -16,7 +16,7 @@ git push origin v0.1.0-alpha.1
 Anyone can check where a file came from:
 
 ```bash
-gh attestation verify Rustodin-setup-x64.exe --repo xiaowin9556/rustodin
+gh attestation verify Rustodin-setup-x64.exe --repo RustDroid/rustodin
 ```
 
 ## Signing on macOS

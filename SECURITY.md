@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Report it privately, through [GitHub's private reporting form](https://github.com/xiaowin9556/rustodin/security/advisories/new). Please do not open a public issue.
+Report it privately, through [GitHub's private reporting form](https://github.com/RustDroid/rustodin/security/advisories/new). Please do not open a public issue.
 
 If the form is not available, open an issue that only asks for a private contact, without any detail.
 

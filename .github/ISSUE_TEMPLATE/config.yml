@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Security vulnerability
-    url: https://github.com/xiaowin9556/rustodin/security/advisories/new
+    url: https://github.com/RustDroid/rustodin/security/advisories/new
     about: Report it privately, not in an issue.
   - name: Troubleshooting
-    url: https://github.com/xiaowin9556/rustodin/blob/main/docs/troubleshooting/README.md
+    url: https://github.com/RustDroid/rustodin/blob/main/docs/troubleshooting/README.md
     about: Device not detected, drivers, permissions and failed flashes.

@@ -17,7 +17,7 @@ Rust 1.95 or newer, from [rustup.rs](https://rustup.rs). `rust-toolchain.toml` s
 ## Compile and run
 
 ```bash
-git clone https://github.com/xiaowin9556/rustodin.git
+git clone https://github.com/RustDroid/rustodin.git
 cd rustodin
 cargo run --release -p rustodin-ui
 ```

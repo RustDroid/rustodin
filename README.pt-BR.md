@@ -24,16 +24,16 @@ Uma ferramenta de firmware multiplataforma para aparelhos Samsung Galaxy, feita 
 [![Linux](https://img.shields.io/badge/Linux-x64_%C2%B7_ARM64-38BDF8?style=for-the-badge&logo=linux&logoColor=F0F6FC&labelColor=0D1117)](docs/installation/linux.md)
 [![macOS](https://img.shields.io/badge/macOS-Intel_%C2%B7_Apple_Silicon-38BDF8?style=for-the-badge&logo=apple&logoColor=F0F6FC&labelColor=0D1117)](docs/installation/macos.md)
 
-[![Build status](https://img.shields.io/github/actions/workflow/status/xiaowin9556/rustodin/ci.yml?style=for-the-badge&label=Build&color=8B5CF6&labelColor=0D1117)](https://github.com/xiaowin9556/rustodin/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/xiaowin9556/rustodin?include_prereleases&style=for-the-badge&label=Release&color=8B5CF6&labelColor=0D1117)](https://github.com/xiaowin9556/rustodin/releases)
-[![Total downloads](https://img.shields.io/github/downloads/xiaowin9556/rustodin/total?style=for-the-badge&label=Downloads&color=8B5CF6&labelColor=0D1117)](https://github.com/xiaowin9556/rustodin/releases)
-[![License](https://img.shields.io/github/license/xiaowin9556/rustodin?style=for-the-badge&label=License&color=8B5CF6&labelColor=0D1117)](LICENSE)
+[![Build status](https://img.shields.io/github/actions/workflow/status/RustDroid/rustodin/ci.yml?style=for-the-badge&label=Build&color=8B5CF6&labelColor=0D1117)](https://github.com/RustDroid/rustodin/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/RustDroid/rustodin?include_prereleases&style=for-the-badge&label=Release&color=8B5CF6&labelColor=0D1117)](https://github.com/RustDroid/rustodin/releases)
+[![Total downloads](https://img.shields.io/github/downloads/RustDroid/rustodin/total?style=for-the-badge&label=Downloads&color=8B5CF6&labelColor=0D1117)](https://github.com/RustDroid/rustodin/releases)
+[![License](https://img.shields.io/github/license/RustDroid/rustodin?style=for-the-badge&label=License&color=8B5CF6&labelColor=0D1117)](LICENSE)
 
-[![Stars](https://img.shields.io/github/stars/xiaowin9556/rustodin?style=for-the-badge&label=Stars&color=8B949E&labelColor=0D1117)](https://github.com/xiaowin9556/rustodin)
-[![Forks](https://img.shields.io/github/forks/xiaowin9556/rustodin?style=for-the-badge&label=Forks&color=8B949E&labelColor=0D1117)](https://github.com/xiaowin9556/rustodin/forks)
-[![Last commit](https://img.shields.io/github/last-commit/xiaowin9556/rustodin?style=for-the-badge&label=Last%20commit&color=8B949E&labelColor=0D1117)](https://github.com/xiaowin9556/rustodin/commits)
-[![Open issues](https://img.shields.io/github/issues/xiaowin9556/rustodin?style=for-the-badge&label=Issues&color=8B949E&labelColor=0D1117)](https://github.com/xiaowin9556/rustodin/issues)
-[![Contributors](https://img.shields.io/github/contributors/xiaowin9556/rustodin?style=for-the-badge&label=Contributors&color=8B949E&labelColor=0D1117)](https://github.com/xiaowin9556/rustodin/graphs/contributors)
+[![Stars](https://img.shields.io/github/stars/RustDroid/rustodin?style=for-the-badge&label=Stars&color=8B949E&labelColor=0D1117)](https://github.com/RustDroid/rustodin)
+[![Forks](https://img.shields.io/github/forks/RustDroid/rustodin?style=for-the-badge&label=Forks&color=8B949E&labelColor=0D1117)](https://github.com/RustDroid/rustodin/forks)
+[![Last commit](https://img.shields.io/github/last-commit/RustDroid/rustodin?style=for-the-badge&label=Last%20commit&color=8B949E&labelColor=0D1117)](https://github.com/RustDroid/rustodin/commits)
+[![Open issues](https://img.shields.io/github/issues/RustDroid/rustodin?style=for-the-badge&label=Issues&color=8B949E&labelColor=0D1117)](https://github.com/RustDroid/rustodin/issues)
+[![Contributors](https://img.shields.io/github/contributors/RustDroid/rustodin?style=for-the-badge&label=Contributors&color=8B949E&labelColor=0D1117)](https://github.com/RustDroid/rustodin/graphs/contributors)
 
 </div>
 
@@ -272,11 +272,11 @@ Toda análise termina em um de quatro estados:
 </div>
 
 > [!NOTE]
-> **Só há uma versão de teste publicada, para Windows**, na [página de versões](https://github.com/xiaowin9556/rustodin/releases). Os outros pacotes são feitos pelo CI para testes e ficam disponíveis, para quem entrou no GitHub, como artefatos de cada [execução do Packages](https://github.com/xiaowin9556/rustodin/actions/workflows/packages.yml).
+> **Só há uma versão de teste publicada, para Windows**, na [página de versões](https://github.com/RustDroid/rustodin/releases). Os outros pacotes são feitos pelo CI para testes e ficam disponíveis, para quem entrou no GitHub, como artefatos de cada [execução do Packages](https://github.com/RustDroid/rustodin/actions/workflows/packages.yml).
 
 | Sistema | Arquitetura | Pacote | Download |
 |---|---|---|---|
-| Windows | x86-64 | Instalador `.exe`, portátil `.zip` | Versão de teste: [instalador](https://github.com/xiaowin9556/rustodin/releases/download/v0.1.0-alpha.1/Rustodin-setup-x64.exe), [portátil](https://github.com/xiaowin9556/rustodin/releases/download/v0.1.0-alpha.1/Rustodin-portable-windows-x64.zip) |
+| Windows | x86-64 | Instalador `.exe`, portátil `.zip` | Versão de teste: [instalador](https://github.com/RustDroid/rustodin/releases/download/v0.1.0-alpha.1/Rustodin-setup-x64.exe), [portátil](https://github.com/RustDroid/rustodin/releases/download/v0.1.0-alpha.1/Rustodin-portable-windows-x64.zip) |
 | Windows | ARM64 | Instalador `.exe`, portátil `.zip` | Não publicado |
 | Linux | x86-64, ARM64 | AppImage, `.deb`, `.rpm`, `.tar.gz` | Não publicado |
 | macOS | Apple Silicon, Intel | `.dmg` | Não publicado |
@@ -364,7 +364,7 @@ rustodin-cli explain FW-BOOT-002
 
 ## 📱 Aparelhos suportados
 
-**Nenhum aparelho foi validado ainda.** Um modelo só entra na lista depois que alguém conclui as etapas do [relatório de compatibilidade](https://github.com/xiaowin9556/rustodin/issues/new?template=device_compatibility.yml) no próprio aparelho, com os logs.
+**Nenhum aparelho foi validado ainda.** Um modelo só entra na lista depois que alguém conclui as etapas do [relatório de compatibilidade](https://github.com/RustDroid/rustodin/issues/new?template=device_compatibility.yml) no próprio aparelho, com os logs.
 
 | Nível | Significado |
 |---|---|
@@ -525,7 +525,7 @@ sudo dnf install gcc
 ```
 
 ```bash
-git clone https://github.com/xiaowin9556/rustodin.git
+git clone https://github.com/RustDroid/rustodin.git
 cd rustodin
 
 cargo run -p rustodin-ui                 # compila para depuração e abre o aplicativo
@@ -596,13 +596,13 @@ Detalhes e próximos passos: [ROADMAP.md](ROADMAP.md)
 
 Você não precisa saber Rust para ajudar.
 
-- **Achou um problema?** Abra um [relato de erro](https://github.com/xiaowin9556/rustodin/issues/new?template=bug_report.yml) com o relatório sem dados pessoais que o aplicativo cria. Pode escrever em português.
-- **Tem um aparelho Samsung?** Um [relatório de compatibilidade](https://github.com/xiaowin9556/rustodin/issues/new?template=device_compatibility.yml) só com as etapas de leitura é a contribuição mais valiosa agora.
+- **Achou um problema?** Abra um [relato de erro](https://github.com/RustDroid/rustodin/issues/new?template=bug_report.yml) com o relatório sem dados pessoais que o aplicativo cria. Pode escrever em português.
+- **Tem um aparelho Samsung?** Um [relatório de compatibilidade](https://github.com/RustDroid/rustodin/issues/new?template=device_compatibility.yml) só com as etapas de leitura é a contribuição mais valiosa agora.
 - **Fala outro idioma?** Copie `locales/en-US` e `guides/en-US`, traduza e abra um pull request.
-- **Tem uma ideia?** Comece por uma [sugestão de recurso](https://github.com/xiaowin9556/rustodin/issues/new?template=feature_request.yml).
+- **Tem uma ideia?** Comece por uma [sugestão de recurso](https://github.com/RustDroid/rustodin/issues/new?template=feature_request.yml).
 - **Quer programar?** O [CONTRIBUTING.md](CONTRIBUTING.md) explica a preparação, o estilo, os testes e os pull requests.
 
-<a href="https://github.com/xiaowin9556/rustodin/graphs/contributors"><img src="https://contrib.rocks/image?repo=xiaowin9556/rustodin" alt="Fotos de perfil de quem contribuiu com o projeto"></a>
+<a href="https://github.com/RustDroid/rustodin/graphs/contributors"><img src="https://contrib.rocks/image?repo=RustDroid/rustodin" alt="Fotos de perfil de quem contribuiu com o projeto"></a>
 
 <img src="assets/dividers/circuit.svg" width="100%" alt="">
 

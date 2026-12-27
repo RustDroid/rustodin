@@ -7,8 +7,8 @@ Thank you for helping. You do not need to know Rust.
 | What | How |
 | :--- | :--- |
 | Test a device | [Read-only steps](docs/compatibility/README.md). This is what the project needs most |
-| Report a problem | [Bug report](https://github.com/xiaowin9556/rustodin/issues/new?template=bug_report.yml), with the support report that Rustodin creates |
-| Suggest something | [Feature request](https://github.com/xiaowin9556/rustodin/issues/new?template=feature_request.yml) |
+| Report a problem | [Bug report](https://github.com/RustDroid/rustodin/issues/new?template=bug_report.yml), with the support report that Rustodin creates |
+| Suggest something | [Feature request](https://github.com/RustDroid/rustodin/issues/new?template=feature_request.yml) |
 | Translate | Copy `locales/en-US` and `guides/en-US` to a folder with your language, translate, and open a pull request. Registering the language in the code can be left to a maintainer |
 | Correct the protocol notes | [PROTOCOL.md](PROTOCOL.md) says what is uncertain. Bring a source |
 

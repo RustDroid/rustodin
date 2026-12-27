@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         English and Portuguese are both fine. / Pode escrever em português.
-        If the device does not start, read [what to do](https://github.com/xiaowin9556/rustodin/blob/main/guides/en-US/device-not-booting.md) first.
+        If the device does not start, read [what to do](https://github.com/RustDroid/rustodin/blob/main/guides/en-US/device-not-booting.md) first.
   - type: input
     id: version
     attributes:

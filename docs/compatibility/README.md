@@ -21,7 +21,7 @@ rustodin-cli pit --output device.pit
 rustodin-cli report report.txt
 ```
 
-Then fill in the [device report](https://github.com/xiaowin9556/rustodin/issues/new?template=device_compatibility.yml) and attach the support report. A failure is as useful as a success.
+Then fill in the [device report](https://github.com/RustDroid/rustodin/issues/new?template=device_compatibility.yml) and attach the support report. A failure is as useful as a success.
 
 ## Writing
 

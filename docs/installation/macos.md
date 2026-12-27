@@ -25,7 +25,7 @@ macOS needs no driver. If the device is not found:
 - Use a direct port or a cable that carries data. Some adapters do not.
 - Close Android File Transfer and Smart Switch.
 
-Another program that already uses the interface, such as a serial driver, can keep Rustodin from opening it. This was not tested with a physical device yet. A [report](https://github.com/xiaowin9556/rustodin/issues/new?template=device_compatibility.yml) helps.
+Another program that already uses the interface, such as a serial driver, can keep Rustodin from opening it. This was not tested with a physical device yet. A [report](https://github.com/RustDroid/rustodin/issues/new?template=device_compatibility.yml) helps.
 
 ## ADB
 

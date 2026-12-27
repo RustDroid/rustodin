@@ -24,16 +24,16 @@ A cross-platform firmware tool for Samsung Galaxy devices, built with Rust.
 [![Linux](https://img.shields.io/badge/Linux-x64_%C2%B7_ARM64-38BDF8?style=for-the-badge&logo=linux&logoColor=F0F6FC&labelColor=0D1117)](docs/installation/linux.md)
 [![macOS](https://img.shields.io/badge/macOS-Intel_%C2%B7_Apple_Silicon-38BDF8?style=for-the-badge&logo=apple&logoColor=F0F6FC&labelColor=0D1117)](docs/installation/macos.md)
 
-[![Build status](https://img.shields.io/github/actions/workflow/status/xiaowin9556/rustodin/ci.yml?style=for-the-badge&label=Build&color=8B5CF6&labelColor=0D1117)](https://github.com/xiaowin9556/rustodin/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/xiaowin9556/rustodin?include_prereleases&style=for-the-badge&label=Release&color=8B5CF6&labelColor=0D1117)](https://github.com/xiaowin9556/rustodin/releases)
-[![Total downloads](https://img.shields.io/github/downloads/xiaowin9556/rustodin/total?style=for-the-badge&label=Downloads&color=8B5CF6&labelColor=0D1117)](https://github.com/xiaowin9556/rustodin/releases)
-[![License](https://img.shields.io/github/license/xiaowin9556/rustodin?style=for-the-badge&label=License&color=8B5CF6&labelColor=0D1117)](LICENSE)
+[![Build status](https://img.shields.io/github/actions/workflow/status/RustDroid/rustodin/ci.yml?style=for-the-badge&label=Build&color=8B5CF6&labelColor=0D1117)](https://github.com/RustDroid/rustodin/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/RustDroid/rustodin?include_prereleases&style=for-the-badge&label=Release&color=8B5CF6&labelColor=0D1117)](https://github.com/RustDroid/rustodin/releases)
+[![Total downloads](https://img.shields.io/github/downloads/RustDroid/rustodin/total?style=for-the-badge&label=Downloads&color=8B5CF6&labelColor=0D1117)](https://github.com/RustDroid/rustodin/releases)
+[![License](https://img.shields.io/github/license/RustDroid/rustodin?style=for-the-badge&label=License&color=8B5CF6&labelColor=0D1117)](LICENSE)
 
-[![Stars](https://img.shields.io/github/stars/xiaowin9556/rustodin?style=for-the-badge&label=Stars&color=8B949E&labelColor=0D1117)](https://github.com/xiaowin9556/rustodin)
-[![Forks](https://img.shields.io/github/forks/xiaowin9556/rustodin?style=for-the-badge&label=Forks&color=8B949E&labelColor=0D1117)](https://github.com/xiaowin9556/rustodin/forks)
-[![Last commit](https://img.shields.io/github/last-commit/xiaowin9556/rustodin?style=for-the-badge&label=Last%20commit&color=8B949E&labelColor=0D1117)](https://github.com/xiaowin9556/rustodin/commits)
-[![Open issues](https://img.shields.io/github/issues/xiaowin9556/rustodin?style=for-the-badge&label=Issues&color=8B949E&labelColor=0D1117)](https://github.com/xiaowin9556/rustodin/issues)
-[![Contributors](https://img.shields.io/github/contributors/xiaowin9556/rustodin?style=for-the-badge&label=Contributors&color=8B949E&labelColor=0D1117)](https://github.com/xiaowin9556/rustodin/graphs/contributors)
+[![Stars](https://img.shields.io/github/stars/RustDroid/rustodin?style=for-the-badge&label=Stars&color=8B949E&labelColor=0D1117)](https://github.com/RustDroid/rustodin)
+[![Forks](https://img.shields.io/github/forks/RustDroid/rustodin?style=for-the-badge&label=Forks&color=8B949E&labelColor=0D1117)](https://github.com/RustDroid/rustodin/forks)
+[![Last commit](https://img.shields.io/github/last-commit/RustDroid/rustodin?style=for-the-badge&label=Last%20commit&color=8B949E&labelColor=0D1117)](https://github.com/RustDroid/rustodin/commits)
+[![Open issues](https://img.shields.io/github/issues/RustDroid/rustodin?style=for-the-badge&label=Issues&color=8B949E&labelColor=0D1117)](https://github.com/RustDroid/rustodin/issues)
+[![Contributors](https://img.shields.io/github/contributors/RustDroid/rustodin?style=for-the-badge&label=Contributors&color=8B949E&labelColor=0D1117)](https://github.com/RustDroid/rustodin/graphs/contributors)
 
 </div>
 
@@ -272,11 +272,11 @@ Every analysis ends in one of four states:
 </div>
 
 > [!NOTE]
-> **Only a test version for Windows is published**, on the [Releases page](https://github.com/xiaowin9556/rustodin/releases). The other packages are built by CI for testing and are available, to signed-in GitHub users, as artifacts of each [Packages run](https://github.com/xiaowin9556/rustodin/actions/workflows/packages.yml).
+> **Only a test version for Windows is published**, on the [Releases page](https://github.com/RustDroid/rustodin/releases). The other packages are built by CI for testing and are available, to signed-in GitHub users, as artifacts of each [Packages run](https://github.com/RustDroid/rustodin/actions/workflows/packages.yml).
 
 | Platform | Architecture | Package | Download |
 |---|---|---|---|
-| Windows | x86-64 | Installer `.exe`, portable `.zip` | Test version: [installer](https://github.com/xiaowin9556/rustodin/releases/download/v0.1.0-alpha.1/Rustodin-setup-x64.exe), [portable](https://github.com/xiaowin9556/rustodin/releases/download/v0.1.0-alpha.1/Rustodin-portable-windows-x64.zip) |
+| Windows | x86-64 | Installer `.exe`, portable `.zip` | Test version: [installer](https://github.com/RustDroid/rustodin/releases/download/v0.1.0-alpha.1/Rustodin-setup-x64.exe), [portable](https://github.com/RustDroid/rustodin/releases/download/v0.1.0-alpha.1/Rustodin-portable-windows-x64.zip) |
 | Windows | ARM64 | Installer `.exe`, portable `.zip` | Not released |
 | Linux | x86-64, ARM64 | AppImage, `.deb`, `.rpm`, `.tar.gz` | Not released |
 | macOS | Apple Silicon, Intel | `.dmg` | Not released |
@@ -364,7 +364,7 @@ rustodin-cli explain FW-BOOT-002
 
 ## 📱 Supported Devices
 
-**No device has been validated yet.** A model is listed only after someone completes the steps in [the compatibility report](https://github.com/xiaowin9556/rustodin/issues/new?template=device_compatibility.yml) on their own hardware, with logs.
+**No device has been validated yet.** A model is listed only after someone completes the steps in [the compatibility report](https://github.com/RustDroid/rustodin/issues/new?template=device_compatibility.yml) on their own hardware, with logs.
 
 | Level | Meaning |
 |---|---|
@@ -523,7 +523,7 @@ sudo dnf install gcc
 ```
 
 ```bash
-git clone https://github.com/xiaowin9556/rustodin.git
+git clone https://github.com/RustDroid/rustodin.git
 cd rustodin
 
 cargo run -p rustodin-ui                 # debug build, opens the app
@@ -594,13 +594,13 @@ Details and next steps: [ROADMAP.md](ROADMAP.md)
 
 You do not need to write Rust to help.
 
-- **Found a bug?** Open a [bug report](https://github.com/xiaowin9556/rustodin/issues/new?template=bug_report.yml) with the sanitized report the app creates for you.
-- **Have a Samsung device?** A [compatibility report](https://github.com/xiaowin9556/rustodin/issues/new?template=device_compatibility.yml) with read-only steps is the most valuable contribution right now.
+- **Found a bug?** Open a [bug report](https://github.com/RustDroid/rustodin/issues/new?template=bug_report.yml) with the sanitized report the app creates for you.
+- **Have a Samsung device?** A [compatibility report](https://github.com/RustDroid/rustodin/issues/new?template=device_compatibility.yml) with read-only steps is the most valuable contribution right now.
 - **Speak another language?** Copy `locales/en-US` and `guides/en-US`, translate, and open a pull request.
-- **Have an idea?** Start with a [feature request](https://github.com/xiaowin9556/rustodin/issues/new?template=feature_request.yml).
+- **Have an idea?** Start with a [feature request](https://github.com/RustDroid/rustodin/issues/new?template=feature_request.yml).
 - **Want to code?** [CONTRIBUTING.md](CONTRIBUTING.md) covers setup, style, tests and pull requests.
 
-<a href="https://github.com/xiaowin9556/rustodin/graphs/contributors"><img src="https://contrib.rocks/image?repo=xiaowin9556/rustodin" alt="Avatars of the project's contributors"></a>
+<a href="https://github.com/RustDroid/rustodin/graphs/contributors"><img src="https://contrib.rocks/image?repo=RustDroid/rustodin" alt="Avatars of the project's contributors"></a>
 
 <img src="assets/dividers/circuit.svg" width="100%" alt="">
 

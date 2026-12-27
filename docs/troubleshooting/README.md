@@ -31,4 +31,4 @@ Every error in Rustodin has a code. Look for it in [ERRORS.md](../../ERRORS.md),
 
 1. In the **Device** tab, choose **Support report**. It has the versions, the last error and the log, without serial numbers.
 2. Read it.
-3. Open a [bug report](https://github.com/xiaowin9556/rustodin/issues/new?template=bug_report.yml) and attach it.
+3. Open a [bug report](https://github.com/RustDroid/rustodin/issues/new?template=bug_report.yml) and attach it.

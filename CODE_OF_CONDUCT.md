@@ -18,4 +18,4 @@ This project brings together people who repair phones, people who write code and
 
 **Where it applies:** issues, pull requests, discussions and any other space of the project.
 
-**Reporting:** use the [private form](https://github.com/xiaowin9556/rustodin/security/advisories/new) or GitHub's own [abuse report](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam). The maintainers will read it, keep it private, and may edit or remove content, warn, or block, in proportion to what happened.
+**Reporting:** use the [private form](https://github.com/RustDroid/rustodin/security/advisories/new) or GitHub's own [abuse report](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam). The maintainers will read it, keep it private, and may edit or remove content, warn, or block, in proportion to what happened.

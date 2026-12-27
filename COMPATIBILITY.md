@@ -15,7 +15,7 @@
 | Simulated | Works only with the simulator |
 | Blocked | The device or its policy refuses Download Mode operations |
 
-To add a device, fill in the [device report](https://github.com/xiaowin9556/rustodin/issues/new?template=device_compatibility.yml). Steps that only read are enough, and safe. [How to test](docs/compatibility/README.md) explains each one.
+To add a device, fill in the [device report](https://github.com/RustDroid/rustodin/issues/new?template=device_compatibility.yml). Steps that only read are enough, and safe. [How to test](docs/compatibility/README.md) explains each one.
 
 A success in the simulator is never evidence for this table.
 
@@ -75,8 +75,8 @@ No verdict means "safe". 🟢 says that no known incompatibility was found.
 
 | System | Built and tested by CI | USB access |
 | :--- | :--- | :--- |
-| Windows 10 and 11, x86-64 and ARM64 | See the [CI page](https://github.com/xiaowin9556/rustodin/actions/workflows/ci.yml) | COM port of Samsung's driver, or WinUSB |
-| Linux, x86-64 and ARM64 | See the [CI page](https://github.com/xiaowin9556/rustodin/actions/workflows/ci.yml) | Direct, with the udev rule |
-| macOS 11 or newer, Intel and Apple Silicon | See the [CI page](https://github.com/xiaowin9556/rustodin/actions/workflows/ci.yml) | Direct |
+| Windows 10 and 11, x86-64 and ARM64 | See the [CI page](https://github.com/RustDroid/rustodin/actions/workflows/ci.yml) | COM port of Samsung's driver, or WinUSB |
+| Linux, x86-64 and ARM64 | See the [CI page](https://github.com/RustDroid/rustodin/actions/workflows/ci.yml) | Direct, with the udev rule |
+| macOS 11 or newer, Intel and Apple Silicon | See the [CI page](https://github.com/RustDroid/rustodin/actions/workflows/ci.yml) | Direct |
 
 CI has no Samsung device. It proves that the program builds, starts and passes its tests on these systems, and nothing about USB.
