@@ -33,7 +33,9 @@ impl Window {
             .with_render_cursor(false)
             .with_max_steps(12)
             .build_eframe(move |cc| {
-                let worker = Worker::start(&cc.egui_ctx, false, |sink| App::new(storage, LogHub::default(), sink));
+                let worker = Worker::start(&cc.egui_ctx, false, |sink| {
+                    App::new(storage, LogHub::default(), sink)
+                });
                 Rustodin::new(&cc.egui_ctx, worker)
             });
         Self { harness, dir }

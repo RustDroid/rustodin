@@ -19,17 +19,24 @@ env:
 jobs:
   report:
     name: ${{ matrix.part }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
       matrix:
-        part: [lint, test, ui]
+        part: [lint, test, ui, screens]
+        include:
+          - { part: windows, runner: windows-2025 }
+          - { part: macos, runner: macos-15 }
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
-      - name: System libraries
+      - name: Graphics driver
+        if: matrix.part == 'screens'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwayland-dev libxkbcommon-dev libxkbcommon-x11-0 mesa-vulkan-drivers
+          sudo apt-get install -y libxkbcommon-x11-0 mesa-vulkan-drivers
       - name: Toolchain
         run: rustup show
       - uses: Swatinem/rust-cache@v2
@@ -57,8 +64,15 @@ jobs:
               step test cargo test --workspace --exclude rustodin-ui --no-fail-fast
               ;;
             ui)
+              step ui timeout 600 cargo test -p rustodin-ui --no-fail-fast
+              ;;
+            screens)
               export RUSTODIN_SCREENSHOTS="$PWD/report/screenshots"
-              step ui cargo test -p rustodin-ui --no-fail-fast
+              step screens timeout 900 cargo test -p rustodin-ui --test window
+              ;;
+            windows|macos)
+              step clippy cargo clippy --workspace --all-targets --keep-going -- -D warnings
+              step ${{ matrix.part }} cargo test --workspace --no-fail-fast
               ;;
           esac
       - name: Publish report

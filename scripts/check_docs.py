@@ -11,6 +11,7 @@ import unicodedata
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -48,6 +49,18 @@ def links(text):
     yield from re.findall(r'(?:src|srcset|href)="([^"]+)"', text)
 
 
+def request(item):
+    """What is wrong with an external address, or None."""
+    link, name = item
+    query = urllib.request.Request(link, headers={"User-Agent": "Mozilla/5.0 link-check"})
+    try:
+        with urllib.request.urlopen(query, timeout=15) as reply:
+            reply.read(1)
+    except Exception as error:  # noqa: BLE001 - every failure is reported
+        return f"{name}: {link}: {error}"
+    return None
+
+
 def main():
     problems = []
     external = set()
@@ -63,7 +76,6 @@ def main():
                 continue
             target, _, anchor = link.partition("#")
             file = (page.parent / urllib.parse.unquote(target)).resolve() if target else page
-            # Guides link to each other by name, without the extension.
             if not file.exists():
                 problems.append(f"{name}: {link} does not exist")
             elif anchor and file.suffix == ".md":
@@ -76,13 +88,8 @@ def main():
             problems.append(f"{file.relative_to(ROOT)}: {error}")
 
     if "--external" in sys.argv[1:]:
-        for link, name in sorted(external):
-            request = urllib.request.Request(link, headers={"User-Agent": "Mozilla/5.0 link-check"})
-            try:
-                with urllib.request.urlopen(request, timeout=15) as reply:
-                    reply.read(1)
-            except Exception as error:  # noqa: BLE001 - every failure is reported
-                problems.append(f"{name}: {link}: {error}")
+        with ThreadPoolExecutor(16) as pool:
+            problems += filter(None, pool.map(request, sorted(external)))
 
     for problem in problems:
         print(problem)

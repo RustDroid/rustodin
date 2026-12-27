@@ -1,0 +1,190 @@
+# Builds the installers and packages for every platform.
+#
+# Runs by hand, for version tags, and when the packaging itself changes. A tag
+# prepares a draft release. A person has to review and publish it.
+name: Packages
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+    branches: [main, "feat/**"]
+    paths:
+      - "packaging/**"
+      - ".github/workflows/packages.yml"
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    name: Windows ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: windows-2025, target: x86_64-pc-windows-msvc }
+          # Cross-compiled, because the packaging tools are on the x64 runner.
+          - { arch: arm64, runner: windows-2025, target: aarch64-pc-windows-msvc }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup target add ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: packages-${{ matrix.arch }}
+      - run: cargo build --release --locked --target ${{ matrix.target }} -p rustodin-ui -p rustodin-cli
+      - name: Collect files
+        run: |
+          mkdir -p dist out
+          cp target/${{ matrix.target }}/release/{rustodin,rustodin-cli}.exe LICENSE README.md README.pt-BR.md dist/
+          cp assets/fonts/OFL.txt dist/
+          echo "VERSION=$(python scripts/version.py)" >> "$GITHUB_ENV"
+      - name: Installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
+          & $iscc /Q "/DVersion=$env:VERSION" "/DArch=${{ matrix.arch }}" /DSource=dist packaging\windows\rustodin.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Portable package
+        run: |
+          touch dist/rustodin-portable
+          cd dist && 7z a -bso0 "../out/Rustodin-portable-windows-${{ matrix.arch }}.zip" .
+      - name: Start the installed program
+        if: matrix.arch == 'x64'
+        shell: pwsh
+        run: |
+          Start-Process -Wait out\Rustodin-setup-x64.exe -ArgumentList "/VERYSILENT", "/DIR=$env:RUNNER_TEMP\rustodin"
+          & "$env:RUNNER_TEMP\rustodin\rustodin-cli.exe" --version
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-${{ matrix.arch }}
+          path: out/*
+          if-no-files-found: error
+
+  linux:
+    name: Linux ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest runner, so that the packages work on older systems too.
+        include:
+          - { arch: x86_64, runner: ubuntu-22.04 }
+          - { arch: aarch64, runner: ubuntu-22.04-arm }
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup show
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: packages-${{ matrix.arch }}
+      - run: cargo build --release --locked -p rustodin-ui -p rustodin-cli
+      - name: Packaging tools
+        run: cargo install --locked cargo-deb@3.8.0 cargo-generate-rpm@0.21.1
+      - name: DEB, RPM, AppImage and archive
+        run: |
+          mkdir -p out
+          version=$(python3 scripts/version.py)
+          cargo deb -p rustodin-ui --no-build --no-strip --output out/
+          cargo generate-rpm -p crates/rustodin-ui --output out/
+          packaging/linux/appimage.sh ${{ matrix.arch }} "out/Rustodin-${{ matrix.arch }}.AppImage"
+          folder=rustodin-$version-linux-${{ matrix.arch }}
+          mkdir "$folder"
+          cp target/release/{rustodin,rustodin-cli} LICENSE README.md README.pt-BR.md assets/fonts/OFL.txt \
+            packaging/linux/{60-rustodin.rules,rustodin.desktop} assets/icons/rustodin-256.png "$folder/"
+          tar czf "out/$folder.tar.gz" "$folder"
+      - name: Install the DEB and start the program
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ./out/*.deb rpm xvfb libgl1-mesa-dri
+          rustodin-cli --version
+          rpm -qp --requires out/*.rpm
+          test -f /usr/lib/udev/rules.d/60-rustodin.rules
+          # It must still be running when the time is over.
+          code=0
+          timeout 10 xvfb-run -a rustodin || code=$?
+          test "$code" = 124
+          code=0
+          APPIMAGE_EXTRACT_AND_RUN=1 timeout 15 xvfb-run -a ./out/*.AppImage || code=$?
+          test "$code" = 124
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.arch }}
+          path: out/*
+          if-no-files-found: error
+
+  macos:
+    name: macOS ${{ matrix.arch }}
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, target: aarch64-apple-darwin }
+          - { arch: x86_64, target: x86_64-apple-darwin }
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup target add ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: packages-${{ matrix.arch }}
+      - run: cargo build --release --locked --target ${{ matrix.target }} -p rustodin-ui -p rustodin-cli
+      - name: Disk image
+        run: |
+          mkdir -p out
+          packaging/macos/bundle.sh target/${{ matrix.target }}/release "$(python3 scripts/version.py)" \
+            "out/Rustodin-macos-${{ matrix.arch }}.dmg"
+      - name: Open the disk image
+        if: matrix.arch == 'arm64'
+        run: |
+          hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/image" out/*.dmg
+          "$RUNNER_TEMP/image/Rustodin.app/Contents/MacOS/rustodin-cli" --version
+          hdiutil detach "$RUNNER_TEMP/image"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-${{ matrix.arch }}
+          path: out/*
+          if-no-files-found: error
+
+  checksums:
+    name: Checksums
+    needs: [windows, linux, macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          merge-multiple: true
+      - run: cd out && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: checksums
+          path: out/SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@v4
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          subject-path: out/*
+      - name: Draft release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/* --draft --prerelease --verify-tag --title "Rustodin ${GITHUB_REF_NAME#v}" --notes-file CHANGELOG.md

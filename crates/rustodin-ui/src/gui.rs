@@ -313,11 +313,16 @@ impl Rustodin {
     /// Why Start is disabled.
     pub(crate) fn start_blocker(&self) -> Option<ErrorCode> {
         let snapshot = &self.snapshot;
-        snapshot.flash_blocker(self.settings.hardware_flash).or_else(|| {
-            // A physical device also needs an analysis with a good enough answer.
-            let allowed = snapshot.report.as_ref().is_some_and(|r| r.verdict.allows_flash());
-            (snapshot.simulator.is_none() && !allowed).then_some(ErrorCode::SecBlocked)
-        })
+        snapshot
+            .flash_blocker(self.settings.hardware_flash)
+            .or_else(|| {
+                // A physical device also needs an analysis with a good enough answer.
+                let allowed = snapshot
+                    .report
+                    .as_ref()
+                    .is_some_and(|r| r.verdict.allows_flash());
+                (snapshot.simulator.is_none() && !allowed).then_some(ErrorCode::SecBlocked)
+            })
     }
 
     /// Opens the summary the user must confirm. Nothing is written before that.

@@ -20,16 +20,16 @@ A cross-platform firmware tool for Samsung Galaxy devices, built with Rust.
 [Contributing](#-contributing)
 
 [![Rust](https://img.shields.io/badge/Rust-1.95+-F74C00?style=for-the-badge&logo=rust&logoColor=F0F6FC&labelColor=0D1117)](https://www.rust-lang.org)
-[![Windows](https://img.shields.io/badge/Windows-x64_·_ARM64-38BDF8?style=for-the-badge&labelColor=0D1117)](docs/installation/windows.md)
-[![Linux](https://img.shields.io/badge/Linux-x64_·_ARM64-38BDF8?style=for-the-badge&logo=linux&logoColor=F0F6FC&labelColor=0D1117)](docs/installation/linux.md)
-[![macOS](https://img.shields.io/badge/macOS-Intel_·_Apple_Silicon-38BDF8?style=for-the-badge&logo=apple&logoColor=F0F6FC&labelColor=0D1117)](docs/installation/macos.md)
+[![Windows](https://img.shields.io/badge/Windows-x64_%C2%B7_ARM64-38BDF8?style=for-the-badge&labelColor=0D1117)](docs/installation/windows.md)
+[![Linux](https://img.shields.io/badge/Linux-x64_%C2%B7_ARM64-38BDF8?style=for-the-badge&logo=linux&logoColor=F0F6FC&labelColor=0D1117)](docs/installation/linux.md)
+[![macOS](https://img.shields.io/badge/macOS-Intel_%C2%B7_Apple_Silicon-38BDF8?style=for-the-badge&logo=apple&logoColor=F0F6FC&labelColor=0D1117)](docs/installation/macos.md)
 
 [![Build status](https://img.shields.io/github/actions/workflow/status/xiaowin9556/rustodin/ci.yml?style=for-the-badge&label=Build&color=8B5CF6&labelColor=0D1117)](https://github.com/xiaowin9556/rustodin/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/xiaowin9556/rustodin?include_prereleases&style=for-the-badge&label=Release&color=8B5CF6&labelColor=0D1117)](https://github.com/xiaowin9556/rustodin/releases)
 [![Total downloads](https://img.shields.io/github/downloads/xiaowin9556/rustodin/total?style=for-the-badge&label=Downloads&color=8B5CF6&labelColor=0D1117)](https://github.com/xiaowin9556/rustodin/releases)
 [![License](https://img.shields.io/github/license/xiaowin9556/rustodin?style=for-the-badge&label=License&color=8B5CF6&labelColor=0D1117)](LICENSE)
 
-[![Stars](https://img.shields.io/github/stars/xiaowin9556/rustodin?style=for-the-badge&label=Stars&color=8B949E&labelColor=0D1117)](https://github.com/xiaowin9556/rustodin/stargazers)
+[![Stars](https://img.shields.io/github/stars/xiaowin9556/rustodin?style=for-the-badge&label=Stars&color=8B949E&labelColor=0D1117)](https://github.com/xiaowin9556/rustodin)
 [![Forks](https://img.shields.io/github/forks/xiaowin9556/rustodin?style=for-the-badge&label=Forks&color=8B949E&labelColor=0D1117)](https://github.com/xiaowin9556/rustodin/forks)
 [![Last commit](https://img.shields.io/github/last-commit/xiaowin9556/rustodin?style=for-the-badge&label=Last%20commit&color=8B949E&labelColor=0D1117)](https://github.com/xiaowin9556/rustodin/commits)
 [![Open issues](https://img.shields.io/github/issues/xiaowin9556/rustodin?style=for-the-badge&label=Issues&color=8B949E&labelColor=0D1117)](https://github.com/xiaowin9556/rustodin/issues)
@@ -74,7 +74,7 @@ What changes is everything around that button. Rustodin reads the firmware befor
 
 | | |
 |---|---|
-| **Safety** | Start stays locked until the compatibility engine has an answer. "Not verified" is never shown as "safe". |
+| **Safety** | Start is locked when the analysis finds a mismatch. "Not verified" is never shown as "safe". |
 | **Transparency** | Every value shows where it came from and how far to trust it. Every error has a code, a cause and a next step. |
 | **Performance** | A native binary. Firmware is streamed in small blocks, never loaded whole into memory. |
 | **Familiarity** | The classic Odin3 arrangement, with a guide for newcomers and a technical mode for repair benches. |
@@ -92,7 +92,7 @@ The interface is under construction. Screenshots will be captured from the real 
 
 ## ✨ Features
 
-**Legend:** ✅ Implemented and tested in CI · 🧪 Experimental, not validated on hardware · 🟡 Partial · 🚧 In development · 📋 Planned
+**Legend:** ✅ Implemented and tested in CI · 🧪 Experimental, not validated on hardware · 🟡 Partial · 📋 Planned
 
 <table>
 <tr>
@@ -102,12 +102,13 @@ The interface is under construction. Screenshots will be captured from the real 
 
 | Feature | Status |
 |---|:---:|
-| Download Mode detection | 🚧 |
-| Firmware flashing | 🚧 |
-| BL, AP, CP, CSC, HOME_CSC, USERDATA | 🚧 |
-| Real-time progress, speed and ETA | 🚧 |
-| PIT reading and viewer | 🚧 |
-| Windows, Linux and macOS builds | 🚧 |
+| Download Mode detection | 🧪 |
+| Firmware flashing | 🧪 |
+| BL, AP, CP, CSC, HOME_CSC, USERDATA | ✅ |
+| Real-time progress, speed and ETA | ✅ |
+| PIT viewer | ✅ |
+| PIT reading from the device | 🧪 |
+| Windows, Linux and macOS builds | ✅ |
 
 </td>
 <td width="50%" valign="top">
@@ -116,12 +117,12 @@ The interface is under construction. Screenshots will be captured from the real 
 
 | Feature | Status |
 |---|:---:|
-| Detection by content, not by name | 🚧 |
-| TAR, TAR.MD5, ZIP, LZ4, sparse, IMG | 🚧 |
-| Integrity verification | 🚧 |
-| Model and bootloader checks | 🚧 |
-| Metadata extraction | 🚧 |
-| Device / firmware comparison | 🚧 |
+| Detection by content, not by name | ✅ |
+| TAR, TAR.MD5, ZIP, LZ4, sparse, IMG | ✅ |
+| Integrity verification | ✅ |
+| Model and bootloader checks | ✅ |
+| Metadata extraction | ✅ |
+| Device / firmware comparison | ✅ |
 
 </td>
 </tr>
@@ -132,11 +133,11 @@ The interface is under construction. Screenshots will be captured from the real 
 
 | Feature | Status |
 |---|:---:|
-| Device information over ADB | 🚧 |
-| Reboot to system, recovery, download | 🚧 |
-| Identification in Download Mode | 🚧 |
-| USB and driver diagnostics | 🚧 |
-| Disconnect detection | 🚧 |
+| Device information over ADB | 🧪 |
+| Reboot to system, recovery, download | 🧪 |
+| Identification in Download Mode | 🧪 |
+| USB and driver diagnostics | 🟡 |
+| Disconnect detection | 🧪 |
 | Several devices at once | 📋 |
 
 </td>
@@ -146,12 +147,12 @@ The interface is under construction. Screenshots will be captured from the real 
 
 | Feature | Status |
 |---|:---:|
-| Firmware Compatibility Engine | 🚧 |
-| Dry Run | 🚧 |
-| Error catalog with codes and fixes | 🚧 |
-| Structured logs, TXT and JSON export | 🚧 |
-| Local operation history | 🚧 |
-| Sanitized support reports | 🚧 |
+| Firmware Compatibility Engine | ✅ |
+| Dry Run | ✅ |
+| Error catalog with codes and fixes | ✅ |
+| Structured logs, TXT and JSON export | ✅ |
+| Local operation history | ✅ |
+| Sanitized support reports | ✅ |
 
 </td>
 </tr>
@@ -162,11 +163,11 @@ The interface is under construction. Screenshots will be captured from the real 
 
 | Feature | Status |
 |---|:---:|
-| Light, dark and system themes | 🚧 |
-| Drag and drop | 🚧 |
-| Offline guides with search | 🚧 |
-| English and Brazilian Portuguese | 🚧 |
-| Beginner and advanced modes | 🚧 |
+| Light, dark and system themes | ✅ |
+| Drag and drop | ✅ |
+| Offline guides with search | ✅ |
+| English and Brazilian Portuguese | ✅ |
+| Beginner and advanced modes | ✅ |
 
 </td>
 <td valign="top">
@@ -175,10 +176,10 @@ The interface is under construction. Screenshots will be captured from the real 
 
 | Feature | Status |
 |---|:---:|
-| Local firmware library, favorites | 🚧 |
-| TAR and image inspector | 🚧 |
-| SHA-256 and MD5 calculator | 🚧 |
-| Portable mode | 🚧 |
+| Local firmware library, favorites | ✅ |
+| TAR and image inspector | ✅ |
+| SHA-256 and MD5 calculator | ✅ |
+| Portable mode | ✅ |
 | Update check, only on request | 📋 |
 
 </td>
@@ -202,10 +203,10 @@ Every analysis ends in one of four states:
 
 | State | Meaning | Start button |
 |---|---|---|
-| 🟢 **Compatible** | Every mandatory check that could run has passed. | Enabled |
+| 🟢 **Compatible** | No known incompatibility was found. | Enabled |
 | 🟡 **Attention** | Something needs your decision, such as likely data loss. | Enabled after you confirm |
 | 🔴 **Incompatible** | A mismatch was confirmed. | Blocked |
-| ⚪ **Not verified** | A critical fact is unknown. | Blocked |
+| ⚪ **Not verified** | An essential fact is unknown. | Blocked for physical devices |
 
 **What Rustodin will not do.** It does not bypass FRP, Knox, KG, RMM, Secure Boot, signatures or administrator locks. It does not repartition, erase NAND, change region codes or touch warranty flags. It does not retry a failed write on its own.
 
@@ -217,26 +218,26 @@ Every analysis ends in one of four states:
 
 | Feature | Odin3 | Heimdall | Rustodin |
 |---|:---:|:---:|:---:|
-| Windows | ✅ | ✅ | 🚧 |
-| Linux | ❌ | ✅ | 🚧 |
-| macOS | ❌ | ✅ | 🚧 |
+| Windows | ✅ | ✅ | 🧪 |
+| Linux | ❌ | ✅ | 🧪 |
+| macOS | ❌ | ✅ | 🧪 |
 | Source available | ❌ | ✅ | ✅ |
 | Validated on real devices | ✅ | ✅ | ❌ |
-| Native GUI | ✅ | ✅ | 🚧 |
-| Dark mode | ❔ | ❌ | 🚧 |
-| Firmware auto detection | ❔ | ❌ | 🚧 |
-| Reads stock `.tar.md5` directly | ✅ | ❌ | 🚧 |
-| Firmware compatibility check | ❔ | 🟡 | 🚧 |
-| Advanced error diagnostics | ❔ | 🟡 | 🚧 |
-| Flash simulation | ❔ | ❌ | 🚧 |
-| Integrated documentation | ❔ | ❌ | 🚧 |
-| Device information | ❔ | 🟡 | 🚧 |
-| Firmware manager | ❔ | 🟡 | 🚧 |
-| Recovery reboot | ❔ | ❌ | 🚧 |
-| Structured logging | ❔ | ❌ | 🚧 |
-| Multilingual interface | ❌ | ❌ | 🚧 |
+| Native GUI | ✅ | ✅ | ✅ |
+| Dark mode | ❔ | ❌ | ✅ |
+| Firmware auto detection | ❔ | ❌ | ✅ |
+| Reads stock `.tar.md5` directly | ✅ | ❌ | ✅ |
+| Firmware compatibility check | ❔ | 🟡 | ✅ |
+| Advanced error diagnostics | ❔ | 🟡 | ✅ |
+| Flash simulation | ❔ | ❌ | ✅ |
+| Integrated documentation | ❔ | ❌ | ✅ |
+| Device information | ❔ | 🟡 | 🧪 |
+| Firmware manager | ❔ | 🟡 | ✅ |
+| Recovery reboot | ❔ | ❌ | 🧪 |
+| Structured logging | ❔ | ❌ | ✅ |
+| Multilingual interface | ❌ | ❌ | ✅ |
 
-✅ Supported · 🟡 Partial · 🧪 Experimental · 🚧 In development · 📋 Planned · ❌ Unsupported · ❔ Unverified
+✅ Supported · 🟡 Partial · 🧪 Experimental · 📋 Planned · ❌ Unsupported · ❔ Unverified
 
 <sub>Heimdall was checked against its public source code (last upstream commit: March 2021). Its 🟡 marks: packages list target devices without checking them, verbose mode prints libusb errors, `detect --verbose` prints USB descriptors, and it can build its own package format. Odin3 is closed source and undocumented, so anything we could not confirm is ❔. Samsung's separate command-line tool for Linux, Odin4, is not Odin3.</sub>
 
@@ -285,7 +286,7 @@ The DEB and RPM install the udev rule. For the AppImage or tarball, install it o
 
 ```bash
 sudo cp packaging/linux/60-rustodin.rules /etc/udev/rules.d/
-sudo udevadm control --reload && sudo udevadm trigger
+sudo udevadm control --reload
 ```
 
 More: [docs/installation/linux.md](docs/installation/linux.md)
@@ -296,7 +297,7 @@ More: [docs/installation/linux.md](docs/installation/linux.md)
 <summary><b>macOS</b></summary>
 
 1. Open the DMG for your processor and drag Rustodin to Applications.
-2. The app is not notarized yet. Control-click it, choose **Open**, and confirm once.
+2. The app is not notarized yet. After the first refusal, open **System Settings → Privacy & Security** and choose **Open Anyway**.
 
 Known USB limits and signing: [docs/installation/macos.md](docs/installation/macos.md)
 
@@ -326,15 +327,16 @@ Get-FileHash .\Rustodin-setup-x64.exe -Algorithm SHA256   # compare with SHA256S
 2. **Drop the firmware folder** on the window. BL, AP, CP and CSC fill themselves in when identification is reliable.
 3. **Connect the device** with Android running and USB debugging authorized. Rustodin reads the exact model, bootloader and CSC.
 4. **Analyze**, then **Simulate**. Read the report. Neither step writes anything.
-5. **Reboot to Download Mode** from Device Tools, and decide from there.
+5. **Restart into Download Mode** from the Device tab, and decide from there.
 
-No device at hand? Settings → Advanced → *Simulated device* runs the whole flow against the built-in simulator.
+No device at hand? **Options → Simulator** runs the whole flow against the built-in simulated device, with sample firmware.
 
 The same engine is available on the command line:
 
 ```bash
 rustodin-cli analyze ~/Downloads/firmware
 rustodin-cli dry-run ~/Downloads/firmware --pit device.pit
+rustodin-cli flash ~/Downloads/firmware --simulate disconnect
 rustodin-cli devices
 rustodin-cli explain FW-BOOT-002
 ```
@@ -396,7 +398,7 @@ A tool that cannot work in the current mode is disabled and says why.
 | [Troubleshooting](docs/troubleshooting/README.md) | Device not detected, drivers, permissions |
 | [Testing](docs/development/testing.md) | Test suites, simulator, fuzzing |
 
-Guides for beginners, stock firmware, custom recovery and troubleshooting are built into the app and live in [`guides/`](guides).
+Guides for beginners, stock firmware, custom recovery and troubleshooting are built into the app and live in [`guides/`](guides/README.md).
 
 <img src="assets/dividers/circuit.svg" width="100%" alt="">
 
@@ -408,6 +410,7 @@ The interface never talks to USB, and the engine never knows a window exists. Th
 flowchart TB
     UI["Rustodin Desktop"]:::front
     CLI["rustodin-cli"]:::front
+    APP["Application<br/>state · selection · session"]:::front
 
     subgraph engine [Engine]
         direction TB
@@ -433,8 +436,9 @@ flowchart TB
 
     DEV(["Samsung device"]):::device
 
-    UI --> FLASH & ADB & USB & STORE
-    CLI --> FLASH & ADB & USB
+    UI --> APP
+    CLI --> APP
+    APP --> FLASH & ADB & USB & STORE
     FLASH --> VALID & PROTO
     VALID --> FW & PIT
     PROTO -->|Transport| USB & SIM
@@ -468,6 +472,8 @@ Rustodin/
 │   ├── rustodin-flash/        Plan, dry run and flash execution
 │   ├── rustodin-simulator/    Simulated Samsung device
 │   ├── rustodin-storage/      Settings, history, firmware library
+│   ├── rustodin-guides/       Offline guides and their diagrams
+│   ├── rustodin-app/          The application without a window
 │   ├── rustodin-ui/           Desktop application
 │   └── rustodin-cli/          Command-line application
 ├── assets/                    Brand and screenshots
@@ -476,7 +482,7 @@ Rustodin/
 ├── guides/                    In-app guides, pt-BR and en-US
 ├── locales/                   Interface and error texts
 ├── packaging/                 Windows, Linux and macOS packaging
-└── scripts/                   Brand and documentation generators
+└── scripts/                   Generators and checks for documents and translations
 ```
 
 </details>
@@ -485,13 +491,13 @@ Rustodin/
 
 ## 🔨 Building from Source
 
-**You need** Rust 1.95 or newer and Git. Linux also needs a C linker and the development files below; Windows needs the MSVC Build Tools; macOS needs the Xcode Command Line Tools.
+**You need** Rust 1.95 or newer and Git. Linux also needs a C linker; Windows needs the MSVC Build Tools; macOS needs the Xcode Command Line Tools.
 
 ```bash
 # Debian / Ubuntu
-sudo apt install build-essential pkg-config libudev-dev libxkbcommon-dev libwayland-dev
+sudo apt install build-essential
 # Fedora
-sudo dnf install gcc pkgconf-pkg-config systemd-devel libxkbcommon-devel wayland-devel
+sudo dnf install gcc
 ```
 
 ```bash
@@ -508,7 +514,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-Installers and cross-architecture builds: [BUILD.md](BUILD.md). These exact commands run in CI on every push.
+Installers and cross-architecture builds: [BUILD.md](BUILD.md). CI runs these same commands.
 
 <img src="assets/dividers/circuit.svg" width="100%" alt="">
 
@@ -519,42 +525,42 @@ A box is checked only when the work is finished **and** its tests pass in CI.
 <!-- roadmap:start -->
 **Phase 1: Foundation**
 
-- [ ] Project architecture
-- [ ] Cargo workspace
+- [x] Project architecture
+- [x] Cargo workspace
 - [x] Branding and visual identity
-- [ ] Native desktop interface
-- [ ] Logging infrastructure
+- [x] Native desktop interface
+- [x] Logging infrastructure
 
 **Phase 2: Device support**
 
-- [ ] USB communication
-- [ ] Device identification
-- [ ] Authorized ADB integration
-- [ ] Device information dashboard
+- [ ] USB communication, written and waiting for hardware validation
+- [ ] Device identification, written and waiting for hardware validation
+- [ ] Authorized ADB integration, written and waiting for hardware validation
+- [x] Device information dashboard
 
 **Phase 3: Firmware management**
 
-- [ ] Firmware parser
-- [ ] Automatic firmware detection
-- [ ] Integrity verification
-- [ ] Compatibility engine
-- [ ] Firmware comparison
+- [x] Firmware parser
+- [x] Automatic firmware detection
+- [x] Integrity verification
+- [x] Compatibility engine
+- [x] Firmware comparison
 
 **Phase 4: Flashing**
 
-- [ ] Dry Run simulator
-- [ ] Flash engine
-- [ ] Progress monitoring
-- [ ] Error diagnostics
+- [x] Dry Run simulator
+- [ ] Flash engine, works with the simulator and waits for hardware validation
+- [x] Progress monitoring
+- [x] Error diagnostics
 - [ ] Hardware validation
 
 **Phase 5: Distribution**
 
-- [ ] Windows builds
-- [ ] Linux builds
-- [ ] macOS builds
-- [ ] Automated releases
-- [ ] Integrated documentation
+- [x] Windows builds
+- [x] Linux builds
+- [x] macOS builds
+- [ ] First public release
+- [x] Integrated documentation
 - [ ] Stable release
 <!-- roadmap:end -->
 

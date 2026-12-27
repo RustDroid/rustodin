@@ -25,8 +25,8 @@ Press reports from 2026 say that Samsung restricted Download Mode on recent mode
 
 | Report | What it says |
 | :--- | :--- |
-| [Android Headlines](https://www.androidheadlines.com), 11 March 2026 | One UI 8.5 disabled Odin and removed Download Mode on the Galaxy S26 series and Z Fold 7 |
-| [Wikipedia](https://en.wikipedia.org/wiki/Odin_(firmware_flashing_software)), quoting Android Authority of 12 March 2026 | Maintenance mode has to be turned on first |
+| [Android Headlines](https://www.androidheadlines.com/2026/03/samsung-disables-odin-download-mode-galaxy-phones-s26-z-fold-7.html), 11 March 2026 | One UI 8.5 disabled Odin and removed Download Mode on the Galaxy S26 series and Z Fold 7 |
+| [Wikipedia](https://en.wikipedia.org/wiki/Odin_%28firmware_flashing_software%29), quoting Android Authority of 12 March 2026 | Maintenance mode has to be turned on first |
 
 On such a device, Rustodin can do no more than the device allows, and will not try to go around it.
 
