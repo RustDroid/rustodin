@@ -1,0 +1,104 @@
+//! What can be done before a session exists.
+
+use std::collections::BTreeMap;
+use std::time::Duration;
+
+use crate::{ProtocolError, Session, Transport, TransportKind, wire};
+
+const HELLO_TIMEOUT: Duration = Duration::from_secs(1);
+
+/// An open connection to a device in Download Mode.
+#[derive(Debug)]
+pub struct Link {
+    transport: Box<dyn Transport>,
+}
+
+impl Link {
+    #[must_use]
+    pub fn new(transport: Box<dyn Transport>) -> Self {
+        Self { transport }
+    }
+
+    #[must_use]
+    pub fn kind(&self) -> TransportKind {
+        self.transport.kind()
+    }
+
+    /// Asks the device to describe itself.
+    ///
+    /// Only documented, not confirmed on every generation, so it runs when the
+    /// user asks for it and never automatically.
+    pub fn device_info(&mut self) -> Result<DownloadInfo, ProtocolError> {
+        self.transport.write(wire::INFO, HELLO_TIMEOUT)?;
+        let reply = self.transport.read(1024, HELLO_TIMEOUT)?;
+        DownloadInfo::parse(&reply)
+            .ok_or(ProtocolError::UnexpectedReply { command: 0, received: reply })
+    }
+
+    /// Performs the handshake and opens a session.
+    ///
+    /// A device accepts one handshake each time it enters Download Mode, so the
+    /// session should be kept until the work is done.
+    pub fn begin(mut self) -> Result<Session, ProtocolError> {
+        self.transport.write(wire::HELLO, HELLO_TIMEOUT)?;
+        let reply = self.transport.read(64, HELLO_TIMEOUT)?;
+        if reply != wire::HELLO_REPLY {
+            return Err(ProtocolError::Handshake(reply));
+        }
+        Session::begin(self.transport)
+    }
+}
+
+/// Answer to the description query: `KEY=value;` pairs between `@#` and `@#`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DownloadInfo {
+    pub fields: BTreeMap<String, String>,
+}
+
+impl DownloadInfo {
+    /// Fields that identify one physical unit.
+    pub const PERSONAL: [&'static str; 2] = ["UN", "DID"];
+
+    #[must_use]
+    pub fn parse(raw: &[u8]) -> Option<Self> {
+        let text = String::from_utf8_lossy(raw);
+        let body = text.split("@#").nth(1)?;
+        let fields: BTreeMap<String, String> = body
+            .split(';')
+            .filter_map(|pair| pair.split_once('='))
+            .map(|(key, value)| (key.trim().to_owned(), printable(value)))
+            .filter(|(key, value)| !key.is_empty() && !value.is_empty())
+            .collect();
+        (!fields.is_empty()).then_some(Self { fields })
+    }
+
+    #[must_use]
+    pub fn get(&self, key: &str) -> Option<&str> {
+        self.fields.get(key).map(String::as_str)
+    }
+}
+
+fn printable(text: &str) -> String {
+    text.chars().filter(|c| !c.is_control()).collect::<String>().trim().to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_documented_form() {
+        let raw = b"@#MODEL=SM-S918B;VENDOR=SAMSUNG;FWVER=;SALES=OXM;VER=S918BXXU3BWK5;DID=2B;@#\0\0";
+        let info = DownloadInfo::parse(raw).unwrap();
+        assert_eq!(info.get("MODEL"), Some("SM-S918B"));
+        assert_eq!(info.get("SALES"), Some("OXM"));
+        assert_eq!(info.get("FWVER"), None);
+    }
+
+    #[test]
+    fn anything_else_is_refused() {
+        for raw in [&b""[..], b"LOKE", b"@#", b"@#@#", &[0xFF; 40]] {
+            assert_eq!(DownloadInfo::parse(raw), None);
+        }
+    }
+}

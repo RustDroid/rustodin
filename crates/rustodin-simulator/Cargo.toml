@@ -1,0 +1,24 @@
+[package]
+name = "rustodin-simulator"
+description = "A Samsung device in Download Mode that exists only in memory"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+lz4_flex.workspace = true
+md-5.workspace = true
+rustodin-core.workspace = true
+rustodin-firmware.workspace = true
+rustodin-pit.workspace = true
+rustodin-protocol.workspace = true
+serde.workspace = true
+tar.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,217 @@
+//! Interface translations, compiled into the binary.
+//!
+//! Files in `locales/<language>/` are flat TOML tables. A missing key falls
+//! back to English and then to the key itself, so a gap is visible instead of
+//! silent. `scripts/check_locales.py` fails CI when the languages diverge.
+
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum Lang {
+    #[serde(rename = "pt-BR")]
+    PtBr,
+    #[default]
+    #[serde(rename = "en-US")]
+    EnUs,
+}
+
+type Table = HashMap<String, String>;
+
+impl Lang {
+    pub const ALL: [Self; 2] = [Self::EnUs, Self::PtBr];
+
+    #[must_use]
+    pub const fn tag(self) -> &'static str {
+        match self {
+            Self::PtBr => "pt-BR",
+            Self::EnUs => "en-US",
+        }
+    }
+
+    /// The language's own name.
+    #[must_use]
+    pub const fn native_name(self) -> &'static str {
+        match self {
+            Self::PtBr => "Português (Brasil)",
+            Self::EnUs => "English",
+        }
+    }
+
+    /// Accepts tags such as `pt_BR.UTF-8`, `pt` or `en-GB`.
+    #[must_use]
+    pub fn from_tag(tag: &str) -> Option<Self> {
+        let tag = tag.to_ascii_lowercase();
+        match tag.get(..2)? {
+            "pt" => Some(Self::PtBr),
+            "en" => Some(Self::EnUs),
+            _ => None,
+        }
+    }
+
+    /// The language of the environment, English when it is not supported.
+    #[must_use]
+    pub fn from_environment() -> Self {
+        ["LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"]
+            .iter()
+            .filter_map(|name| std::env::var(name).ok())
+            .find_map(|value| Self::from_tag(&value))
+            .unwrap_or_default()
+    }
+
+    fn table(self) -> &'static Table {
+        static PT: OnceLock<Table> = OnceLock::new();
+        static EN: OnceLock<Table> = OnceLock::new();
+        match self {
+            Self::PtBr => PT.get_or_init(|| load(include_str!("../../../locales/pt-BR/ui.toml"))),
+            Self::EnUs => EN.get_or_init(|| load(include_str!("../../../locales/en-US/ui.toml"))),
+        }
+    }
+
+    /// Looks a key up, falling back to English and then to the key.
+    #[must_use]
+    pub fn t(self, key: &str) -> &'static str {
+        if let Some(text) = self.table().get(key).or_else(|| Self::EnUs.table().get(key)) {
+            return text;
+        }
+        missing(key)
+    }
+
+    /// Like [`Lang::t`], replacing `{name}` placeholders.
+    #[must_use]
+    pub fn tf(self, key: &str, args: &[(&str, &str)]) -> String {
+        fill(self.t(key), args)
+    }
+
+    #[must_use]
+    pub fn has(self, key: &str) -> bool {
+        self.table().contains_key(key)
+    }
+
+    /// Every key, for the consistency tests.
+    #[must_use]
+    pub fn keys(self) -> Vec<&'static str> {
+        self.table().keys().map(String::as_str).collect()
+    }
+}
+
+/// Replaces `{name}` placeholders in one pass, so that a value containing
+/// braces is never expanded again.
+#[must_use]
+pub fn fill(template: &str, args: &[(&str, &str)]) -> String {
+    let mut out = String::with_capacity(template.len() + 16);
+    let mut rest = template;
+    while let Some(start) = rest.find('{') {
+        out.push_str(&rest[..start]);
+        let tail = &rest[start..];
+        let Some(end) = tail.find('}') else {
+            out.push_str(tail);
+            return out;
+        };
+        match args.iter().find(|(name, _)| *name == &tail[1..end]) {
+            Some((_, value)) => out.push_str(value),
+            None => out.push_str(&tail[..=end]),
+        }
+        rest = &tail[end + 1..];
+    }
+    out.push_str(rest);
+    out
+}
+
+fn load(text: &str) -> Table {
+    // The files are embedded at build time and parsed by a test, so a failure
+    // here cannot reach users. Falling back to keys keeps the app usable anyway.
+    let nested: toml::Table = toml::from_str(text).unwrap_or_default();
+    let mut table = Table::new();
+    flatten("", &nested, &mut table);
+    table
+}
+
+fn flatten(prefix: &str, table: &toml::Table, out: &mut Table) {
+    for (key, value) in table {
+        let path = if prefix.is_empty() { key.clone() } else { format!("{prefix}.{key}") };
+        match value {
+            toml::Value::Table(inner) => flatten(&path, inner, out),
+            toml::Value::String(text) => {
+                out.insert(path, text.clone());
+            }
+            other => {
+                out.insert(path, other.to_string());
+            }
+        }
+    }
+}
+
+/// Returns the key as `&'static str`. The set of missing keys is tiny and
+/// bounded by the program text, so each one is stored once.
+fn missing(key: &str) -> &'static str {
+    use std::sync::Mutex;
+    static MISSING: Mutex<Option<HashMap<String, &'static str>>> = Mutex::new(None);
+    let Ok(mut guard) = MISSING.lock() else { return "?" };
+    let map = guard.get_or_insert_with(HashMap::new);
+    if let Some(known) = map.get(key) {
+        return known;
+    }
+    let leaked: &'static str = Box::leak(key.to_owned().into_boxed_str());
+    map.insert(key.to_owned(), leaked);
+    leaked
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{AppState, Confidence, ConnectionMode, DeviceFact, FirmwareFact};
+
+    #[test]
+    fn both_languages_have_the_same_keys_and_placeholders() {
+        let mut english = Lang::EnUs.keys();
+        let mut portuguese = Lang::PtBr.keys();
+        english.sort_unstable();
+        portuguese.sort_unstable();
+        assert!(english.len() > 100, "ui.toml did not parse");
+        assert_eq!(english, portuguese);
+        for key in english {
+            assert_eq!(placeholders(Lang::EnUs.t(key)), placeholders(Lang::PtBr.t(key)), "{key}");
+        }
+    }
+
+    fn placeholders(text: &str) -> Vec<&str> {
+        let mut found: Vec<&str> =
+            text.split('{').skip(1).filter_map(|part| part.split_once('}').map(|(n, _)| n)).collect();
+        found.sort_unstable();
+        found
+    }
+
+    #[test]
+    fn every_enum_label_is_translated() {
+        let states = AppState::ALL.iter().map(|s| s.key());
+        let device = DeviceFact::ALL.iter().map(|f| f.key());
+        let firmware = FirmwareFact::ALL.iter().map(|f| f.key());
+        let confidence = [Confidence::Low, Confidence::Medium, Confidence::High].map(Confidence::key);
+        let modes = [ConnectionMode::Disconnected, ConnectionMode::Download, ConnectionMode::Other]
+            .map(ConnectionMode::key);
+        for key in states.chain(device).chain(firmware).chain(confidence).chain(modes) {
+            assert!(Lang::EnUs.has(key), "missing {key}");
+        }
+    }
+
+    #[test]
+    fn placeholders_are_filled_once() {
+        assert_eq!(fill("{a} and {b}", &[("a", "{b}"), ("b", "2")]), "{b} and 2");
+        assert_eq!(fill("{unknown} {", &[]), "{unknown} {");
+    }
+
+    #[test]
+    fn missing_keys_are_visible() {
+        assert_eq!(Lang::PtBr.t("no.such.key"), "no.such.key");
+    }
+
+    #[test]
+    fn detects_system_tags() {
+        assert_eq!(Lang::from_tag("pt_BR.UTF-8"), Some(Lang::PtBr));
+        assert_eq!(Lang::from_tag("en-GB"), Some(Lang::EnUs));
+        assert_eq!(Lang::from_tag("C"), None);
+    }
+}

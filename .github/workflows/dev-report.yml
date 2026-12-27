@@ -1,0 +1,47 @@
+# Fast feedback for development branches. The build output is pushed to the
+# `ci/report` branch, so it can be read without signing in.
+name: Dev report
+
+on:
+  push:
+    branches: ["feat/**"]
+
+concurrency:
+  group: dev-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libudev-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-0 mesa-vulkan-drivers
+      - name: Toolchain
+        run: rustup show
+      - uses: Swatinem/rust-cache@v2
+      - name: Build and test
+        run: |
+          mkdir -p report
+          step() { name=$1; shift; echo "== $name"; "$@" > "report/$name.txt" 2>&1; echo "$name $?" | tee -a report/status.txt; }
+          cargo fmt --all
+          git diff > report/fmt.patch
+          step clippy cargo clippy --workspace --all-targets -- -D warnings
+          step test cargo test --workspace --no-fail-fast
+          cp Cargo.lock report/
+      - name: Publish report
+        if: always()
+        run: |
+          cd report
+          git init -q -b ci/report
+          git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Report for ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci/report

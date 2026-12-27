@@ -1,0 +1,16 @@
+[package]
+name = "rustodin-protocol"
+description = "Samsung Download Mode protocol, independent of the USB backend"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+rustodin-pit.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

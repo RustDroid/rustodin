@@ -1,0 +1,69 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+exclude = ["fuzz"]
+
+[workspace.package]
+version = "0.1.0-alpha.1"
+edition = "2024"
+rust-version = "1.95"
+repository = "https://github.com/xiaowin9556/rustodin"
+publish = false
+
+[workspace.dependencies]
+rustodin-adb = { path = "crates/rustodin-adb" }
+rustodin-core = { path = "crates/rustodin-core" }
+rustodin-diagnostics = { path = "crates/rustodin-diagnostics" }
+rustodin-firmware = { path = "crates/rustodin-firmware" }
+rustodin-flash = { path = "crates/rustodin-flash" }
+rustodin-logging = { path = "crates/rustodin-logging" }
+rustodin-pit = { path = "crates/rustodin-pit" }
+rustodin-protocol = { path = "crates/rustodin-protocol" }
+rustodin-simulator = { path = "crates/rustodin-simulator" }
+rustodin-storage = { path = "crates/rustodin-storage" }
+rustodin-usb = { path = "crates/rustodin-usb" }
+rustodin-validator = { path = "crates/rustodin-validator" }
+
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
+clap = { version = "4", features = ["derive"] }
+directories = "6"
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "links", "wayland", "x11"] }
+egui_kittest = { version = "0.38", features = ["snapshot", "wgpu"] }
+lz4_flex = { version = "1", default-features = false, features = ["std", "frame"] }
+fs4 = "1"
+md-5 = "0.11"
+notify-rust = "4"
+nusb = "0.2"
+rfd = "0.18"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serialport = { version = "4", default-features = false }
+sha2 = "0.11"
+tar = { version = "0.4", default-features = false }
+tempfile = "3"
+thiserror = "2"
+toml = "1"
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+todo = "deny"
+dbg_macro = "deny"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = "symbols"
+panic = "unwind"
+
+# Parsers and hashing are painfully slow without optimization, and the test
+# suite streams multi-gigabyte sparse archives.
+[profile.dev.package."*"]
+opt-level = 2
