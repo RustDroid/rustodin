@@ -272,11 +272,12 @@ Every analysis ends in one of four states:
 </div>
 
 > [!NOTE]
-> **There is no public release yet.** Packages below are built by CI for testing and are available, to signed-in GitHub users, as artifacts of each [Packages run](https://github.com/xiaowin9556/rustodin/actions/workflows/packages.yml). When the first release is published it will appear on the [Releases page](https://github.com/xiaowin9556/rustodin/releases).
+> **Only a test version for Windows is published**, on the [Releases page](https://github.com/xiaowin9556/rustodin/releases). The other packages are built by CI for testing and are available, to signed-in GitHub users, as artifacts of each [Packages run](https://github.com/xiaowin9556/rustodin/actions/workflows/packages.yml).
 
 | Platform | Architecture | Package | Download |
 |---|---|---|---|
-| Windows | x86-64, ARM64 | Installer `.exe`, portable `.zip` | Not released |
+| Windows | x86-64 | Installer `.exe`, portable `.zip` | Test version: [installer](https://github.com/xiaowin9556/rustodin/releases/download/v0.1.0-alpha.1/Rustodin-setup-x64.exe), [portable](https://github.com/xiaowin9556/rustodin/releases/download/v0.1.0-alpha.1/Rustodin-portable-windows-x64.zip) |
+| Windows | ARM64 | Installer `.exe`, portable `.zip` | Not released |
 | Linux | x86-64, ARM64 | AppImage, `.deb`, `.rpm`, `.tar.gz` | Not released |
 | macOS | Apple Silicon, Intel | `.dmg` | Not released |
 

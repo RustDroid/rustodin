@@ -4,7 +4,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
-First development version. Nothing was tested on a physical device.
+## [0.1.0-alpha.1] - 2026-12-27
+
+First test version, published for Windows x86-64. Nothing was tested on a physical device.
 
 ### Added
 
