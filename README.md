@@ -9,7 +9,7 @@
 
 ### Flash smarter. Stay in control.
 
-A cross-platform firmware tool for Samsung Galaxy devices, built with Rus.
+A cross-platform firmware tool for Samsung Galaxy devices, built with Rust.
 
 🇺🇸 English • [🇧🇷 Português Brasileiro](README.pt-BR.md)
 
