@@ -410,7 +410,7 @@ impl Rustodin {
         if ctx.input(|i| i.raw.hovered_files.is_empty()) {
             return;
         }
-        let painter = ctx.layer_painter(LayerId::unique(Order::Foreground, Id::unique("drop")));
+        let painter = ctx.layer_painter(LayerId::new(Order::Foreground, Id::unique("drop")));
         let rect = ctx.content_rect();
         painter.rect_filled(rect, 0.0, Color32::from_black_alpha(170));
         let text = if self.state().is_busy() {

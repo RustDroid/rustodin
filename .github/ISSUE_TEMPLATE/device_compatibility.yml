@@ -1,0 +1,73 @@
+name: Device report
+description: Tell how Rustodin works with your device
+title: "[Device] SM-"
+labels: [device]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Reading is enough, and safe. [These steps](https://github.com/xiaowin9556/rustodin/blob/main/docs/compatibility/README.md) do not change the device.
+        A failure is as useful as a success.
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      description: In Settings, About phone. Not the commercial name.
+      placeholder: SM-S918B
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Installed version
+      description: The baseband or build version.
+      placeholder: S918BXXU3BWK5, Android 14, One UI 6.0
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Computer
+      options: [Windows x86-64, Windows ARM64, Linux x86-64, Linux ARM64, macOS Apple Silicon, macOS Intel]
+    validations:
+      required: true
+  - type: input
+    id: driver
+    attributes:
+      label: Driver (Windows)
+      placeholder: Samsung 1.9.0.0, or WinUSB
+  - type: checkboxes
+    id: read
+    attributes:
+      label: What worked
+      options:
+        - label: Android detected, and the model is right
+        - label: Restart into Download Mode from Rustodin
+        - label: Download Mode detected
+        - label: The device answered Ask Download Mode
+        - label: Partition table read
+  - type: dropdown
+    id: write
+    attributes:
+      label: Did you write to the device?
+      description: Never needed for this report.
+      options: ["No, I only read", "Yes, and the device started afterwards", "Yes, and it failed"]
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Support report and notes
+      description: In the Device tab, choose Support report. Read it before you paste it.
+      render: text
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before sending
+      options:
+        - label: The device is mine, or I have permission from its owner.
+          required: true
+        - label: I removed serial numbers, IMEIs and account names.
+          required: true

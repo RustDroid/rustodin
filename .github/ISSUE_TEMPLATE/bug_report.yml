@@ -1,0 +1,50 @@
+name: Bug report
+description: Something in Rustodin does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English and Portuguese are both fine. / Pode escrever em português.
+        If the device does not start, read [what to do](https://github.com/xiaowin9556/rustodin/blob/main/guides/en-US/device-not-booting.md) first.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: In Settings, About, or with `rustodin-cli --version`.
+      placeholder: 0.1.0-alpha.1
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options: [Windows x86-64, Windows ARM64, Linux x86-64, Linux ARM64, macOS Apple Silicon, macOS Intel]
+    validations:
+      required: true
+  - type: input
+    id: code
+    attributes:
+      label: Error code
+      description: If Rustodin showed one.
+      placeholder: FW-BOOT-002
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you saw.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Support report
+      description: In the Device tab, choose Support report. It leaves out serial numbers. Read it before you paste it.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before sending
+      options:
+        - label: I removed serial numbers, IMEIs and account names.
+          required: true

@@ -1,0 +1,38 @@
+# Installing on Linux
+
+x86-64 or ARM64, X11 or Wayland, with OpenGL.
+
+## Install
+
+| Package | Command |
+| :--- | :--- |
+| Debian, Ubuntu, Mint | `sudo apt install ./rustodin_*.deb` |
+| Fedora | `sudo dnf install ./rustodin-*.rpm` |
+| openSUSE | `sudo zypper install --allow-unsigned-rpm ./rustodin-*.rpm` |
+| Others | `chmod +x Rustodin-*.AppImage`, then run it |
+
+The `.tar.gz` holds only the programs, the udev rule and the menu entry.
+
+Packages are built on Ubuntu 22.04, so they need glibc 2.35 or newer.
+
+## Access to the device
+
+Without the udev rule, only root can open the device. The DEB and the RPM install it. For the AppImage or the archive, do it once:
+
+```bash
+sudo cp 60-rustodin.rules /etc/udev/rules.d/
+sudo udevadm control --reload
+```
+
+The file is in the archive and in [`packaging/linux`](../../packaging/linux/60-rustodin.rules). Disconnect and connect the cable afterwards.
+
+The rule gives access to whoever is using the computer, through `uaccess`. Over SSH or on systems without logind, replace `TAG+="uaccess"` with `GROUP="plugdev", MODE="0660"` and join that group.
+
+> [!CAUTION]
+> Do not run Rustodin with `sudo`. It does not need it, and the files it creates would belong to root.
+
+## Notes
+
+- ModemManager can send commands to a device in Download Mode. The rule tells it not to.
+- File dialogs use the desktop portal. Install `xdg-desktop-portal` and the one of your desktop if they do not open.
+- ADB is in the `adb` or `android-tools` package. It is needed only to read the model and to restart the device.
