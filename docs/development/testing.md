@@ -11,7 +11,8 @@ No device is needed, and no test touches one.
 | Kind | Where |
 | :--- | :--- |
 | Units | Next to the code |
-| Damaged and hostile files | `crates/rustodin-firmware/tests/hostile.rs` |
+| Damaged and hostile files, and files over 4 GB | `crates/rustodin-firmware/tests/hostile.rs` |
+| Memory use, on Linux | `crates/rustodin-firmware/tests/memory.rs` |
 | Protocol against the simulator | `crates/rustodin-simulator/tests/protocol.rs` |
 | Flash with failures in the middle | `crates/rustodin-flash/tests/flash.rs` |
 | Compatibility rules | `crates/rustodin-validator/tests/engine.rs` |
