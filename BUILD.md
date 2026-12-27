@@ -60,7 +60,7 @@ The portable package is the same folder with an empty file named `rustodin-porta
 cargo install --locked cargo-deb cargo-generate-rpm
 cargo build --release
 cargo deb -p rustodin-ui --no-build --no-strip
-cargo generate-rpm -p crates/rustodin-ui
+packaging/linux/rpm.sh target/
 packaging/linux/appimage.sh x86_64 Rustodin-x86_64.AppImage
 ```
 

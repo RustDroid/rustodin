@@ -99,7 +99,7 @@ jobs:
         run: scripts/explain.sh cargo deb -p rustodin-ui --no-build --no-strip --output out/
       - name: RPM
         if: "!cancelled()"
-        run: scripts/explain.sh cargo generate-rpm -p crates/rustodin-ui --output out/
+        run: scripts/explain.sh packaging/linux/rpm.sh out/
       - name: AppImage
         if: "!cancelled()"
         run: scripts/explain.sh packaging/linux/appimage.sh ${{ matrix.arch }} "$PWD/out/Rustodin-${{ matrix.arch }}.AppImage"

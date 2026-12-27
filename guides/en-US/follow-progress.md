@@ -17,9 +17,10 @@ flowchart LR
   c --> d["Done"]
 ```
 
-1. **Checking and preparing** read the files. Cancelling is safe here.
-2. **Writing** sends the images. There is no cancel button, on purpose.
-3. **Confirming** closes the session and restarts the device if that option is on.
+1. **Checking** reads the files. Cancelling is safe here.
+2. **Preparing** compares each image with the partition table of the device.
+3. **Writing** sends the images. There is no cancel button, on purpose.
+4. **Confirming** closes the session and restarts the device if that option is on.
 
 The speed drops on small partitions and at the end of the large ones, when the device is saving what it received. This is normal.
 
