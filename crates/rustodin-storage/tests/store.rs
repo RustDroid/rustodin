@@ -78,6 +78,7 @@ fn history_is_newest_first_and_survives_bad_lines() {
         bytes,
         seconds: 1,
         code: None,
+        unrecognized: false,
     };
     storage.record(&entry(1)).unwrap();
     let mut text = std::fs::read_to_string(storage.paths().history()).unwrap();

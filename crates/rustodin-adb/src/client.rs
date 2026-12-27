@@ -20,6 +20,10 @@ pub enum AdbError {
     Offline,
     #[error("adb was not found on this computer")]
     NotInstalled,
+    #[error("the download failed: {0}")]
+    Download(String),
+    #[error("the download was cancelled")]
+    Cancelled,
     #[error("unexpected answer from the ADB server: {0}")]
     Protocol(String),
 }
@@ -32,6 +36,8 @@ impl Coded for AdbError {
             Self::Unauthorized => ErrorCode::AdbUnauthorized,
             Self::Offline => ErrorCode::AdbOffline,
             Self::NotInstalled => ErrorCode::AdbMissing,
+            Self::Download(_) => ErrorCode::AdbDownload,
+            Self::Cancelled => ErrorCode::SysCancelled,
         }
     }
 }

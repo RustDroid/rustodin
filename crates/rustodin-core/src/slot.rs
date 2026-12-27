@@ -49,6 +49,8 @@ pub enum FirmwareKind {
     UserData,
     Pit,
     Recovery,
+    /// Only the table that Verified Boot checks the other partitions against.
+    Vbmeta,
     /// A partition image on its own, outside any package.
     Image,
     Unknown,
@@ -59,13 +61,20 @@ impl FirmwareKind {
     pub const fn slot(self) -> Option<Slot> {
         match self {
             Self::Bl => Some(Slot::Bl),
-            // Odin loads single recovery and kernel packages through AP.
-            Self::Ap | Self::Recovery => Some(Slot::Ap),
+            // Odin loads packages with a single partition through AP.
+            Self::Ap | Self::Recovery | Self::Vbmeta => Some(Slot::Ap),
             Self::Cp => Some(Slot::Cp),
             Self::Csc | Self::HomeCsc => Some(Slot::Csc),
             Self::UserData => Some(Slot::UserData),
             Self::Pit | Self::Image | Self::Unknown => None,
         }
+    }
+
+    /// A single partition that people usually replace with one that did not
+    /// come from Samsung.
+    #[must_use]
+    pub const fn is_single_partition(self) -> bool {
+        matches!(self, Self::Recovery | Self::Vbmeta)
     }
 
     #[must_use]
@@ -79,6 +88,7 @@ impl FirmwareKind {
             Self::UserData => "USERDATA",
             Self::Pit => "PIT",
             Self::Recovery => "RECOVERY",
+            Self::Vbmeta => "VBMETA",
             Self::Image => "IMAGE",
             Self::Unknown => "?",
         }

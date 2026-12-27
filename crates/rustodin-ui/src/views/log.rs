@@ -1,7 +1,8 @@
 //! The log, always on the left as in the original program.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use eframe::egui::text::{LayoutJob, TextFormat};
 use eframe::egui::{self, ComboBox, FontId, Label, ScrollArea, Sense, TextEdit, Ui};
@@ -23,6 +24,10 @@ pub(crate) struct LogPanel {
     shown: Vec<Arc<LogRecord>>,
     /// What `shown` was computed from.
     basis: Option<((u64, usize), Filter)>,
+    /// Devices named in `shown`.
+    devices: Vec<String>,
+    /// Earlier sessions, read from the disk when the menu opens.
+    sessions: Option<(Instant, Vec<PathBuf>)>,
     selected: Option<Arc<LogRecord>>,
     wants_focus: bool,
 }
@@ -35,6 +40,8 @@ impl Default for LogPanel {
             past: None,
             shown: Vec::new(),
             basis: None,
+            devices: Vec::new(),
+            sessions: None,
             selected: None,
             wants_focus: false,
         }
@@ -97,6 +104,15 @@ impl Rustodin {
             .into_iter()
             .filter(|r| panel.filter.accepts(r, lang))
             .collect();
+        let mut devices: Vec<&String> = panel
+            .shown
+            .iter()
+            .filter_map(|r| r.device.as_ref())
+            .chain(&panel.filter.device)
+            .collect();
+        devices.sort_unstable();
+        devices.dedup();
+        panel.devices = devices.into_iter().cloned().collect();
         panel.basis = Some(basis);
     }
 
@@ -158,16 +174,7 @@ impl Rustodin {
     }
 
     fn log_device_filter(&mut self, ui: &mut Ui) {
-        let mut devices: Vec<String> = self
-            .log
-            .shown
-            .iter()
-            .filter_map(|r| r.device.clone())
-            .collect();
-        devices.extend(self.log.filter.device.clone());
-        devices.sort_unstable();
-        devices.dedup();
-        if devices.is_empty() {
+        if self.log.devices.is_empty() {
             return;
         }
         let all = self.lang.t("gui.log.all_devices");
@@ -181,8 +188,9 @@ impl Rustodin {
             .selected_text(current)
             .show_ui(ui, |ui| {
                 ui.selectable_value(&mut self.log.filter.device, None, all);
-                for device in devices {
-                    ui.selectable_value(&mut self.log.filter.device, Some(device.clone()), device);
+                for device in &self.log.devices {
+                    let choice = Some(device.clone());
+                    ui.selectable_value(&mut self.log.filter.device, choice, device);
                 }
             });
         combo
@@ -218,10 +226,7 @@ impl Rustodin {
             ui.separator();
             ui.menu_button(lang.t("gui.log.sessions"), |ui| {
                 ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
-                    let current = self.worker.log.session_path();
-                    let sessions =
-                        rustodin_storage::Storage::new(self.worker.paths.clone()).log_sessions();
-                    for path in sessions.into_iter().filter(|p| Some(p) != current.as_ref()) {
+                    for path in self.past_sessions() {
                         let name = path
                             .file_stem()
                             .map(|n| n.to_string_lossy().into_owned())
@@ -243,6 +248,22 @@ impl Rustodin {
                 ui.close();
             }
         });
+    }
+
+    /// Earlier sessions. The folder is not read again for every frame.
+    fn past_sessions(&mut self) -> Vec<PathBuf> {
+        const FRESH: Duration = Duration::from_secs(3);
+        match &self.log.sessions {
+            Some((at, sessions)) if at.elapsed() < FRESH => sessions.clone(),
+            _ => {
+                let current = self.worker.log.session_path();
+                let mut sessions =
+                    rustodin_storage::Storage::new(self.worker.paths.clone()).log_sessions();
+                sessions.retain(|path| Some(path) != current.as_ref());
+                self.log.sessions = Some((Instant::now(), sessions.clone()));
+                sessions
+            }
+        }
     }
 
     fn open_session(&mut self, path: &Path, name: String) {

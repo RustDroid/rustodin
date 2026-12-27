@@ -5,9 +5,11 @@
 //! and never handles the ADB authorization keys.
 
 mod client;
+mod download;
 mod identify;
 mod program;
 
 pub use client::{AdbDevice, AdbError, AdbState, Client, RebootTarget};
+pub use download::{Release, TERMS, download, release};
 pub use identify::{parse_battery, parse_properties, parse_storage, profile_from};
 pub use program::{find_program, start_server};

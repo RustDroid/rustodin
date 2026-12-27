@@ -174,7 +174,11 @@ impl App {
     /// The device and the files are checked again here, whatever the interface
     /// showed before.
     pub fn flash(&mut self, options: FlashOptions) -> Option<OperationReport> {
-        if let Some(code) = self.flash_blocker() {
+        let blocker = self.flash_blocker().filter(|code| {
+            // Whether this one can be accepted is decided by the new analysis.
+            !(options.accept_unrecognized && *code == ErrorCode::SecBlocked)
+        });
+        if let Some(code) = blocker {
             self.problem(Diagnosis::new(
                 code,
                 Stage::Preparation,
@@ -182,7 +186,20 @@ impl App {
             ));
             return None;
         }
-        self.analyze()?;
+        self.accepting = options.accept_unrecognized;
+        let report = self.checked_flash(options);
+        // What was accepted for one flash says nothing about the next one.
+        self.accepting = false;
+        report
+    }
+
+    fn checked_flash(&mut self, options: FlashOptions) -> Option<OperationReport> {
+        if self.accepting {
+            // The exception needs the partition table, so it is read first.
+            self.analyze_with_device()?;
+        } else {
+            self.analyze()?;
+        }
         if self.state() != AppState::Ready {
             self.problem(Diagnosis::new(
                 ErrorCode::SecBlocked,
@@ -266,12 +283,20 @@ impl App {
             .report
             .as_ref()
             .map_or(Verdict::NotVerified, |r| r.verdict);
-        let authorization = if self.simulator.is_some() && verdict != Verdict::Incompatible {
+        let accepted = self.accepted();
+        if accepted {
+            self.log.write(
+                RecordBuilder::new(Level::Warning, Module::Flash, "log.unrecognized")
+                    .stage(Stage::Preparation),
+            );
+        }
+        let possible = verdict != Verdict::Incompatible || accepted;
+        let authorization = if self.simulator.is_some() && possible {
             Some(WriteAuthorization::simulated())
         } else {
             WriteAuthorization::hardware(HardwareConsent {
                 experimental_enabled: self.settings.hardware_flash && self.simulator.is_none(),
-                analysis_allows: verdict.allows_flash(),
+                analysis_allows: verdict.allows_flash() || accepted,
                 user_confirmed: options.confirmed,
             })
         };
@@ -418,6 +443,7 @@ impl App {
             bytes: report.bytes,
             seconds: report.elapsed.as_secs(),
             code: report.problem.as_ref().map(|p| p.code),
+            unrecognized: self.accepting,
         };
         if let Err(error) = self.storage.record(&entry) {
             self.problem(Diagnosis::of(&error, Stage::Finish));

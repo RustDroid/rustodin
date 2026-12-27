@@ -31,6 +31,11 @@ rustodin-storage.workspace = true
 rustodin-usb.workspace = true
 rustodin-validator.workspace = true
 
+# DirectX 12, because the OpenGL of Windows depends on the graphics driver.
+[target.'cfg(windows)'.dependencies]
+eframe = { workspace = true, features = ["wgpu_no_default_features"] }
+wgpu = { workspace = true, features = ["dx12", "std", "wgsl"] }
+
 [build-dependencies]
 winresource.workspace = true
 

@@ -3243,7 +3243,9 @@ dependencies = [
  "rustodin-core",
  "rustodin-diagnostics",
  "serde",
+ "sha2",
  "thiserror 2.0.24",
+ "zip",
 ]
 
 [[package]]
@@ -3434,6 +3436,7 @@ dependencies = [
  "rustodin-usb",
  "rustodin-validator",
  "tempfile",
+ "wgpu",
  "winresource",
 ]
 

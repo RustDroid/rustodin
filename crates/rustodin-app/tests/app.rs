@@ -4,12 +4,13 @@
 
 use std::sync::{Arc, Mutex};
 
-use rustodin_app::{App, Event, FlashOptions, StepOutcome};
+use rustodin_app::{App, Event, FlashOptions, Found, StepOutcome};
 use rustodin_core::{AppState, DeviceFact, Slot};
 use rustodin_diagnostics::{DeviceCondition, ErrorCode};
 use rustodin_logging::LogHub;
 use rustodin_simulator::{Scenario, SimulatedDevice, write_samples};
 use rustodin_storage::{Operation, OperationResult, Paths, Settings, Storage};
+use rustodin_usb::OtherPhone;
 use rustodin_validator::Verdict;
 use tempfile::TempDir;
 
@@ -18,6 +19,13 @@ type Events = Arc<Mutex<Vec<Event>>>;
 const GO: FlashOptions = FlashOptions {
     auto_reboot: true,
     confirmed: true,
+    accept_unrecognized: false,
+};
+
+/// The user read the warnings about a firmware that was not recognized.
+const ACCEPT: FlashOptions = FlashOptions {
+    accept_unrecognized: true,
+    ..GO
 };
 
 fn app() -> (TempDir, App, Events) {
@@ -162,6 +170,76 @@ fn incompatible_firmware_is_blocked_before_contact() {
             .iter()
             .any(|e| matches!(e, Event::Problem(d) if d.code == ErrorCode::SecBlocked))
     );
+}
+
+#[test]
+fn an_official_firmware_for_another_model_needs_an_explicit_yes() {
+    let (_dir, mut app, events, device) = loaded(Scenario::IncompatibleFirmware);
+    assert_eq!(app.analyze_with_device(), Some(Verdict::Incompatible));
+    assert!(app.snapshot().report.unwrap().unrecognized);
+    assert!(app.flash(GO).is_none(), "nothing was accepted");
+
+    let report = app.flash(ACCEPT).unwrap();
+    assert!(report.success, "{:?}", report.problem);
+    let written = device.written();
+    assert!(!written.is_empty() && written.values().all(|w| w.complete));
+    let history = app.storage().history();
+    assert!(history[0].unrecognized);
+    let logged = app.log().view().records;
+    assert!(logged.iter().any(|r| r.key == "log.unrecognized"));
+    drop(events);
+    // It was accepted once, not forever.
+    assert!(app.flash(GO).is_none());
+}
+
+#[test]
+fn accepting_the_risk_does_not_lift_any_other_block() {
+    let (_dir, mut app, _, device) = loaded(Scenario::CorruptFile);
+    assert!(app.flash(ACCEPT).is_none(), "damaged file");
+    assert_eq!(device.image_bytes(), 0);
+
+    let (dir, mut app, _) = self::app();
+    let samples = write_samples(&dir.path().join("fw"), false).unwrap();
+    app.load(&[samples.ap]);
+    assert!(app.flash(ACCEPT).is_none(), "no device");
+    assert_eq!(app.flash_blocker(), Some(ErrorCode::DevMode));
+}
+
+#[test]
+fn a_phone_of_another_brand_is_named_and_left_alone() {
+    let (_dir, mut app, events) = app();
+    let found = Found {
+        others: vec![OtherPhone {
+            brand: "Xiaomi".into(),
+            vendor: 0x2717,
+            product: 0xFF48,
+        }],
+        ..Found::default()
+    };
+    app.observe(&found);
+    app.observe(&found);
+    let snapshot = app.snapshot();
+    assert_eq!(snapshot.other_brand.as_deref(), Some("Xiaomi"));
+    assert!(snapshot.device.is_none());
+    let said = |e: &&Event| matches!(e, Event::Problem(d) if d.code == ErrorCode::DevOtherBrand);
+    assert_eq!(events.lock().unwrap().iter().filter(said).count(), 1);
+    app.observe(&Found::default());
+    assert_eq!(app.snapshot().other_brand, None);
+}
+
+#[test]
+fn a_known_model_gets_its_name() {
+    let (_dir, mut app, _) = app();
+    let text = |app: &App, fact| {
+        let device = app.snapshot().device.unwrap();
+        device.text(fact).map(str::to_owned)
+    };
+    assert!(app.set_manual_model("SM-S918B"));
+    let name = text(&app, DeviceFact::MarketingName);
+    assert_eq!(name.as_deref(), Some("Galaxy S23 Ultra"));
+    // The name of the first one does not stay with the next.
+    assert!(app.set_manual_model("SM-Z999Z"));
+    assert_eq!(text(&app, DeviceFact::MarketingName), None);
 }
 
 #[test]

@@ -110,6 +110,9 @@ pub fn classify(file_name: &str, images: &[&str]) -> Sourced<FirmwareKind> {
     if defining.len() == 1 && *defining[0] == "recovery.img" {
         return content(FirmwareKind::Recovery, Confidence::High);
     }
+    if defining.is_empty() && !plain.is_empty() {
+        return content(FirmwareKind::Vbmeta, Confidence::High);
+    }
     let has_pit = plain
         .iter()
         .any(|n| n.to_ascii_lowercase().ends_with(".pit"));
@@ -189,7 +192,7 @@ mod tests {
 
     #[test]
     fn recognizes_each_slot_without_a_useful_name() {
-        let cases: [(&[&str], FirmwareKind); 6] = [
+        let cases: [(&[&str], FirmwareKind); 7] = [
             (
                 &["abl.elf.lz4", "xbl.elf.lz4", "vbmeta.img.lz4"],
                 FirmwareKind::Bl,
@@ -205,6 +208,7 @@ mod tests {
             ),
             (&["userdata.img.lz4"], FirmwareKind::UserData),
             (&["recovery.img", "vbmeta.img"], FirmwareKind::Recovery),
+            (&["vbmeta.img"], FirmwareKind::Vbmeta),
         ];
         for (images, expected) in cases {
             assert_eq!(

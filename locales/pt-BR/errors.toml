@@ -271,6 +271,12 @@ what = "O bootloader está bloqueado, então o aparelho recusa imagens que não 
 causes = ["O desbloqueio oficial não foi feito", "O fabricante ou a operadora não permite o desbloqueio neste modelo"]
 fixes = ["Use firmware oficial", "Leia no guia o que o desbloqueio oficial exige e o que ele apaga"]
 
+["DEV-007"]
+name = "Aparelho de outra marca"
+what = "O celular conectado não é um Samsung. O Rustodin só funciona com aparelhos Samsung Galaxy e não enviou nada a ele."
+causes = ["O aparelho conectado é de outro fabricante", "O aparelho Samsung está em outra porta ou com um cabo que só carrega"]
+fixes = ["Conecte um aparelho Samsung Galaxy", "Se ele é um Samsung, troque o cabo ou a porta USB"]
+
 ["ADB-001"]
 name = "Servidor ADB indisponível"
 what = "O Rustodin não encontrou o servidor ADB neste computador."
@@ -299,7 +305,13 @@ fixes = ["Reconecte o aparelho e tente de novo"]
 name = "ADB não instalado"
 what = "O programa adb não foi encontrado neste computador."
 causes = ["As ferramentas de plataforma do Android não estão instaladas"]
-fixes = ["Instale o Android platform-tools", "Sem ADB, você ainda pode informar o modelo manualmente"]
+fixes = ["Use o botão Baixar ADB na página Aparelho", "Ou instale o Android platform-tools", "Sem ADB, você ainda pode informar o modelo manualmente"]
+
+["ADB-006"]
+name = "O ADB não foi baixado"
+what = "O download do ADB falhou, ou o arquivo recebido não é o esperado. Nada foi instalado."
+causes = ["Sem conexão com a internet", "Um proxy, antivírus ou firewall bloqueou ou alterou o arquivo", "O programa curl não está disponível"]
+fixes = ["Confira a conexão e tente de novo", "Baixe o Android platform-tools no site do Google e coloque a pasta no PATH"]
 
 ["FLASH-001"]
 name = "Gravação recusada pelo aparelho"

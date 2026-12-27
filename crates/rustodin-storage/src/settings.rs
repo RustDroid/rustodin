@@ -36,6 +36,11 @@ pub struct Settings {
     /// Allows writing to physical devices. Experimental, and off until the
     /// user reads the warning and turns it on.
     pub hardware_flash: bool,
+    /// The user read the warning about custom recovery and vbmeta images and
+    /// chose not to see it again.
+    pub hide_image_warning: bool,
+    /// The offer to add an entry to the applications menu was answered.
+    pub menu_offered: bool,
 }
 
 impl Default for Settings {
@@ -52,6 +57,8 @@ impl Default for Settings {
             hide_identifiers: true,
             firmware_folder: None,
             hardware_flash: false,
+            hide_image_warning: false,
+            menu_offered: false,
         }
     }
 }

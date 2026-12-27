@@ -41,4 +41,8 @@ pub struct HistoryEntry {
     pub bytes: u64,
     pub seconds: u64,
     pub code: Option<ErrorCode>,
+    /// The user took the responsibility for a firmware that could not be
+    /// matched to the device.
+    #[serde(default)]
+    pub unrecognized: bool,
 }

@@ -6,7 +6,9 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use rustodin_core::{Confidence, FirmwareFact, FirmwareKind, FirmwareVersion, Source, Sourced};
+use rustodin_core::{
+    Confidence, FirmwareFact, FirmwareKind, FirmwareVersion, Source, Sourced, model_in_old_version,
+};
 use rustodin_pit::{Pit, SignerInfo};
 
 use crate::detect::HEAD_LEN;
@@ -69,6 +71,10 @@ pub struct Package {
     pub version: Option<Sourced<FirmwareVersion>>,
     pub facts: BTreeMap<FirmwareFact, Sourced<String>>,
     pub pit: Option<Pit>,
+    /// Whether the images that start the device end with Samsung's signer
+    /// block. `None` when the package has none of them. The block is not
+    /// verified here: only the bootloader can do that.
+    pub signed: Option<bool>,
     pub notices: Vec<Notice>,
 }
 
@@ -99,6 +105,7 @@ impl Package {
             version: None,
             facts: BTreeMap::new(),
             pit: None,
+            signed: None,
             notices: Vec::new(),
         };
         package.identify_images()?;
@@ -216,7 +223,7 @@ impl Package {
             .map(|i| i.name.as_str())
             .collect();
         self.kind = classify::classify(&file_name, &names);
-        if self.format != Format::Tar && self.kind.value != FirmwareKind::Recovery {
+        if self.format != Format::Tar && !self.kind.value.is_single_partition() {
             self.kind = Sourced::new(FirmwareKind::Image, Source::FileContent, Confidence::High);
         }
         if let Some(claimed) = classify::kind_from_file_name(&file_name) {
@@ -258,6 +265,11 @@ impl Package {
             let Ok(probe) = Probe::read(&self.path, &image) else {
                 continue;
             };
+            // Verified Boot signs vbmeta in its own way, so the block may be
+            // missing there. One unsigned image is enough to say no.
+            if probe.signer.is_some() || wanted != "vbmeta.img" {
+                self.signed = Some(probe.signer.is_some() && self.signed != Some(false));
+            }
             self.apply_probe(&probe);
         }
     }
@@ -390,6 +402,10 @@ impl Package {
             confidence,
         }) = self.version.clone()
         else {
+            if let Some(model) = model_in_old_version(&self.file_name()) {
+                let (source, confidence) = (Source::FileName, Confidence::Low);
+                self.set(FirmwareFact::Model, model.as_str(), source, confidence);
+            }
             return;
         };
         // The layout of the string is a convention, hence never "high".
@@ -457,17 +473,27 @@ impl Probe {
                 )));
             }
         }
-        let vbmeta = if head.starts_with(b"AVB0") {
-            Self::section(path, image, 0, limits::MAX_VBMETA).ok()
-        } else {
-            avb::footer(&tail)
-                .filter(|f| f.len <= limits::MAX_VBMETA && f.offset <= limits::MAX_PROBE)
-                .and_then(|f| Self::section(path, image, f.offset, f.len).ok())
-        };
+        let mut signer = SignerInfo::find(&tail);
+        let mut vbmeta = None;
+        if head.starts_with(b"AVB0") {
+            vbmeta = Self::section(path, image, 0, limits::MAX_VBMETA).ok();
+        } else if let Some(footer) = avb::footer(&tail)
+            .filter(|f| f.len <= limits::MAX_VBMETA && f.offset <= limits::MAX_PROBE)
+        {
+            // Such an image is filled up to the size of its partition, so its
+            // own end, where the signer block may be, is before the metadata.
+            let before = footer.offset.min(Self::TAIL as u64);
+            let start = footer.offset - before;
+            if let Ok(mut end) = Self::section(path, image, start, before + footer.len) {
+                let metadata = end.split_off(end.len().min(before as usize));
+                signer = signer.or_else(|| SignerInfo::find(&end));
+                vbmeta = Some(metadata);
+            }
+        }
         Ok(Self {
-            signer: SignerInfo::find(&tail),
             head,
             vbmeta,
+            signer,
         })
     }
 

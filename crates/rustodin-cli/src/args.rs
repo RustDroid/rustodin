@@ -126,8 +126,9 @@ pub(crate) struct Firmware {
     /// Ask a device in Download Mode to describe itself first.
     #[arg(long, conflicts_with = "simulate")]
     pub query: bool,
-    /// Use the simulated device: success, incompatible-firmware, disconnect,
-    /// timeout, corrupt-file, transfer-error or verification-failure.
+    /// Use the simulated device: success, incompatible-firmware,
+    /// unlocked-bootloader, disconnect, timeout, corrupt-file, transfer-error
+    /// or verification-failure.
     #[arg(long, value_name = "SCENARIO", value_parser = parse_scenario, num_args = 0..=1, default_missing_value = "success")]
     pub simulate: Option<Scenario>,
 }

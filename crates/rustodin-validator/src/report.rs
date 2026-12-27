@@ -97,6 +97,10 @@ impl Check {
 pub struct Report {
     pub verdict: Verdict,
     pub checks: Vec<Check>,
+    /// The flash is refused only because this official firmware could not be
+    /// matched to the device. The user may take the responsibility for that,
+    /// and for nothing else.
+    pub unrecognized: bool,
 }
 
 impl Report {
@@ -112,7 +116,28 @@ impl Report {
         } else {
             Verdict::Compatible
         };
-        Self { verdict, checks }
+        Self {
+            verdict,
+            checks,
+            unrecognized: false,
+        }
+    }
+
+    /// `official` tells whether the firmware looks like a Samsung release.
+    #[must_use]
+    pub(crate) fn with_origin(mut self, official: bool) -> Self {
+        let blocks =
+            |c: &Check| c.outcome == Outcome::Fail || (c.outcome == Outcome::Unknown && c.critical);
+        // A damaged file, an older bootloader or an image without a partition
+        // is never a matter of opinion.
+        let forgivable = |c: &Check| {
+            c.id == CheckId::Model || (c.id == CheckId::Bootloader && c.outcome == Outcome::Unknown)
+        };
+        self.unrecognized = official
+            && !self.checks.is_empty()
+            && !self.verdict.allows_flash()
+            && self.checks.iter().filter(|c| blocks(c)).all(forgivable);
+        self
     }
 
     /// The checks behind the verdict, most serious first.

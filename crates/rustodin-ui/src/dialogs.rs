@@ -3,12 +3,13 @@
 
 use eframe::egui::{self, Button, Context, Grid, Id, Modal, ScrollArea, TextEdit, Ui};
 use rustodin_app::{FlashOptions, OperationReport};
-use rustodin_core::{Sanitizer, format};
-use rustodin_diagnostics::{DeviceCondition, Diagnosis, Severity};
+use rustodin_core::{FirmwareFact, Sanitizer, format};
+use rustodin_diagnostics::{DeviceCondition, Diagnosis, ErrorCode, Severity};
 use rustodin_storage::Operation;
 use rustodin_validator::Verdict;
 
 use crate::gui::Rustodin;
+use crate::tasks::AdbTask;
 use crate::theme::{Tone, bold};
 use crate::views::{step_look, verdict_banner};
 use crate::widgets::{footer, group, icon, is_dark, mono, notice, row, tinted, toned};
@@ -21,7 +22,23 @@ pub(crate) enum Dialog {
     Confirm {
         understood: bool,
         typed: String,
+        /// The user accepted a firmware that was not recognized.
+        accept: bool,
     },
+    /// An official firmware that could not be matched to the device.
+    Unrecognized {
+        /// One for each box that must be ticked.
+        ticks: [bool; 3],
+        typed: String,
+    },
+    /// Shown before a custom recovery or vbmeta, until the user hides it.
+    CustomImage {
+        hide: bool,
+    },
+    /// What will be downloaded, from where, and under which terms.
+    DownloadAdb,
+    /// Offers the menu entry of the AppImage.
+    OfferMenu,
     Finished(OperationReport),
     /// The support report, for reading before it is shared.
     Report(String),
@@ -60,7 +77,15 @@ impl Rustodin {
             ui.set_max_height(height - 90.0);
             match &mut dialog {
                 Dialog::Problem(diagnosis) => self.problem_dialog(ui, diagnosis),
-                Dialog::Confirm { understood, typed } => self.confirm_dialog(ui, understood, typed),
+                Dialog::Confirm {
+                    understood,
+                    typed,
+                    accept,
+                } => self.confirm_dialog(ui, understood, typed, *accept),
+                Dialog::Unrecognized { ticks, typed } => self.unrecognized_dialog(ui, ticks, typed),
+                Dialog::CustomImage { hide } => self.custom_image_dialog(ui, hide),
+                Dialog::DownloadAdb => self.download_adb_dialog(ui),
+                Dialog::OfferMenu => self.offer_menu_dialog(ui),
                 Dialog::Finished(report) => self.finished_dialog(ui, report),
                 Dialog::Report(text) => self.report_dialog(ui, text),
                 Dialog::AllowHardware { understood } => self.hardware_dialog(ui, understood),
@@ -182,7 +207,15 @@ impl Rustodin {
             if guide {
                 self.open_guide(diagnosis.code.guide());
             }
-            if close || guide {
+            let download = diagnosis.code == ErrorCode::AdbMissing
+                && self.adb_downloadable()
+                && ui
+                    .button(format!("{} {}", icon::DOWN, lang.t("gui.adb.download")))
+                    .clicked();
+            if download {
+                self.offer_adb();
+            }
+            if close || guide || download {
                 Answer::Close
             } else {
                 Answer::Stay
@@ -190,7 +223,13 @@ impl Rustodin {
         })
     }
 
-    fn confirm_dialog(&mut self, ui: &mut Ui, understood: &mut bool, typed: &mut String) -> Answer {
+    fn confirm_dialog(
+        &mut self,
+        ui: &mut Ui,
+        understood: &mut bool,
+        typed: &mut String,
+        accept: bool,
+    ) -> Answer {
         let lang = self.lang;
         let snapshot = std::sync::Arc::clone(&self.snapshot);
         let simulated = snapshot.simulator.is_some();
@@ -210,6 +249,10 @@ impl Rustodin {
             .as_ref()
             .and_then(|d| d.model())
             .map(|m| m.to_string());
+        // A device in Download Mode may not say its model.
+        let word = model
+            .clone()
+            .unwrap_or_else(|| lang.t("gui.confirm.word").to_owned());
         let room = (ui.available_height() - 60.0).max(140.0);
         ScrollArea::vertical().max_height(room).show(ui, |ui| {
             Grid::new("confirm")
@@ -234,6 +277,14 @@ impl Rustodin {
             ui.add_space(4.0);
             if let Some(report) = &snapshot.report {
                 verdict_banner(ui, lang, report);
+            }
+            if accept {
+                toned(
+                    ui,
+                    Tone::Red,
+                    icon::STOP_SIGN,
+                    lang.t("gui.unrecognized.reminder"),
+                );
             }
             if !snapshot.rehearsed {
                 toned(
@@ -265,27 +316,32 @@ impl Rustodin {
                 });
                 ui.add_space(4.0);
                 ui.checkbox(understood, lang.t("gui.confirm.understood"));
-                if let Some(model) = &model {
-                    ui.label(lang.tf("gui.confirm.type_model", &[("model", model)]));
-                    ui.add(
-                        TextEdit::singleline(typed)
-                            .hint_text(model.clone())
-                            .desired_width(160.0),
-                    )
-                    .accessible_name(lang.t("gui.confirm.title"));
-                }
+                let ask = if model.is_some() {
+                    "gui.confirm.type_model"
+                } else {
+                    "gui.confirm.type_word"
+                };
+                ui.label(lang.tf(ask, &[("model", &word)]));
+                ui.add(
+                    TextEdit::singleline(typed)
+                        .hint_text(word.clone())
+                        .desired_width(160.0),
+                )
+                .accessible_name(lang.t("gui.confirm.title"));
             }
         });
-        // Without a model there is nothing to type, and nothing to allow.
-        let named = model
-            .as_ref()
-            .is_some_and(|m| typed.trim().eq_ignore_ascii_case(m));
+        let named = typed.trim().eq_ignore_ascii_case(&word);
         let verdict = snapshot
             .report
             .as_ref()
             .map_or(Verdict::NotVerified, |r| r.verdict);
-        let ready = self.start_blocker().is_none()
-            && (simulated || (*understood && named && verdict.allows_flash()));
+        let blocker = if accept {
+            self.accept_blocker()
+        } else {
+            self.start_blocker()
+        };
+        let ready = blocker.is_none()
+            && (simulated || (*understood && named && (accept || verdict.allows_flash())));
         footer(ui, |ui| {
             let tone = if simulated { Tone::Violet } else { Tone::Red };
             let dark = is_dark(ui);
@@ -307,9 +363,201 @@ impl Rustodin {
                 self.send(Command::Flash(FlashOptions {
                     auto_reboot: self.settings.auto_reboot,
                     confirmed: !simulated,
+                    accept_unrecognized: accept,
                 }));
             }
             if go || cancel {
+                Answer::Close
+            } else {
+                Answer::Stay
+            }
+        })
+    }
+
+    /// The user wants an official firmware that was not recognized as being for
+    /// this device. The device itself still decides whether to accept it.
+    fn unrecognized_dialog(
+        &mut self,
+        ui: &mut Ui,
+        ticks: &mut [bool; 3],
+        typed: &mut String,
+    ) -> Answer {
+        let lang = self.lang;
+        let snapshot = std::sync::Arc::clone(&self.snapshot);
+        Self::title(
+            ui,
+            Tone::Red,
+            icon::STOP_SIGN,
+            lang.t("gui.unrecognized.title"),
+        );
+        let unknown = lang.t("gui.unavailable");
+        let firmware = snapshot
+            .firmware_fact(FirmwareFact::Model)
+            .map_or(unknown, |model| model.value.as_str());
+        let device = snapshot.device.as_ref().and_then(|d| d.model());
+        let room = (ui.available_height() - 60.0).max(140.0);
+        ScrollArea::vertical().max_height(room).show(ui, |ui| {
+            Grid::new("unrecognized")
+                .num_columns(2)
+                .spacing([12.0, 3.0])
+                .show(ui, |ui| {
+                    let device = device.as_ref().map_or(unknown, |m| m.as_str());
+                    row(ui, lang.t("context.device_model"), bold(device));
+                    row(ui, lang.t("context.firmware_model"), bold(firmware));
+                });
+            ui.add_space(4.0);
+            notice(ui, Tone::Red, icon::WARNING, |ui| {
+                for key in [
+                    "gui.unrecognized.brick",
+                    "gui.unrecognized.signature",
+                    "gui.unrecognized.network",
+                    "gui.unrecognized.help",
+                ] {
+                    ui.label(format!("• {}", lang.t(key)));
+                }
+            });
+            ui.add_space(4.0);
+            for (tick, key) in ticks.iter_mut().zip([
+                "gui.unrecognized.tick_model",
+                "gui.unrecognized.tick_backup",
+                "gui.unrecognized.tick_risk",
+            ]) {
+                ui.checkbox(tick, lang.t(key));
+            }
+            ui.label(lang.tf("gui.unrecognized.type_model", &[("model", firmware)]));
+            ui.add(
+                TextEdit::singleline(typed)
+                    .hint_text(firmware)
+                    .desired_width(160.0),
+            )
+            .accessible_name(lang.t("context.firmware_model"));
+        });
+        let ready = self.accept_blocker().is_none()
+            && ticks.iter().all(|tick| *tick)
+            && typed.trim().eq_ignore_ascii_case(firmware);
+        footer(ui, |ui| {
+            let ink = Tone::Red.ink(is_dark(ui));
+            let text = bold(lang.t("gui.unrecognized.go_on")).color(ink);
+            let go = ui
+                .add_enabled(ready, Button::new(text))
+                .on_disabled_hover_text(lang.t("gui.confirm.missing"))
+                .clicked();
+            let cancel = ui.button(lang.t("gui.cancel")).clicked();
+            if go {
+                // The usual summary still comes, with its own confirmation.
+                self.confirm(true);
+            }
+            if go || cancel {
+                Answer::Close
+            } else {
+                Answer::Stay
+            }
+        })
+    }
+
+    fn custom_image_dialog(&mut self, ui: &mut Ui, hide: &mut bool) -> Answer {
+        let lang = self.lang;
+        Self::title(
+            ui,
+            Tone::Amber,
+            icon::WARNING,
+            lang.t("gui.custom_image.title"),
+        );
+        for key in [
+            "gui.custom_image.unlocked",
+            "gui.custom_image.knox",
+            "gui.custom_image.source",
+        ] {
+            ui.label(format!("• {}", lang.t(key)));
+            ui.add_space(3.0);
+        }
+        ui.checkbox(hide, lang.t("gui.custom_image.hide"));
+        footer(ui, |ui| {
+            let go = ui.button(lang.t("gui.custom_image.go_on")).clicked();
+            let cancel = ui.button(lang.t("gui.cancel")).clicked();
+            let guide = ui
+                .button(format!("{} {}", icon::BOOK, lang.t("gui.open_guide")))
+                .clicked();
+            if go {
+                if *hide {
+                    let ctx = ui.ctx().clone();
+                    self.change_settings(&ctx, |s| s.hide_image_warning = true);
+                }
+                self.confirm(false);
+            }
+            if guide {
+                self.open_guide("unlock-requirements");
+            }
+            if go || cancel || guide {
+                Answer::Close
+            } else {
+                Answer::Stay
+            }
+        })
+    }
+
+    pub(crate) fn adb_downloadable(&self) -> bool {
+        rustodin_adb::release().is_some()
+            && self.adb_program.is_none()
+            && self.adb_download.is_none()
+    }
+
+    fn download_adb_dialog(&mut self, ui: &mut Ui) -> Answer {
+        let lang = self.lang;
+        let Some(release) = rustodin_adb::release() else {
+            return Answer::Close;
+        };
+        Self::title(ui, Tone::Blue, icon::DOWN, lang.t("gui.adb.title"));
+        ui.label(lang.t("gui.adb.about"));
+        ui.add_space(4.0);
+        let folder = self.worker.paths.platform_tools();
+        Grid::new("adb")
+            .num_columns(2)
+            .spacing([12.0, 3.0])
+            .show(ui, |ui| {
+                row(ui, lang.t("gui.adb.version"), release.version);
+                row(ui, lang.t("gui.adb.size"), lang.bytes(release.size));
+                row(ui, lang.t("gui.adb.source"), mono(release.url));
+                row(
+                    ui,
+                    lang.t("gui.adb.folder"),
+                    mono(folder.display().to_string()),
+                );
+            });
+        ui.add_space(4.0);
+        ui.label(lang.t("gui.adb.terms"));
+        ui.hyperlink(rustodin_adb::TERMS);
+        ui.add_space(3.0);
+        ui.weak(lang.t("gui.adb.private"));
+        footer(ui, |ui| {
+            let go = ui.button(lang.t("gui.adb.accept")).clicked();
+            let cancel = ui.button(lang.t("gui.cancel")).clicked();
+            if go {
+                self.adb_download = Some(AdbTask::start(ui.ctx(), release, folder));
+                self.page = crate::gui::Page::Device;
+            }
+            if go || cancel {
+                Answer::Close
+            } else {
+                Answer::Stay
+            }
+        })
+    }
+
+    fn offer_menu_dialog(&mut self, ui: &mut Ui) -> Answer {
+        let lang = self.lang;
+        Self::title(ui, Tone::Blue, icon::INFO, lang.t("gui.menu.title"));
+        ui.label(lang.t("gui.menu.about"));
+        ui.weak(lang.t("gui.menu.undo"));
+        footer(ui, |ui| {
+            let add = ui.button(lang.t("gui.menu.add")).clicked();
+            let not_now = ui.button(lang.t("gui.menu.not_now")).clicked();
+            if add {
+                self.change_menu(true);
+            }
+            if add || not_now {
+                let ctx = ui.ctx().clone();
+                self.change_settings(&ctx, |s| s.menu_offered = true);
                 Answer::Close
             } else {
                 Answer::Stay

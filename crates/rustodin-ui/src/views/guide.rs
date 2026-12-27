@@ -5,6 +5,7 @@ use eframe::egui::{
     ScrollArea, Sense, Shape, Stroke, StrokeKind, TextEdit, Ui, WidgetInfo, pos2, text::LayoutJob,
     vec2,
 };
+use rustodin_core::Lang;
 use rustodin_guides::{Block, Category, Diagram, Guide, NoteKind, Span, Target, find, search};
 
 use crate::gui::Rustodin;
@@ -16,6 +17,8 @@ pub(crate) struct GuidePanel {
     /// Guides opened one from another, for the Back button.
     path: Vec<String>,
     query: String,
+    /// Result of the last search, and what was searched.
+    found: Option<(Lang, String, Vec<&'static Guide>)>,
     wants_focus: bool,
 }
 
@@ -56,7 +59,18 @@ impl Rustodin {
             response.request_focus();
         }
         ui.add_space(4.0);
-        let found = search(lang, &self.guide.query);
+        let current =
+            |(of, query, _): &(Lang, String, Vec<_>)| *of == lang && *query == self.guide.query;
+        if !self.guide.found.as_ref().is_some_and(current) {
+            let query = self.guide.query.clone();
+            let guides = search(lang, &query);
+            self.guide.found = Some((lang, query, guides));
+        }
+        let found = self
+            .guide
+            .found
+            .as_ref()
+            .map_or(&[][..], |(_, _, guides)| guides.as_slice());
         let mut opened = None;
         ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
             if found.is_empty() {

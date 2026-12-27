@@ -33,7 +33,14 @@ pub fn profile(scenario: Scenario) -> DeviceProfile {
         ),
         (DeviceFact::BootloaderRevision, "3"),
         (DeviceFact::Csc, "SIM/OXM"),
-        (DeviceFact::BootloaderLock, "locked"),
+        (
+            DeviceFact::BootloaderLock,
+            if scenario == Scenario::UnlockedBootloader {
+                "unlocked"
+            } else {
+                "locked"
+            },
+        ),
         (DeviceFact::BatteryLevel, "83%"),
         (DeviceFact::Serial, "RSIM0000000"),
     ];

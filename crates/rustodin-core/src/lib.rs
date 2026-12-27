@@ -4,6 +4,7 @@
 //! package *are*, how sure we are about each fact, and which operations may
 //! follow one another.
 
+pub mod catalog;
 pub mod facts;
 pub mod format;
 pub mod i18n;
@@ -21,4 +22,4 @@ pub use model::ModelNumber;
 pub use privacy::Sanitizer;
 pub use slot::{FirmwareKind, Slot};
 pub use state::{AppState, InvalidTransition, StateMachine, Transition};
-pub use version::FirmwareVersion;
+pub use version::{FirmwareVersion, model_in_old_version};

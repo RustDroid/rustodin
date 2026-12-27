@@ -4,6 +4,7 @@
 //! application runs on its own thread, so the window never waits for a device
 //! or a file.
 
+mod desktop;
 mod dialogs;
 mod files;
 mod gui;

@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use eframe::egui::{Button, Grid, ProgressBar, ScrollArea, TextEdit, Ui};
+use eframe::egui::{Button, Grid, ProgressBar, Rect, RichText, ScrollArea, TextEdit, Ui, vec2};
 use rustodin_app::Snapshot;
 use rustodin_core::{DeviceFact, FirmwareFact, Slot};
 use rustodin_firmware::Compression;
@@ -32,6 +32,8 @@ pub(crate) struct FirmwarePanel {
     tab: Tab,
     slot: Option<Slot>,
     expected: String,
+    /// Height of one file of the library, known after the first one is drawn.
+    row: Option<f32>,
 }
 
 impl Default for FirmwarePanel {
@@ -40,6 +42,7 @@ impl Default for FirmwarePanel {
             tab: Tab::Compare,
             slot: None,
             expected: String::new(),
+            row: None,
         }
     }
 }
@@ -119,6 +122,7 @@ impl Rustodin {
     pub(crate) fn firmware_page(&mut self, ui: &mut Ui) {
         let lang = self.lang;
         let snapshot = Arc::clone(&self.snapshot);
+        let before = self.firmware.tab;
         tabs(
             ui,
             &mut self.firmware.tab,
@@ -130,6 +134,10 @@ impl Rustodin {
                 (Tab::History, lang.t("gui.history.title")),
             ],
         );
+        if self.firmware.tab == Tab::Library && before != Tab::Library {
+            // Files may have been moved since the last time.
+            self.send(Command::ListLibrary);
+        }
         ui.add_space(4.0);
         ScrollArea::vertical()
             .auto_shrink(false)
@@ -284,12 +292,23 @@ impl Rustodin {
                 }
             }
         });
-        if self.library.entries.is_empty() {
+        if self.library.is_empty() {
             return empty(ui, lang.t("gui.library.empty"));
         }
         let mut command = None;
-        for entry in self.library.sorted() {
-            ui.push_id(&entry.path, |ui| {
+        for file in &self.library {
+            let entry = &file.entry;
+            // What is scrolled out of view only takes its space. With hundreds
+            // of files, drawing all of them makes the window slow.
+            if let Some(height) = self.firmware.row {
+                let size = vec2(ui.available_width(), height);
+                if !ui.is_rect_visible(Rect::from_min_size(ui.cursor().min, size)) {
+                    ui.allocate_space(size);
+                    ui.add_space(3.0);
+                    continue;
+                }
+            }
+            let drawn = ui.push_id(&entry.path, |ui| {
                 group(ui, "", |ui| {
                     ui.horizontal(|ui| {
                         let star = if entry.favorite {
@@ -301,7 +320,7 @@ impl Rustodin {
                             command = Some(Command::Favorite(entry.path.clone()));
                         }
                         let load = Button::new(lang.t("gui.library.load"));
-                        if ui.add_enabled(!busy && entry.path.exists(), load).clicked() {
+                        if ui.add_enabled(!busy && file.present, load).clicked() {
                             command = Some(Command::Load(vec![entry.path.clone()]));
                         }
                         if icon_button(ui, icon::TRASH, lang.t("gui.library.forget")).clicked() {
@@ -319,19 +338,21 @@ impl Rustodin {
                     parts.extend(entry.android.as_ref().map(|a| format!("Android {a}")));
                     parts.extend(entry.security_patch.clone());
                     parts.push(entry.seen.format("%Y-%m-%d").to_string());
-                    ui.weak(parts.join(" · "));
-                    if !entry.path.exists() {
-                        toned(
-                            ui,
-                            Tone::Amber,
-                            icon::WARNING,
-                            lang.t("gui.library.missing"),
-                        );
+                    // Every row has the same three lines, so they are all of the
+                    // same height.
+                    let parts = parts.join(" · ");
+                    truncated(ui, RichText::new(&parts).weak(), &parts);
+                    let (tone, mark, key) = if !file.present {
+                        (Tone::Amber, icon::WARNING, "gui.library.missing")
                     } else if entry.verified {
-                        toned(ui, Tone::Green, icon::OK, lang.t("gui.library.verified"));
-                    }
+                        (Tone::Green, icon::OK, "gui.library.verified")
+                    } else {
+                        (Tone::Grey, icon::UNKNOWN, "gui.integrity.not_checked")
+                    };
+                    toned(ui, tone, mark, lang.t(key));
                 });
             });
+            self.firmware.row = Some(drawn.response.rect.height());
             ui.add_space(3.0);
         }
         if let Some(command) = command {
@@ -436,8 +457,15 @@ impl Rustodin {
                             .iter()
                             .map(|(s, f)| format!("{s}: {f}"))
                             .collect();
-                        ui.label(lang.t(entry.operation.key()))
-                            .on_hover_text(files.join("\n"));
+                        ui.horizontal(|ui| {
+                            ui.label(lang.t(entry.operation.key()))
+                                .on_hover_text(files.join("\n"));
+                            if entry.unrecognized {
+                                let ink = Tone::Amber.ink(dark);
+                                ui.label(tinted(icon::WARNING, ink))
+                                    .on_hover_text(lang.t("gui.history.unrecognized"));
+                            }
+                        });
                         ui.label(entry.model.as_deref().unwrap_or("—"));
                         ui.label(entry.firmware.as_deref().unwrap_or("—"));
                         ui.label(entry.code.map(|c| c.to_string()).unwrap_or_default());

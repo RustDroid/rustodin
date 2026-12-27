@@ -81,6 +81,18 @@ impl Paths {
         self.root.join("device.lock")
     }
 
+    /// Where `adb` goes when the user asks Rustodin to download it.
+    #[must_use]
+    pub fn platform_tools(&self) -> PathBuf {
+        self.root.join("platform-tools")
+    }
+
+    /// The folder where programs of this user put menu entries and icons.
+    #[must_use]
+    pub fn user_data() -> Option<PathBuf> {
+        directories::BaseDirs::new().map(|dirs| dirs.data_dir().to_owned())
+    }
+
     #[must_use]
     pub fn samples(&self) -> PathBuf {
         self.root.join("samples")

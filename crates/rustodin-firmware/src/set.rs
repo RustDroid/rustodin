@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use rustodin_core::{FirmwareFact, FirmwareKind, FirmwareVersion, Slot, Sourced};
 use rustodin_pit::Pit;
 
-use crate::Package;
+use crate::{Integrity, Package};
 
 #[derive(Debug, Clone, Default)]
 pub struct FirmwareSet {
@@ -133,6 +133,39 @@ impl FirmwareSet {
     #[must_use]
     pub fn expanded_len(&self) -> Option<u64> {
         self.slots.values().map(Package::expanded_len).sum()
+    }
+
+    /// Only recovery or vbmeta was selected, not a firmware.
+    #[must_use]
+    pub fn is_single_partition(&self) -> bool {
+        !self.is_empty()
+            && self
+                .slots
+                .values()
+                .all(|p| p.kind.value.is_single_partition())
+    }
+
+    /// A single partition without Samsung's signer block, such as a custom
+    /// recovery.
+    #[must_use]
+    pub fn is_custom_image(&self) -> bool {
+        self.is_single_partition() && self.slots.values().any(|p| p.signed != Some(true))
+    }
+
+    /// Whether everything here looks like an official release: intact packages
+    /// with a Samsung version, and signer blocks in the images that start the
+    /// device. It proves nothing about the signatures, which only the
+    /// bootloader verifies.
+    #[must_use]
+    pub fn looks_official(&self) -> bool {
+        self.slots.values().any(|p| p.signed == Some(true))
+            && self.slots.values().all(|p| {
+                matches!(p.integrity, Integrity::Verified { .. })
+                    && p.version.is_some()
+                    && p.signed != Some(false)
+                    && p.kind.value.slot().is_some()
+                    && !p.kind.value.is_single_partition()
+            })
     }
 
     /// Whether installing this set is expected to erase user data.

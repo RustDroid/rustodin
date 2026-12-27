@@ -13,8 +13,8 @@ In a terminal, `rustodin-cli explain CODE` prints one entry, in English or in Po
 | [FW](#fw-firmware-files) | Firmware files | 17 |
 | [PIT](#pit-partition-table) | Partition table | 7 |
 | [IO](#io-reading-and-writing-files) | Reading and writing files | 4 |
-| [DEV](#dev-device) | Device | 6 |
-| [ADB](#adb-adb) | ADB | 5 |
+| [DEV](#dev-device) | Device | 7 |
+| [ADB](#adb-adb) | ADB | 6 |
 | [FLASH](#flash-transfer) | Transfer | 8 |
 | [SEC](#sec-safety-limits) | Safety limits | 2 |
 | [SYS](#sys-program) | Program | 3 |
@@ -744,6 +744,22 @@ What to do:
 
 Severity: error. Trying again: not with this file. Guide: [What unlocking requires](guides/en-US/unlock-requirements.md).
 
+### DEV-007
+
+**Device of another brand.** The connected phone is not a Samsung. Rustodin works only with Samsung Galaxy devices and sent nothing to it.
+
+Possible causes:
+
+- The connected device is from another manufacturer
+- The Samsung device is on another port or uses a charge-only cable
+
+What to do:
+
+1. Connect a Samsung Galaxy device
+2. If it is a Samsung, try another cable or USB port
+
+Severity: warning. Trying again: after fixing the cause. Guide: [Device not detected](guides/en-US/device-not-detected.md).
+
 ## ADB: ADB
 
 ### ADB-001
@@ -818,10 +834,28 @@ Possible causes:
 
 What to do:
 
-1. Install Android platform-tools
-2. Without ADB, you can still enter the model by hand
+1. Use the Download ADB button on the Device page
+2. Or install Android platform-tools
+3. Without ADB, you can still enter the model by hand
 
 Severity: warning. Trying again: after fixing the cause. Guide: [Turn on USB debugging](guides/en-US/usb-debugging.md).
+
+### ADB-006
+
+**ADB was not downloaded.** The download of ADB failed, or the file that arrived is not the expected one. Nothing was installed.
+
+Possible causes:
+
+- No internet connection
+- A proxy, antivirus or firewall blocked or changed the file
+- The curl program is not available
+
+What to do:
+
+1. Check the connection and try again
+2. Download Android platform-tools from Google and put its folder in PATH
+
+Severity: error. Trying again: after fixing the cause. Guide: [Turn on USB debugging](guides/en-US/usb-debugging.md).
 
 ## FLASH: Transfer
 

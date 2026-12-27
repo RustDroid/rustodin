@@ -6,8 +6,9 @@ use eframe::egui::{Button, Grid, Label, RichText, ScrollArea, Sense, Stroke, Ui,
 use rustodin_app::{SlotView, Snapshot, StepOutcome};
 use rustodin_core::{DeviceFact, FirmwareFact, FirmwareKind, Slot, format};
 use rustodin_firmware::Integrity;
-use rustodin_validator::{Check, Outcome, Report, Verdict};
+use rustodin_validator::{Check, CheckId, Outcome, Report, Verdict};
 
+use crate::dialogs::Dialog;
 use crate::files::Purpose;
 use crate::gui::Rustodin;
 use crate::theme::{Tone, bold};
@@ -74,7 +75,7 @@ impl Rustodin {
         });
     }
 
-    fn device_summary(&self, ui: &mut Ui, snapshot: &Snapshot) {
+    fn device_summary(&mut self, ui: &mut Ui, snapshot: &Snapshot) {
         let lang = self.lang;
         let unavailable = lang.t("gui.unavailable");
         let device = snapshot.device.as_deref();
@@ -85,6 +86,9 @@ impl Rustodin {
                 .to_owned()
         };
         group(ui, lang.t("gui.device.title"), |ui| {
+            if device.is_none() {
+                return self.no_device(ui, snapshot);
+            }
             // One pair of values for each row in the smallest window.
             let narrow = ui.available_width() < 500.0;
             Grid::new("device-summary")
@@ -110,6 +114,10 @@ impl Rustodin {
                     ui.label(text(DeviceFact::BootloaderRevision));
                     ui.end_row();
                 });
+            // Only when it works. The Device page explains why it does not.
+            if self.restart_blocker(snapshot).is_ok() {
+                self.restart_button(ui, snapshot);
+            }
         });
     }
 
@@ -380,6 +388,7 @@ impl Rustodin {
             for check in report.reasons() {
                 self.check_line(ui, check);
             }
+            self.unrecognized(ui, report);
             let passed: Vec<&Check> = report
                 .checks
                 .iter()
@@ -395,6 +404,39 @@ impl Rustodin {
                 }
             });
         });
+    }
+
+    /// The way out for an official firmware that was not recognized. Every
+    /// other reason to refuse a flash is final.
+    fn unrecognized(&mut self, ui: &mut Ui, report: &Report) {
+        let lang = self.lang;
+        if !report.unrecognized {
+            let refused = |c: &Check| c.id == CheckId::Model && c.outcome == Outcome::Fail;
+            if report.checks.iter().any(refused) {
+                ui.weak(lang.t("gui.unrecognized.not_offered"));
+            }
+            return;
+        }
+        let blocker = self.accept_blocker();
+        let clicked = notice(ui, Tone::Red, icon::STOP_SIGN, |ui| {
+            ui.label(lang.t("gui.unrecognized.offer"));
+            ui.visuals_mut().override_text_color = None;
+            let why = blocker
+                .map(|code| format!("{code}: {}", code.text(lang).name))
+                .unwrap_or_default();
+            ui.add_enabled(
+                blocker.is_none(),
+                Button::new(lang.t("gui.unrecognized.button")),
+            )
+            .on_disabled_hover_text(why)
+            .clicked()
+        });
+        if clicked {
+            self.dialogs.push(Dialog::Unrecognized {
+                ticks: [false; 3],
+                typed: String::new(),
+            });
+        }
     }
 
     fn check_line(&mut self, ui: &mut Ui, check: &Check) {

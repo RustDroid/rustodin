@@ -91,14 +91,93 @@ impl UsbDevice {
     }
 }
 
-/// Lists the connected Samsung devices without opening any of them.
-pub fn list() -> Result<Vec<UsbDevice>, UsbError> {
-    Ok(nusb::list_devices()
-        .wait()?
-        .filter(|info| info.vendor_id() == SAMSUNG)
-        .filter(|info| is_phone(info.product_id(), info.class()))
-        .map(|info| UsbDevice::from_info(&info))
-        .collect())
+/// A phone or tablet that Samsung did not make. Rustodin only warns about it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct OtherPhone {
+    pub brand: String,
+    pub vendor: u16,
+    pub product: u16,
+}
+
+/// What is on the USB bus.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Bus {
+    pub samsung: Vec<UsbDevice>,
+    pub others: Vec<OtherPhone>,
+}
+
+/// Lists the connected phones without opening any of them.
+pub fn list() -> Result<Bus, UsbError> {
+    let mut bus = Bus::default();
+    for info in nusb::list_devices().wait()? {
+        if info.vendor_id() == SAMSUNG {
+            if is_phone(info.product_id(), info.class()) {
+                bus.samsung.push(UsbDevice::from_info(&info));
+            }
+            continue;
+        }
+        let interfaces: Vec<[u8; 3]> = info
+            .interfaces()
+            .map(|i| [i.class(), i.subclass(), i.protocol()])
+            .collect();
+        if let Some(brand) = other_brand(info.vendor_id(), &interfaces) {
+            let brand = brand
+                .map(str::to_owned)
+                .or_else(|| info.manufacturer_string().map(str::to_owned))
+                .unwrap_or_else(|| format!("USB {:04X}", info.vendor_id()));
+            bus.others.push(OtherPhone {
+                brand,
+                vendor: info.vendor_id(),
+                product: info.product_id(),
+            });
+        }
+    }
+    Ok(bus)
+}
+
+/// Phone brands by USB vendor, from the public USB ID database.
+const BRANDS: [(u16, &str); 22] = [
+    (0x0421, "Nokia"),
+    (0x0482, "Kyocera"),
+    (0x04DD, "Sharp"),
+    (0x05AC, "Apple"),
+    (0x0B05, "ASUS"),
+    (0x0BB4, "HTC"),
+    (0x0FCE, "Sony"),
+    (0x1004, "LG"),
+    (0x109B, "Hisense"),
+    (0x12D1, "Huawei"),
+    (0x17EF, "Lenovo"),
+    (0x18D1, "Google"),
+    (0x19D2, "ZTE"),
+    (0x1BBB, "TCL"),
+    (0x22B8, "Motorola"),
+    (0x22D9, "OPPO"),
+    (0x2717, "Xiaomi"),
+    (0x2916, "Yota"),
+    (0x2A45, "Meizu"),
+    (0x2A70, "OnePlus"),
+    (0x2AE5, "Fairphone"),
+    (0x2E04, "HMD Global"),
+];
+
+/// `Some` for a phone, with its brand when the vendor is known.
+///
+/// Many of these companies also make keyboards and network cards, so the vendor
+/// alone says nothing. An ADB or fastboot interface does, and so does a photo
+/// transfer interface on a vendor that makes phones. Cameras have one too.
+fn other_brand(vendor: u16, interfaces: &[[u8; 3]]) -> Option<Option<&'static str>> {
+    const ADB: [u8; 3] = [0xFF, 0x42, 0x01];
+    const FASTBOOT: [u8; 3] = [0xFF, 0x42, 0x03];
+    const PHOTOS: [u8; 3] = [0x06, 0x01, 0x01];
+    let brand = BRANDS
+        .iter()
+        .find(|(id, _)| *id == vendor)
+        .map(|(_, brand)| *brand);
+    let phone = interfaces.contains(&ADB)
+        || interfaces.contains(&FASTBOOT)
+        || (brand.is_some() && interfaces.contains(&PHOTOS));
+    phone.then_some(brand)
 }
 
 /// Samsung's vendor id also covers printers, disks and hubs.
@@ -136,8 +215,24 @@ mod tests {
     #[test]
     fn listing_works_without_devices() {
         // Runs on CI machines, where the list is simply empty.
-        if let Ok(devices) = list() {
-            assert!(devices.iter().all(|d| d.vendor == SAMSUNG));
+        if let Ok(bus) = list() {
+            assert!(bus.samsung.iter().all(|d| d.vendor == SAMSUNG));
+            assert!(bus.others.iter().all(|d| d.vendor != SAMSUNG));
         }
+    }
+
+    #[test]
+    fn phones_of_other_brands_are_told_from_other_hardware() {
+        let (photos, adb, keyboard) = ([6, 1, 1], [0xFF, 0x42, 1], [3, 1, 1]);
+        assert_eq!(other_brand(0x2717, &[photos]), Some(Some("Xiaomi")));
+        assert_eq!(other_brand(0x05AC, &[photos]), Some(Some("Apple")));
+        assert_eq!(
+            other_brand(0x18D1, &[[0xFF, 0x42, 3]]),
+            Some(Some("Google"))
+        );
+        assert_eq!(other_brand(0xABCD, &[adb]), Some(None), "unknown vendor");
+        assert_eq!(other_brand(0x05AC, &[keyboard]), None, "Apple keyboard");
+        assert_eq!(other_brand(0x04A9, &[photos]), None, "Canon camera");
+        assert_eq!(other_brand(0x0B05, &[]), None);
     }
 }

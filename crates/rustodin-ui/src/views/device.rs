@@ -2,9 +2,10 @@
 
 use std::sync::Arc;
 
-use eframe::egui::{Button, Grid, ScrollArea, TextEdit, Ui};
+use eframe::egui::{Button, Grid, ProgressBar, ScrollArea, TextEdit, Ui};
 use rustodin_adb::RebootTarget;
 use rustodin_app::{Found, Snapshot};
+use rustodin_core::catalog::{self, KnownModel};
 use rustodin_core::privacy::mask;
 use rustodin_core::{ConnectionMode, DeviceFact};
 use rustodin_diagnostics::Coded;
@@ -14,7 +15,7 @@ use rustodin_validator::DeviceIdentity;
 use crate::files::Purpose;
 use crate::gui::Rustodin;
 use crate::theme::{Tone, bold};
-use crate::widgets::{action, group, icon, origin, toned};
+use crate::widgets::{action, group, icon, notice, origin, toned};
 use crate::worker::Command;
 
 #[derive(Debug, Default)]
@@ -22,6 +23,8 @@ pub(crate) struct DevicePanel {
     pub(crate) connection: Option<Found>,
     pub(crate) model_refused: bool,
     typed_model: String,
+    /// Known models that match what was typed.
+    suggestions: Vec<&'static KnownModel>,
     reveal: bool,
 }
 
@@ -41,15 +44,7 @@ impl Rustodin {
         let lang = self.lang;
         group(ui, lang.t("gui.device.title"), |ui| {
             let Some(device) = snapshot.device.as_deref() else {
-                toned(ui, Tone::Grey, icon::PLUG, lang.t("gui.device.none"));
-                ui.horizontal(|ui| {
-                    if ui
-                        .button(format!("{} {}", icon::BOOK, lang.t("gui.device.help")))
-                        .clicked()
-                    {
-                        self.open_guide("device-not-detected");
-                    }
-                });
+                self.no_device(ui, snapshot);
                 self.manual_model(ui, snapshot);
                 return;
             };
@@ -116,10 +111,35 @@ impl Rustodin {
                         ui.end_row();
                     }
                 });
+            if let Some(model) = device.model()
+                && snapshot.simulator.is_none()
+                && catalog::find(model.as_str()).is_none()
+            {
+                toned(ui, Tone::Grey, icon::INFO, lang.t("gui.device.not_listed"));
+            }
             if device.model().is_none() || snapshot.identity == DeviceIdentity::Manual {
                 self.manual_model(ui, snapshot);
             }
         });
+    }
+
+    /// Says that there is no Samsung device, and what is there instead.
+    pub(crate) fn no_device(&mut self, ui: &mut Ui, snapshot: &Snapshot) {
+        let lang = self.lang;
+        if let Some(brand) = &snapshot.other_brand {
+            notice(ui, Tone::Amber, icon::WARNING, |ui| {
+                ui.label(bold(lang.tf("gui.device.other_brand", &[("brand", brand)])));
+                ui.label(lang.t("gui.device.only_samsung"));
+            });
+        } else {
+            toned(ui, Tone::Amber, icon::WARNING, lang.t("gui.device.none"));
+        }
+        if ui
+            .button(format!("{} {}", icon::BOOK, lang.t("gui.device.help")))
+            .clicked()
+        {
+            self.open_guide("device-not-detected");
+        }
     }
 
     /// The model can be typed when the device does not report it. The analysis
@@ -138,14 +158,33 @@ impl Rustodin {
             let response = ui.add(field).accessible_name(lang.t("device.model"));
             if response.changed() {
                 self.device.model_refused = false;
+                let text = self.device.typed_model.trim();
+                self.device.suggestions = if text.len() < 3 {
+                    Vec::new()
+                } else {
+                    catalog::search(text).take(SUGGESTIONS).collect()
+                };
             }
             let entered =
                 response.lost_focus() && ui.input(|i| i.key_pressed(eframe::egui::Key::Enter));
             if ui.button(lang.t("gui.device.use_model")).clicked() || entered {
                 self.device.model_refused = false;
+                self.device.suggestions.clear();
                 self.send(Command::SetModel(self.device.typed_model.clone()));
             }
         });
+        let mut chosen = None;
+        for model in &self.device.suggestions {
+            let text = format!("{}  ·  {}", model.number, model.name);
+            if ui.selectable_label(false, text).clicked() {
+                chosen = Some(model.number);
+            }
+        }
+        if let Some(number) = chosen {
+            number.clone_into(&mut self.device.typed_model);
+            self.device.suggestions.clear();
+            self.send(Command::SetModel(number.to_owned()));
+        }
         if self.device.model_refused {
             toned(
                 ui,
@@ -156,24 +195,11 @@ impl Rustodin {
         }
     }
 
-    fn device_tools(&mut self, ui: &mut Ui, snapshot: &Snapshot) {
-        let lang = self.lang;
+    /// Why the device cannot be restarted from here.
+    pub(crate) fn restart_blocker(&self, snapshot: &Snapshot) -> Result<(), &'static str> {
         let mode = snapshot.device.as_ref().map(|d| d.mode).unwrap_or_default();
-        let simulated = snapshot.simulator.is_some();
-        let busy = snapshot.state.is_busy();
-        // Every disabled tool says why.
-        let when = |ok: bool, key: &'static str| -> Result<(), &'static str> {
-            if busy {
-                Err(lang.t("gui.why.busy"))
-            } else if simulated {
-                Err(lang.t("gui.why.simulator"))
-            } else if ok {
-                Ok(())
-            } else {
-                Err(lang.t(key))
-            }
-        };
-        let adb = when(
+        self.tool_blocker(
+            snapshot,
             mode.accepts_adb_commands(),
             match mode {
                 ConnectionMode::Disconnected => "gui.why.no_device",
@@ -181,16 +207,36 @@ impl Rustodin {
                 ConnectionMode::AdbUnauthorized => "gui.why.unauthorized",
                 _ => "gui.why.no_adb",
             },
-        );
-        group(ui, lang.t("gui.tools.title"), |ui| {
-            ui.label(bold(lang.t("gui.tools.restart")));
-            ui.horizontal_wrapped(|ui| {
+        )
+    }
+
+    /// Every disabled tool says why.
+    fn tool_blocker(
+        &self,
+        snapshot: &Snapshot,
+        ready: bool,
+        key: &'static str,
+    ) -> Result<(), &'static str> {
+        let reason = if snapshot.state.is_busy() {
+            "gui.why.busy"
+        } else if snapshot.simulator.is_some() {
+            "gui.why.simulator"
+        } else if ready {
+            return Ok(());
+        } else {
+            key
+        };
+        Err(self.lang.t(reason))
+    }
+
+    /// One button for every way to restart the device.
+    pub(crate) fn restart_button(&mut self, ui: &mut Ui, snapshot: &Snapshot) {
+        let lang = self.lang;
+        let allowed = self.restart_blocker(snapshot);
+        ui.add_enabled_ui(allowed.is_ok(), |ui| {
+            let text = format!("{} {}", icon::RESET, lang.t("gui.tools.restart"));
+            let menu = ui.menu_button(text, |ui| {
                 for (target, key, hint) in [
-                    (
-                        RebootTarget::System,
-                        "gui.tools.system",
-                        "gui.tools.system_hint",
-                    ),
                     (
                         RebootTarget::Recovery,
                         "gui.tools.recovery",
@@ -201,40 +247,93 @@ impl Rustodin {
                         "gui.tools.download",
                         "gui.tools.download_hint",
                     ),
+                    (
+                        RebootTarget::System,
+                        "gui.tools.system",
+                        "gui.tools.system_hint",
+                    ),
                 ] {
-                    let text = format!("{} {}", icon::RESET, lang.t(key));
-                    if action(ui, adb, &text, lang.t(hint)) {
+                    if ui.button(lang.t(key)).on_hover_text(lang.t(hint)).clicked() {
                         self.send(Command::Reboot(target));
+                        ui.close();
                     }
                 }
             });
-            if let Err(reason) = adb {
-                ui.weak(reason);
+            menu.response
+                .on_hover_text(lang.t("gui.tools.restart_hint"))
+                .on_disabled_hover_text(allowed.err().unwrap_or_default());
+        });
+    }
+
+    /// Offers the download of `adb`, or shows how far it is.
+    fn adb_button(&mut self, ui: &mut Ui) {
+        let lang = self.lang;
+        if let Some(task) = &self.adb_download {
+            let done = task.fraction(ui.ctx());
+            ui.add(
+                ProgressBar::new(done)
+                    .desired_width(150.0)
+                    .show_percentage(),
+            );
+            if ui.button(lang.t("gui.cancel")).clicked() {
+                // The task stops when it is dropped.
+                self.adb_download = None;
             }
+            return;
+        }
+        let installed;
+        let allowed = if let Some(program) = &self.adb_program {
+            installed = lang.tf(
+                "gui.adb.installed",
+                &[("path", &program.display().to_string())],
+            );
+            Err(installed.as_str())
+        } else if rustodin_adb::release().is_none() {
+            Err(lang.t("gui.adb.unavailable"))
+        } else {
+            Ok(())
+        };
+        let text = format!("{} {}", icon::DOWN, lang.t("gui.adb.download"));
+        if action(ui, allowed, &text, lang.t("gui.adb.download_hint")) {
+            self.offer_adb();
+        }
+    }
+
+    fn device_tools(&mut self, ui: &mut Ui, snapshot: &Snapshot) {
+        let lang = self.lang;
+        let mode = snapshot.device.as_ref().map(|d| d.mode).unwrap_or_default();
+        let always = self.tool_blocker(snapshot, true, "");
+        group(ui, lang.t("gui.tools.title"), |ui| {
+            ui.horizontal_wrapped(|ui| {
+                self.restart_button(ui, snapshot);
+                if let Err(reason) = self.restart_blocker(snapshot) {
+                    ui.weak(reason);
+                }
+            });
             ui.add_space(4.0);
             ui.label(bold(lang.t("gui.tools.connection")));
             ui.horizontal_wrapped(|ui| {
                 let text = format!("{} {}", icon::REFRESH, lang.t("gui.tools.refresh"));
-                if action(ui, when(true, ""), &text, lang.t("gui.tools.refresh_hint")) {
+                if action(ui, always, &text, lang.t("gui.tools.refresh_hint")) {
                     self.send(Command::Refresh);
                 }
                 let text = format!("{} {}", icon::PLUG, lang.t("gui.tools.start_adb"));
-                if action(
-                    ui,
-                    when(true, ""),
-                    &text,
-                    lang.t("gui.tools.start_adb_hint"),
-                ) {
+                if action(ui, always, &text, lang.t("gui.tools.start_adb_hint")) {
                     self.send(Command::StartAdb);
                 }
+                self.adb_button(ui);
                 let text = format!("{} {}", icon::PHONE, lang.t("gui.tools.query"));
-                let ready = when(mode == ConnectionMode::Download, "gui.why.download_mode").and(
-                    if snapshot.session_open {
+                let ready = self
+                    .tool_blocker(
+                        snapshot,
+                        mode == ConnectionMode::Download,
+                        "gui.why.download_mode",
+                    )
+                    .and(if snapshot.session_open {
                         Err(lang.t("gui.why.session_open"))
                     } else {
                         Ok(())
-                    },
-                );
+                    });
                 if action(ui, ready, &text, lang.t("gui.tools.query_hint")) {
                     self.send(Command::QueryDevice);
                 }
@@ -271,6 +370,9 @@ impl Rustodin {
         });
     }
 }
+
+/// Models listed under the field.
+const SUGGESTIONS: usize = 6;
 
 /// Explains what the computer sees. Returns the guide the user asked for.
 fn connection_lines(ui: &mut Ui, lang: rustodin_core::Lang, found: &Found) -> Option<&'static str> {
@@ -324,6 +426,15 @@ fn connection_lines(ui: &mut Ui, lang: rustodin_core::Lang, found: &Found) -> Op
                 line(ui, Tone::Green, icon::OK, &text, None);
             }
         }
+    }
+    for phone in &found.others {
+        let text = format!(
+            "USB {:04X}:{:04X} · {}",
+            phone.vendor,
+            phone.product,
+            lang.tf("gui.device.other_brand", &[("brand", &phone.brand)])
+        );
+        line(ui, Tone::Amber, icon::WARNING, &text, None);
     }
     match &found.adb_error {
         Some(error) => {

@@ -17,7 +17,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::ModelNumber;
+use crate::{ModelNumber, catalog};
 
 const SUFFIX: usize = 5;
 const REGION: usize = 3;
@@ -103,6 +103,27 @@ impl FirmwareVersion {
     }
 }
 
+/// The model in a version from before 2015, such as `I9300XXUGNB5`.
+///
+/// Those have no bootloader revision and no fixed length, so only the model is
+/// taken from them, and only when it is in the built-in list.
+#[must_use]
+pub fn model_in_old_version(text: &str) -> Option<ModelNumber> {
+    text.split(|c: char| !c.is_ascii_alphanumeric())
+        .find_map(|part| {
+            let part = part.to_ascii_uppercase();
+            // Region, update and date: `XXEMG4` or `XXUGNB5`.
+            (6..=8).rev().find_map(|tail| {
+                let (model, rest) = part.split_at_checked(part.len().checked_sub(tail)?)?;
+                let letters = rest.bytes().take_while(u8::is_ascii_alphabetic).count();
+                (letters >= 4 && rest.ends_with(|c: char| c.is_ascii_digit()))
+                    .then(|| catalog::find(model))
+                    .flatten()
+                    .and_then(|known| ModelNumber::parse(known.number))
+            })
+        })
+}
+
 impl fmt::Display for FirmwareVersion {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.raw)
@@ -174,6 +195,21 @@ mod tests {
         assert_eq!(new.is_older_than(&old), Some(false));
         assert!(old.same_release(&csc));
         assert!(!old.same_release(&new));
+    }
+
+    #[test]
+    fn an_old_version_still_names_the_model() {
+        for (text, model) in [
+            ("I9300XXUGNB5_I9300ZTOGNB1_ZTO.tar.md5", "GT-I9300"),
+            ("I9300XXEMG4", "GT-I9300"),
+            ("KIES_HOME_I9505XXUHPK2_I9505ZTOHPL1.tar.md5", "GT-I9505"),
+        ] {
+            assert!(FirmwareVersion::find_in(text).is_none(), "{text}");
+            assert_eq!(model_in_old_version(text).unwrap().as_str(), model);
+        }
+        for text in ["twrp-3.7.0_9-0-i9300.img.tar", "backup.tar", ""] {
+            assert!(model_in_old_version(text).is_none(), "{text}");
+        }
     }
 
     #[test]

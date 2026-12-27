@@ -133,12 +133,14 @@ catalog! {
     DevUnknownModel = "DEV-004", Warning, AfterFix, "check-model";
     DevBattery = "DEV-005", Warning, AfterFix, "prepare-computer";
     DevLocked = "DEV-006", Error, Never, "unlock-requirements";
+    DevOtherBrand = "DEV-007", Warning, AfterFix, "device-not-detected";
 
     AdbServer = "ADB-001", Warning, AfterFix, "usb-debugging";
     AdbUnauthorized = "ADB-002", Warning, AfterFix, "usb-debugging";
     AdbOffline = "ADB-003", Warning, AfterFix, "usb-debugging";
     AdbCommand = "ADB-004", Error, AfterFix, "usb-debugging";
     AdbMissing = "ADB-005", Warning, AfterFix, "usb-debugging";
+    AdbDownload = "ADB-006", Error, AfterFix, "usb-debugging";
 
     FlashRefused = "FLASH-001", Critical, AfterRecovery, "failure-codes";
     FlashWrite = "FLASH-002", Critical, AfterRecovery, "failure-codes";

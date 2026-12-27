@@ -6,7 +6,7 @@ mod detect;
 mod serial;
 mod stability;
 
-pub use detect::{DOWNLOAD_PRODUCTS, SAMSUNG, UsbDevice, UsbMode, UsbSpeed, list};
+pub use detect::{Bus, DOWNLOAD_PRODUCTS, OtherPhone, SAMSUNG, UsbDevice, UsbMode, UsbSpeed, list};
 pub use stability::Stability;
 
 use rustodin_diagnostics::{Coded, ErrorCode};

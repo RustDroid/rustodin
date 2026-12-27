@@ -49,6 +49,7 @@ tar = { version = "0.4", default-features = false }
 tempfile = "3"
 thiserror = "2"
 toml = "1"
+wgpu = { version = "30", default-features = false }
 winresource = "0.1"
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 

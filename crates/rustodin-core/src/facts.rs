@@ -30,6 +30,8 @@ pub enum Source {
     VersionString,
     /// Only the file name says so.
     FileName,
+    /// The built-in list of Samsung models, looked up by number.
+    Catalog,
     /// The built-in simulator.
     Simulator,
 }
@@ -48,6 +50,7 @@ impl Source {
             Self::SignerBlock => "source.signer_block",
             Self::VersionString => "source.version_string",
             Self::FileName => "source.file_name",
+            Self::Catalog => "source.catalog",
             Self::Simulator => "source.simulator",
         }
     }

@@ -46,6 +46,10 @@ pub struct FlashOptions {
     /// The user read the risks and confirmed this very operation. Irrelevant
     /// for the simulator, mandatory for a physical device.
     pub confirmed: bool,
+    /// The user read what can go wrong and wants this official firmware even
+    /// though it could not be matched to the device. Has no effect on any other
+    /// reason to refuse a flash.
+    pub accept_unrecognized: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

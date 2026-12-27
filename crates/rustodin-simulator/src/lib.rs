@@ -24,6 +24,8 @@ pub enum Scenario {
     Success,
     /// The device is a different model from the one the firmware is for.
     IncompatibleFirmware,
+    /// The bootloader is unlocked, so custom images are accepted.
+    UnlockedBootloader,
     /// The cable is pulled in the middle of an image.
     Disconnect,
     /// The device stops answering in the middle of an image.
@@ -37,9 +39,10 @@ pub enum Scenario {
 }
 
 impl Scenario {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Success,
         Self::IncompatibleFirmware,
+        Self::UnlockedBootloader,
         Self::Disconnect,
         Self::Timeout,
         Self::CorruptFile,
@@ -53,6 +56,7 @@ impl Scenario {
         match self {
             Self::Success => "success",
             Self::IncompatibleFirmware => "incompatible-firmware",
+            Self::UnlockedBootloader => "unlocked-bootloader",
             Self::Disconnect => "disconnect",
             Self::Timeout => "timeout",
             Self::CorruptFile => "corrupt-file",
@@ -72,6 +76,7 @@ impl Scenario {
         match self {
             Self::Success => "scenario.success",
             Self::IncompatibleFirmware => "scenario.incompatible_firmware",
+            Self::UnlockedBootloader => "scenario.unlocked_bootloader",
             Self::Disconnect => "scenario.disconnect",
             Self::Timeout => "scenario.timeout",
             Self::CorruptFile => "scenario.corrupt_file",

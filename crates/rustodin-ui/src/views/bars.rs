@@ -54,12 +54,14 @@ impl Rustodin {
                     |m| m.to_string(),
                 )
             });
-            let tone = if model.is_some() {
-                Tone::Blue
-            } else {
-                Tone::Grey
+            let (tone, model) = match (model, &snapshot.other_brand) {
+                (Some(model), _) => (Tone::Blue, model),
+                (None, Some(brand)) => (
+                    Tone::Amber,
+                    lang.tf("gui.strip.other_brand", &[("brand", brand)]),
+                ),
+                (None, None) => (Tone::Grey, lang.t("state.disconnected").to_owned()),
             };
-            let model = model.unwrap_or_else(|| lang.t("state.disconnected").to_owned());
             status_field(
                 ui,
                 unit * 2.2,

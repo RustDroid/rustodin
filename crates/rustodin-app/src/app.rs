@@ -7,7 +7,7 @@ use std::time::Instant;
 use rustodin_adb::{Client, RebootTarget};
 use rustodin_core::{
     AppState, Confidence, ConnectionMode, DeviceFact, DeviceProfile, ModelNumber, Sanitizer,
-    Source, StateMachine,
+    Source, StateMachine, catalog,
 };
 use rustodin_diagnostics::{
     Coded, DeviceCondition, Diagnosis, ErrorCode, Severity, Stage, SupportReport,
@@ -51,6 +51,9 @@ pub struct App {
     /// Download Mode, where the model is usually not reported.
     remembered: Option<DeviceProfile>,
     expecting_restart: bool,
+    other_brand: Option<String>,
+    /// The running flash was started in spite of an unrecognized firmware.
+    pub(crate) accepting: bool,
     adb: Client,
     stability: Stability,
     last_problem: Option<Arc<Diagnosis>>,
@@ -112,6 +115,8 @@ impl App {
             presence: Presence::Nothing,
             remembered: None,
             expecting_restart: false,
+            other_brand: None,
+            accepting: false,
             adb: Client::default(),
             stability: Stability::default(),
             last_problem: None,
@@ -167,6 +172,11 @@ impl App {
         self.machine.state()
     }
 
+    #[must_use]
+    pub const fn is_simulating(&self) -> bool {
+        self.simulator.is_some()
+    }
+
     /// Setting this stops reading and checking files. A write is never stopped.
     #[must_use]
     pub fn cancel_flag(&self) -> Arc<AtomicBool> {
@@ -202,7 +212,14 @@ impl App {
             last_problem: self.last_problem.clone(),
             unstable_usb: stability.is_unstable(Instant::now()),
             rehearsed: self.rehearsed,
+            other_brand: self.other_brand.clone(),
         }
+    }
+
+    /// Whether the user took the responsibility for what the report says, and
+    /// the report allows that.
+    pub(crate) fn accepted(&self) -> bool {
+        self.accepting && self.report.as_ref().is_some_and(|r| r.unrecognized)
     }
 
     pub(crate) fn emit(&mut self, event: Event) {
@@ -265,10 +282,11 @@ impl App {
             .packages()
             .all(|(_, p)| p.integrity != Integrity::NotChecked);
         let ready = checked
-            && self
-                .report
-                .as_ref()
-                .is_some_and(|r| r.verdict != Verdict::Incompatible);
+            && (self.accepted()
+                || self
+                    .report
+                    .as_ref()
+                    .is_some_and(|r| r.verdict != Verdict::Incompatible));
         let connected = self.device.is_some();
         let target = match self.machine.state() {
             state if state.is_critical() => return,
@@ -300,6 +318,7 @@ impl App {
             return;
         }
         let presence = found.presence();
+        self.notice_other_brand(&presence, found);
         if presence == self.presence {
             return;
         }
@@ -336,6 +355,29 @@ impl App {
         }
         self.expecting_restart = false;
         self.identify(&presence);
+    }
+
+    /// Says once that the connected phone is not a Samsung.
+    fn notice_other_brand(&mut self, presence: &Presence, found: &Found) {
+        let brand = match (presence, found.others.first()) {
+            (Presence::Nothing, Some(phone)) => Some(phone.brand.clone()),
+            _ => None,
+        };
+        if brand == self.other_brand {
+            return;
+        }
+        self.other_brand.clone_from(&brand);
+        if let (Some(brand), Some(phone)) = (brand, found.others.first()) {
+            self.problem(
+                Diagnosis::new(
+                    ErrorCode::DevOtherBrand,
+                    Stage::Detection,
+                    format!("USB {:04X}:{:04X}", phone.vendor, phone.product),
+                )
+                .with("context.brand", brand),
+            );
+        }
+        self.publish();
     }
 
     fn identify(&mut self, presence: &Presence) {
@@ -391,7 +433,8 @@ impl App {
         self.set_device(profile);
     }
 
-    fn set_device(&mut self, profile: DeviceProfile) {
+    fn set_device(&mut self, mut profile: DeviceProfile) {
+        name_from_catalog(&mut profile);
         if let Some(serial) = profile.text(DeviceFact::Serial) {
             self.log.hide(serial);
         }
@@ -455,7 +498,7 @@ impl App {
 
     /// Starts the ADB server with the `adb` found on this computer.
     pub fn start_adb(&mut self) {
-        let result = rustodin_adb::find_program()
+        let result = rustodin_adb::find_program(&self.storage.paths().platform_tools())
             .ok_or(rustodin_adb::AdbError::NotInstalled)
             .and_then(|program| rustodin_adb::start_server(&program));
         match result {
@@ -773,5 +816,27 @@ impl App {
 
     pub(crate) fn coded_failure(&mut self, error: &(impl Coded + std::error::Error), stage: Stage) {
         self.fail(Diagnosis::of(error, stage));
+    }
+}
+
+/// Completes the commercial name and the codename from the built-in list. What
+/// the device says about itself is never replaced.
+fn name_from_catalog(profile: &mut DeviceProfile) {
+    let named = [DeviceFact::MarketingName, DeviceFact::Codename];
+    // They may belong to a model that was typed before.
+    for fact in named {
+        if profile
+            .get(fact)
+            .is_some_and(|v| v.source == Source::Catalog)
+        {
+            profile.facts.remove(&fact);
+        }
+    }
+    let known = profile.model().and_then(|m| catalog::find(m.as_str()));
+    let Some(known) = known else { return };
+    for (fact, value) in named.into_iter().zip([known.name, known.codename]) {
+        if profile.get(fact).is_none() {
+            profile.set(fact, value, Source::Catalog, Confidence::Medium);
+        }
     }
 }

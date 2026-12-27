@@ -77,6 +77,75 @@ fn another_model_blocks_even_in_the_same_family() {
 }
 
 #[test]
+fn only_an_unrecognized_official_firmware_can_be_accepted() {
+    let other = || Fixture::new().with(DeviceFact::Model, "SM-S918B");
+    assert!(!Fixture::new().report().unrecognized, "nothing to accept");
+    assert!(other().report().unrecognized);
+    let mut unknown = Fixture::new();
+    unknown.device.facts.remove(&DeviceFact::Model);
+    assert!(unknown.report().unrecognized, "the model is unknown");
+
+    // The same firmware with one more problem stays blocked.
+    let older = other().with(DeviceFact::BootloaderRevision, "4");
+    assert!(!older.report().unrecognized, "older bootloader");
+    let unread = Fixture {
+        pit: None,
+        ..other()
+    };
+    assert!(!unread.report().unrecognized, "unknown partitions");
+    let mut unmapped = other();
+    let entries = &mut unmapped.pit.as_mut().unwrap().entries;
+    entries.retain(|e| e.name != "RECOVERY");
+    assert!(!unmapped.report().unrecognized, "no partition");
+    for corrupt in [true, false] {
+        let mut fixture = other();
+        let samples = write_samples(fixture.dir.path(), corrupt).unwrap();
+        let mut ap = Package::analyze(&samples.ap, Job::quiet()).unwrap();
+        if !corrupt {
+            ap.signed = Some(false);
+        }
+        fixture.firmware.assign(Slot::Ap, ap);
+        assert!(!fixture.report().unrecognized, "damaged {corrupt}");
+    }
+}
+
+/// A recovery or vbmeta image on its own, as people download it.
+fn single_image(name: &str) -> Fixture {
+    let mut fixture = Fixture::new();
+    let path = fixture.dir.path().join(name);
+    let vbmeta = name.starts_with("vbmeta");
+    let mut data = vec![0u8; if vbmeta { 4096 } else { 1024 * 1024 }];
+    data[..8].copy_from_slice(b"ANDROID!");
+    if vbmeta {
+        data[..4].copy_from_slice(b"AVB0");
+    }
+    std::fs::write(&path, data).unwrap();
+    fixture.firmware = FirmwareSet::new();
+    fixture
+        .firmware
+        .place(Package::analyze(&path, Job::quiet()).unwrap());
+    fixture
+}
+
+#[test]
+fn a_custom_image_asks_for_attention_and_is_not_blocked() {
+    for name in ["recovery.img", "vbmeta.img"] {
+        let mut fixture = single_image(name).with(DeviceFact::BootloaderLock, "unlocked");
+        assert!(fixture.firmware.is_custom_image(), "{name}");
+        let report = fixture.report();
+        assert_eq!(report.verdict, Verdict::Attention, "{:#?}", report.checks);
+        assert!(!report.unrecognized);
+        // In Download Mode the device may not say what it is.
+        fixture.device.facts.clear();
+        let report = fixture.report();
+        assert_eq!(report.verdict, Verdict::Attention, "{:#?}", report.checks);
+        // A device that says it is locked refuses the image.
+        let locked = single_image(name).with(DeviceFact::BootloaderLock, "locked");
+        assert_eq!(locked.report().verdict, Verdict::Incompatible);
+    }
+}
+
+#[test]
 fn an_unknown_device_is_never_compatible() {
     let mut fixture = Fixture::new();
     fixture.device.facts.clear();
@@ -269,6 +338,10 @@ fn every_explanation_exists_and_is_complete() {
         .report(),
     );
     reports.push(Fixture::new().with(DeviceFact::Model, "SM-T000Y").report());
+    let mut image = single_image("vbmeta.img");
+    reports.push(image.report());
+    image.device.facts.clear();
+    reports.push(image.report());
     reports.push(
         Fixture::new()
             .with(DeviceFact::Csc, "ZTO")

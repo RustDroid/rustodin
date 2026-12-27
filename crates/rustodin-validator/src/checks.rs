@@ -2,9 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use rustodin_core::{
-    ConnectionMode, DeviceFact, DeviceProfile, FirmwareFact, FirmwareKind, ModelNumber, Slot,
-};
+use rustodin_core::{ConnectionMode, DeviceFact, DeviceProfile, FirmwareFact, ModelNumber, Slot};
 use rustodin_diagnostics::ErrorCode;
 use rustodin_firmware::{FirmwareSet, Integrity, Notice};
 use rustodin_pit::Pit;
@@ -105,6 +103,7 @@ pub fn evaluate(context: &Context<'_>) -> Report {
         .filter_map(|check| check(context))
         .collect(),
     )
+    .with_origin(context.firmware.looks_official())
 }
 
 struct Answer {
@@ -161,17 +160,21 @@ impl Context<'_> {
             .filter_map(|(_, p)| ModelNumber::parse(&p.fact(FirmwareFact::Model)?.value))
             .collect()
     }
-
-    fn only_recovery(&self) -> bool {
-        self.firmware
-            .packages()
-            .all(|(_, p)| p.kind.value == FirmwareKind::Recovery)
-    }
 }
 
 fn model(context: &Context<'_>) -> Option<Check> {
     let models = context.firmware_models();
     let device = context.device.and_then(DeviceProfile::model);
+    if models.is_empty() && context.firmware.is_single_partition() {
+        // Custom images never name a model, so only the user can check it.
+        return match device {
+            Some(device) => {
+                answer(CheckId::Model, Outcome::Attention, "image").arg("device", device)
+            }
+            None => answer(CheckId::Model, Outcome::Attention, "image_unknown_device"),
+        }
+        .some();
+    }
     let (Some(device), Some(firmware)) = (device, models.first()) else {
         let missing = if models.is_empty() {
             "unknown_firmware"
@@ -217,8 +220,8 @@ fn packages(context: &Context<'_>) -> Option<Check> {
         .collect();
     if missing.is_empty() {
         answer(CheckId::Packages, Outcome::Pass, "pass").some()
-    } else if context.only_recovery() {
-        answer(CheckId::Packages, Outcome::Attention, "recovery").some()
+    } else if context.firmware.is_single_partition() {
+        answer(CheckId::Packages, Outcome::Attention, "image").some()
     } else {
         // Wi-Fi models have no CP, so an incomplete set is not an error.
         answer(CheckId::Packages, Outcome::Attention, "incomplete")
@@ -299,8 +302,8 @@ fn bootloader(context: &Context<'_>) -> Option<Check> {
                 .map(|v| v.bootloader)
         });
     let (Some(device), Some(firmware)) = (device, firmware) else {
-        if context.only_recovery() {
-            return answer(CheckId::Bootloader, Outcome::Attention, "recovery").some();
+        if context.firmware.is_single_partition() {
+            return answer(CheckId::Bootloader, Outcome::Attention, "image").some();
         }
         return answer(CheckId::Bootloader, Outcome::Unknown, "unknown")
             .code(ErrorCode::FwBootUnknown)
@@ -476,20 +479,15 @@ fn user_data(context: &Context<'_>) -> Option<Check> {
 /// Only a missing signer block is evidence of anything. Its presence is not,
 /// because the signature itself is not verified here.
 fn signature(context: &Context<'_>) -> Option<Check> {
-    if !context.only_recovery() {
+    if !context.firmware.is_custom_image() {
         return answer(CheckId::Signature, Outcome::Pass, "bootloader_decides").some();
     }
-    let signed = context
-        .firmware
-        .packages()
-        .any(|(_, p)| p.version.is_some());
-    let result = match (signed, context.device_text(DeviceFact::BootloaderLock)) {
-        (true, _) => answer(CheckId::Signature, Outcome::Pass, "bootloader_decides"),
-        (false, Some("locked")) => {
+    let result = match context.device_text(DeviceFact::BootloaderLock) {
+        Some("locked") => {
             answer(CheckId::Signature, Outcome::Fail, "locked").code(ErrorCode::DevLocked)
         }
-        (false, Some(_)) => answer(CheckId::Signature, Outcome::Attention, "unlocked"),
-        (false, None) => answer(CheckId::Signature, Outcome::Attention, "unknown_lock")
+        Some(_) => answer(CheckId::Signature, Outcome::Attention, "unlocked"),
+        None => answer(CheckId::Signature, Outcome::Attention, "unknown_lock")
             .code(ErrorCode::DevLocked),
     };
     result.some()

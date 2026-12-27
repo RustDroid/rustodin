@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use eframe::egui::accesskit::Role;
 use eframe::egui::{Event, Key, Modifiers, Theme};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -77,6 +78,16 @@ impl Window {
     fn click(&mut self, text: &str) {
         self.harness.get_by_label_contains(text).click();
         self.settle();
+    }
+
+    /// For what may be further down than the window shows.
+    fn scroll_and_click(&mut self, text: &str) {
+        self.harness.get_by_label_contains(text).scroll_to_me();
+        // The scrolling is animated.
+        for _ in 0..30 {
+            self.harness.step();
+        }
+        self.click(text);
     }
 
     fn simulate(&mut self, scenario: Scenario) {
@@ -208,6 +219,117 @@ fn an_incompatible_firmware_blocks_start() {
     );
     window.harness.state_mut().dismiss_dialogs();
     window.screenshot("incompatible-light-en");
+}
+
+#[test]
+fn an_unrecognized_official_firmware_needs_every_confirmation() {
+    let mut window = Window::english();
+    window.simulate(Scenario::IncompatibleFirmware);
+    window.analyze();
+    window.harness.state_mut().dismiss_dialogs();
+    window.settle();
+    window.scroll_and_click("Flash anyway");
+    window
+        .harness
+        .get_by_label("Firmware not recognized for this device");
+    window.screenshot("unrecognized-light-en");
+    // Nothing goes on before every box is ticked and the model is typed.
+    window.click("Continue");
+    window
+        .harness
+        .get_by_label("Firmware not recognized for this device");
+    for tick in [
+        "I checked the model",
+        "I made a backup",
+        "I understand that",
+    ] {
+        window.click(tick);
+    }
+    window.click("Continue");
+    window
+        .harness
+        .get_by_label("Firmware not recognized for this device");
+    window
+        .harness
+        .get_by_role_and_label(Role::TextInput, "Firmware model")
+        .focus();
+    window.settle();
+    window
+        .harness
+        .event(Event::Text(rustodin_simulator::MODEL.into()));
+    window.settle();
+    window.click("Continue");
+    window.harness.get_by_label("Start the simulated flash?");
+    window.click("Start the simulation");
+    window.until("flash", |w| w.state() == AppState::Completed);
+}
+
+#[test]
+fn the_warning_about_custom_images_can_be_hidden() {
+    let mut window = Window::english();
+    window.simulate(Scenario::UnlockedBootloader);
+    window.send(Command::Reset);
+    window.until("reset", |w| w.snapshot().firmware.is_empty());
+    let image = window.dir.path().join("recovery.img");
+    let mut data = vec![0u8; 1024 * 1024];
+    data[..8].copy_from_slice(b"ANDROID!");
+    std::fs::write(&image, data).unwrap();
+    window.send(Command::Load(vec![image]));
+    window.until("image", |w| {
+        !w.snapshot().firmware.is_empty() && !w.state().is_busy()
+    });
+    window.analyze();
+    let start = |window: &mut Window| {
+        window
+            .harness
+            .key_press_modifiers(Modifiers::COMMAND, Key::Enter);
+        window.settle();
+    };
+    start(&mut window);
+    window.harness.get_by_label("Custom recovery or vbmeta");
+    window.screenshot("custom-image-light-en");
+    window.click("Do not show this warning again");
+    window.click("I understand, continue");
+    window.harness.get_by_label("Start the simulated flash?");
+    window.harness.key_press(Key::Escape);
+    window.settle();
+    start(&mut window);
+    window.harness.get_by_label("Start the simulated flash?");
+}
+
+#[test]
+fn nothing_is_downloaded_or_installed_without_asking() {
+    let mut window = Window::open(settings(Lang::PtBr, Preference::Light), [1180.0, 780.0]);
+    if rustodin_adb::release().is_some() {
+        window.harness.state_mut().offer_adb();
+        window.settle();
+        window.harness.get_by_label("Baixar o ADB?");
+        window.screenshot("adb-light-pt");
+        window.click("Cancelar");
+    }
+    window.harness.state_mut().offer_menu_entry();
+    window.settle();
+    window.screenshot("menu-light-pt");
+    window.click("Agora não");
+    let data = window.dir.path().join("data");
+    assert!(!data.join("platform-tools").exists());
+}
+
+#[test]
+fn a_model_can_be_found_by_its_name() {
+    let mut window = Window::english();
+    window.harness.state_mut().open_page(Page::Device);
+    window.settle();
+    window.harness.get_by_label("No Samsung device connected.");
+    window.harness.get_by_label("Model").focus();
+    window.settle();
+    window.harness.event(Event::Text("galaxy s23 ultra".into()));
+    window.settle();
+    window.screenshot("find-model-light-en");
+    window.click("SM-S918B  ·");
+    window.until("model", |w| w.snapshot().device.is_some());
+    let device = window.harness.state().snapshot().device.clone().unwrap();
+    assert_eq!(device.model().unwrap().as_str(), "SM-S918B");
 }
 
 #[test]

@@ -5,10 +5,15 @@ use std::process::{Command, Stdio};
 
 use crate::AdbError;
 
-/// Looks in `PATH` and in the folders where the Android SDK is usually installed.
+pub(crate) const NAME: &str = if cfg!(windows) { "adb.exe" } else { "adb" };
+
+/// Looks in `PATH`, in the folders where the Android SDK is usually installed
+/// and at last in `own`, where Rustodin keeps the one it downloaded.
+///
+/// Two versions of `adb` stop each other's server, so the one the user already
+/// has comes first.
 #[must_use]
-pub fn find_program() -> Option<PathBuf> {
-    let name = if cfg!(windows) { "adb.exe" } else { "adb" };
+pub fn find_program(own: &Path) -> Option<PathBuf> {
     let path = std::env::var_os("PATH").unwrap_or_default();
     let mut folders: Vec<PathBuf> = std::env::split_paths(&path)
         .filter(|p| p.is_absolute())
@@ -28,9 +33,10 @@ pub fn find_program() -> Option<PathBuf> {
         };
         folders.push(home.join(sdk).join("platform-tools"));
     }
+    folders.push(own.to_owned());
     folders
         .into_iter()
-        .map(|folder| folder.join(name))
+        .map(|folder| folder.join(NAME))
         .find(|file| file.is_file())
 }
 
@@ -42,15 +48,28 @@ pub fn start_server(program: &Path) -> Result<(), AdbError> {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
+    hide_console(&mut command);
+    match command.status() {
+        Ok(status) if status.success() => Ok(()),
+        Ok(status) => Err(AdbError::NoServer(status.to_string())),
+        Err(error) => Err(AdbError::NoServer(error.to_string())),
+    }
+}
+
+/// Keeps Windows from showing a console for a moment.
+#[cfg_attr(
+    not(windows),
+    expect(
+        unused_variables,
+        clippy::needless_pass_by_ref_mut,
+        reason = "only for Windows"
+    )
+)]
+pub(crate) fn hide_console(command: &mut Command) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         command.creation_flags(CREATE_NO_WINDOW);
-    }
-    match command.status() {
-        Ok(status) if status.success() => Ok(()),
-        Ok(status) => Err(AdbError::NoServer(status.to_string())),
-        Err(error) => Err(AdbError::NoServer(error.to_string())),
     }
 }

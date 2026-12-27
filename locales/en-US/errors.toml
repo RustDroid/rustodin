@@ -271,6 +271,12 @@ what = "The bootloader is locked, so the device refuses images that Samsung did 
 causes = ["The official unlock was not done", "The manufacturer or carrier does not allow unlocking this model"]
 fixes = ["Use official firmware", "Read in the guide what the official unlock requires and what it erases"]
 
+["DEV-007"]
+name = "Device of another brand"
+what = "The connected phone is not a Samsung. Rustodin works only with Samsung Galaxy devices and sent nothing to it."
+causes = ["The connected device is from another manufacturer", "The Samsung device is on another port or uses a charge-only cable"]
+fixes = ["Connect a Samsung Galaxy device", "If it is a Samsung, try another cable or USB port"]
+
 ["ADB-001"]
 name = "ADB server unavailable"
 what = "Rustodin did not find the ADB server on this computer."
@@ -299,7 +305,13 @@ fixes = ["Reconnect the device and try again"]
 name = "ADB not installed"
 what = "The adb program was not found on this computer."
 causes = ["The Android platform tools are not installed"]
-fixes = ["Install Android platform-tools", "Without ADB, you can still enter the model by hand"]
+fixes = ["Use the Download ADB button on the Device page", "Or install Android platform-tools", "Without ADB, you can still enter the model by hand"]
+
+["ADB-006"]
+name = "ADB was not downloaded"
+what = "The download of ADB failed, or the file that arrived is not the expected one. Nothing was installed."
+causes = ["No internet connection", "A proxy, antivirus or firewall blocked or changed the file", "The curl program is not available"]
+fixes = ["Check the connection and try again", "Download Android platform-tools from Google and put its folder in PATH"]
 
 ["FLASH-001"]
 name = "Flash refused by the device"

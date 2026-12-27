@@ -3,12 +3,14 @@
 use rustodin_adb::{AdbDevice, AdbError, Client};
 use rustodin_core::{Confidence, ConnectionMode, DeviceFact, DeviceProfile, Source};
 use rustodin_diagnostics::ErrorCode;
-use rustodin_usb::{UsbDevice, UsbError, UsbMode};
+use rustodin_usb::{OtherPhone, UsbDevice, UsbError, UsbMode};
 
 /// Result of looking at the USB bus and at the ADB server once.
 #[derive(Debug, Default)]
 pub struct Found {
     pub usb: Vec<UsbDevice>,
+    /// Phones that Samsung did not make.
+    pub others: Vec<OtherPhone>,
     pub adb: Vec<AdbDevice>,
     pub usb_error: Option<UsbError>,
     pub adb_error: Option<AdbError>,
@@ -30,7 +32,10 @@ pub fn scan_devices(adb: &Client) -> Found {
 pub fn scan_usb() -> Found {
     let mut found = Found::default();
     match rustodin_usb::list() {
-        Ok(devices) => found.usb = devices,
+        Ok(bus) => {
+            found.usb = bus.samsung;
+            found.others = bus.others;
+        }
         Err(error) => found.usb_error = Some(error),
     }
     found

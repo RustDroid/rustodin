@@ -11,15 +11,17 @@ use rustodin_app::{App, Event, OperationReport, ProgressUpdate, Snapshot};
 use rustodin_core::{AppState, ConnectionMode, Lang};
 use rustodin_diagnostics::{Diagnosis, ErrorCode, Severity, Stage};
 use rustodin_firmware::Integrity;
-use rustodin_storage::{HistoryEntry, Library, Operation, Settings};
+use rustodin_logging::{Level, Module, RecordBuilder};
+use rustodin_storage::{HistoryEntry, Operation, Settings};
 use rustodin_validator::Verdict;
 
+use crate::desktop::{EntryState, MenuEntry};
 use crate::dialogs::Dialog;
 use crate::files::{FileDialogs, Purpose};
-use crate::tasks::{HashTask, notify};
+use crate::tasks::{AdbTask, HashTask, notify};
 use crate::theme;
 use crate::views::{DevicePanel, FirmwarePanel, GuidePanel, LogPanel};
-use crate::worker::{Command, Message, Worker};
+use crate::worker::{Command, Message, Shelved, Worker};
 
 /// What the right side shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,7 +46,7 @@ pub struct Rustodin {
     pub(crate) lang: Lang,
     pub(crate) snapshot: Arc<Snapshot>,
     pub(crate) settings: Settings,
-    pub(crate) library: Library,
+    pub(crate) library: Vec<Shelved>,
     pub(crate) history: Vec<HistoryEntry>,
     pub(crate) progress: Option<ProgressUpdate>,
     pub(crate) last_report: Option<OperationReport>,
@@ -59,6 +61,11 @@ pub struct Rustodin {
     pub(crate) dialogs: Vec<Dialog>,
     pub(crate) files: FileDialogs,
     pub(crate) hash: Option<HashTask>,
+    pub(crate) adb_download: Option<AdbTask>,
+    /// The `adb` of this computer.
+    pub(crate) adb_program: Option<PathBuf>,
+    /// Only for the AppImage, which nobody installs.
+    pub(crate) menu: Option<(MenuEntry, EntryState)>,
     pub(crate) logo: Option<egui::TextureHandle>,
     worker_stopped: bool,
 }
@@ -76,7 +83,65 @@ impl Rustodin {
     /// The window for the current user, with their settings and devices.
     #[must_use]
     pub fn for_user(ctx: &Context) -> Self {
-        Self::new(ctx, Worker::start(ctx, true, App::for_user))
+        let mut window = Self::new(ctx, Worker::start(ctx, true, App::for_user));
+        window.menu = MenuEntry::for_this_program().map(|entry| {
+            let state = entry.state();
+            (entry, state)
+        });
+        match &window.menu {
+            Some((entry, EntryState::Ours)) => {
+                if let Err(error) = entry.follow() {
+                    window.menu_failed(&error);
+                }
+            }
+            Some((_, EntryState::Missing)) if !window.settings.menu_offered => {
+                window.offer_menu_entry();
+            }
+            _ => {}
+        }
+        window
+    }
+
+    /// Adds the AppImage to the applications menu, or removes it.
+    pub(crate) fn change_menu(&mut self, add: bool) {
+        let Some((entry, state)) = &mut self.menu else {
+            return;
+        };
+        let result = if add { entry.add() } else { entry.remove() };
+        *state = entry.state();
+        if let Err(error) = result {
+            self.menu_failed(&error);
+        }
+    }
+
+    fn menu_failed(&mut self, error: &std::io::Error) {
+        self.problem(Diagnosis::new(
+            ErrorCode::IoWrite,
+            Stage::Settings,
+            error.to_string(),
+        ));
+    }
+
+    /// Looks for `adb` again.
+    fn find_adb(&mut self) {
+        self.adb_program = rustodin_adb::find_program(&self.worker.paths.platform_tools());
+    }
+
+    fn adb_finished(&mut self, result: Result<PathBuf, rustodin_adb::AdbError>) {
+        let version = self.adb_download.take().map(|t| t.release.version);
+        match result {
+            Ok(_) => {
+                self.worker.log.write(
+                    RecordBuilder::new(Level::Success, Module::Adb, "log.adb_downloaded")
+                        .arg("version", version.unwrap_or_default()),
+                );
+                self.find_adb();
+                self.send(Command::StartAdb);
+            }
+            // The user knows, since they pressed the button.
+            Err(rustodin_adb::AdbError::Cancelled) => {}
+            Err(error) => self.problem(Diagnosis::of(&error, Stage::Tools)),
+        }
     }
 
     #[must_use]
@@ -91,12 +156,12 @@ impl Rustodin {
                 let image = egui::ColorImage::from_rgba_unmultiplied(size, &icon.rgba);
                 ctx.load_texture("logo", image, egui::TextureOptions::LINEAR)
             });
-        Self {
+        let mut window = Self {
             worker,
             lang: settings.lang(),
             snapshot: Arc::default(),
             settings,
-            library: Library::default(),
+            library: Vec::new(),
             history: Vec::new(),
             progress: None,
             last_report: None,
@@ -110,9 +175,14 @@ impl Rustodin {
             dialogs: Vec::new(),
             files: FileDialogs::default(),
             hash: None,
+            adb_download: None,
+            adb_program: None,
+            menu: None,
             logo,
             worker_stopped: false,
-        }
+        };
+        window.find_adb();
+        window
     }
 
     #[must_use]
@@ -152,6 +222,15 @@ impl Rustodin {
     /// Closes every open dialog, as if the user had dismissed them.
     pub fn dismiss_dialogs(&mut self) {
         self.dialogs.clear();
+    }
+
+    /// Asks before anything is downloaded.
+    pub fn offer_adb(&mut self) {
+        self.dialogs.push(Dialog::DownloadAdb);
+    }
+
+    pub fn offer_menu_entry(&mut self) {
+        self.dialogs.push(Dialog::OfferMenu);
     }
 
     pub fn change_settings(&mut self, ctx: &Context, change: impl FnOnce(&mut Settings)) {
@@ -215,6 +294,10 @@ impl Rustodin {
     }
 
     pub(crate) fn problem(&mut self, diagnosis: Diagnosis) {
+        if diagnosis.code == ErrorCode::DevOtherBrand {
+            // Shown at the top and on the pages for as long as it is true.
+            return;
+        }
         if diagnosis.code.severity() == Severity::Warning {
             self.warning = Some(diagnosis);
             return;
@@ -320,6 +403,21 @@ impl Rustodin {
         }
     }
 
+    /// Why an official firmware that was not recognized cannot be accepted.
+    pub(crate) fn accept_blocker(&self) -> Option<ErrorCode> {
+        let unrecognized = self
+            .snapshot
+            .report
+            .as_ref()
+            .is_some_and(|r| r.unrecognized);
+        if !unrecognized {
+            return Some(ErrorCode::SecBlocked);
+        }
+        self.snapshot
+            .flash_blocker(self.settings.hardware_flash)
+            .filter(|code| *code != ErrorCode::SecBlocked)
+    }
+
     /// Why Start is disabled.
     pub(crate) fn start_blocker(&self) -> Option<ErrorCode> {
         let snapshot = &self.snapshot;
@@ -337,9 +435,19 @@ impl Rustodin {
 
     /// Opens the summary the user must confirm. Nothing is written before that.
     pub(crate) fn ask_to_start(&mut self) {
+        if self.snapshot.firmware.is_custom_image() && !self.settings.hide_image_warning {
+            self.dialogs.push(Dialog::CustomImage { hide: false });
+        } else {
+            self.confirm(false);
+        }
+    }
+
+    /// `accept` goes on with an official firmware that was not recognized.
+    pub(crate) fn confirm(&mut self, accept: bool) {
         self.dialogs.push(Dialog::Confirm {
             understood: false,
             typed: String::new(),
+            accept,
         });
     }
 
@@ -359,12 +467,14 @@ impl Rustodin {
         if !checked {
             return Some("gui.hint.analyze");
         }
-        if snapshot
-            .report
-            .as_ref()
-            .is_some_and(|r| r.verdict == Verdict::Incompatible)
+        if let Some(report) = &snapshot.report
+            && report.verdict == Verdict::Incompatible
         {
-            return Some("gui.hint.blocked");
+            return Some(if report.unrecognized {
+                "gui.hint.unrecognized"
+            } else {
+                "gui.hint.blocked"
+            });
         }
         let download = snapshot
             .device
@@ -430,6 +540,9 @@ impl eframe::App for Rustodin {
         if let Some(diagnosis) = self.hash.as_mut().and_then(HashTask::poll) {
             self.hash = None;
             self.problem(diagnosis);
+        }
+        if let Some(result) = self.adb_download.as_ref().and_then(AdbTask::poll) {
+            self.adb_finished(result);
         }
     }
 

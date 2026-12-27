@@ -27,6 +27,9 @@ pub struct Snapshot {
     pub device_pit_raw: Option<Arc<Vec<u8>>>,
     pub last_problem: Option<Arc<Diagnosis>>,
     pub unstable_usb: bool,
+    /// Brand of a connected phone that is not a Samsung, when there is no
+    /// Samsung device.
+    pub other_brand: Option<String>,
     /// Whether the last dry run covered exactly the current selection.
     pub rehearsed: bool,
 }

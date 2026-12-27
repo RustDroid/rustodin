@@ -6,6 +6,7 @@ use rustodin_core::Lang;
 use rustodin_storage::Theme;
 
 use super::bars::shortcut;
+use crate::desktop::EntryState;
 use crate::files::Purpose;
 use crate::gui::Rustodin;
 use crate::theme::bold;
@@ -104,10 +105,33 @@ impl Rustodin {
                 &mut settings.technical_log,
                 lang.t("gui.settings.technical_log"),
             );
+            if settings.hide_image_warning
+                && ui.button(lang.t("gui.settings.show_warnings")).clicked()
+            {
+                settings.hide_image_warning = false;
+            }
+            self.menu_setting(ui);
         });
         if settings != self.settings {
             let ctx = ui.ctx().clone();
             self.change_settings(&ctx, |s| *s = settings);
+        }
+    }
+
+    /// Only in the AppImage, and only for an entry that Rustodin made.
+    fn menu_setting(&mut self, ui: &mut Ui) {
+        let lang = self.lang;
+        let (key, add) = match &self.menu {
+            Some((_, EntryState::Missing)) => ("gui.menu.add", true),
+            Some((_, EntryState::Ours)) => ("gui.menu.remove", false),
+            _ => return,
+        };
+        if ui
+            .button(lang.t(key))
+            .on_hover_text(lang.t("gui.menu.about"))
+            .clicked()
+        {
+            self.change_menu(add);
         }
     }
 
