@@ -1,5 +1,5 @@
 # Explicações dos códigos de erro. ERRORS.md é gerado a partir da versão em
-# inglês com: python3 scripts/errors.py
+# inglês com: python3 scripts/generate_docs.py
 
 ["USB-001"]
 name = "Nenhum aparelho Samsung encontrado"

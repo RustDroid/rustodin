@@ -75,6 +75,12 @@ impl Paths {
         self.root.join("logs")
     }
 
+    /// Locked while a physical device is in use.
+    #[must_use]
+    pub fn device_lock(&self) -> PathBuf {
+        self.root.join("device.lock")
+    }
+
     #[must_use]
     pub fn samples(&self) -> PathBuf {
         self.root.join("samples")

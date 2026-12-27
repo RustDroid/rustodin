@@ -1,4 +1,4 @@
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 
@@ -29,6 +29,13 @@ impl Coded for StorageError {
             Self::Read { .. } | Self::Damaged { .. } => ErrorCode::CfgRead,
         }
     }
+}
+
+/// Held while a physical device is in use. The system releases it when the
+/// program ends for any reason, so a crash never leaves it behind.
+#[derive(Debug)]
+pub struct DeviceLock {
+    _file: Option<File>,
 }
 
 #[derive(Debug, Clone)]
@@ -110,6 +117,25 @@ impl Storage {
                 Err(StorageError::Write { path, source })
             }
             _ => Ok(()),
+        }
+    }
+
+    /// Takes the lock, or returns `None` if another Rustodin has it.
+    ///
+    /// Without a writable folder there is no lock. The operating system still
+    /// refuses a second program on the same USB interface.
+    #[must_use]
+    pub fn lock_device(&self) -> Option<DeviceLock> {
+        let open = || {
+            fs::create_dir_all(&self.paths.root)?;
+            OpenOptions::new().create(true).truncate(false).write(true).open(self.paths.device_lock())
+        };
+        let Ok(file) = open() else {
+            return Some(DeviceLock { _file: None });
+        };
+        match file.try_lock() {
+            Err(TryLockError::WouldBlock) => None,
+            Ok(()) | Err(TryLockError::Error(_)) => Some(DeviceLock { _file: Some(file) }),
         }
     }
 

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Rustodin
+GenericName=Firmware flashing tool
+GenericName[pt_BR]=Ferramenta de gravação de firmware
+Comment=Check, simulate and flash firmware on Samsung Galaxy devices
+Comment[pt_BR]=Confira, simule e grave firmware em aparelhos Samsung Galaxy
+Exec=rustodin
+Icon=rustodin
+Terminal=false
+Categories=System;Utility;
+Keywords=samsung;galaxy;firmware;download mode;
+StartupWMClass=rustodin

@@ -1,5 +1,5 @@
 # Error code explanations. ERRORS.md is generated from this file with:
-# python3 scripts/errors.py
+# python3 scripts/generate_docs.py
 
 ["USB-001"]
 name = "No Samsung device found"

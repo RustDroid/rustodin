@@ -17,7 +17,7 @@ use rustodin_logging::{Level, LogHub, Module, RecordBuilder};
 use rustodin_pit::Pit;
 use rustodin_protocol::{Direction, Link, Session, TraceEvent, Traced, Transport};
 use rustodin_simulator::{Scenario, SimulatedDevice};
-use rustodin_storage::{Library, Paths, Settings, Storage};
+use rustodin_storage::{DeviceLock, Library, Paths, Settings, Storage};
 use rustodin_usb::Stability;
 use rustodin_validator::{Context, DeviceIdentity, Report, Verdict, evaluate};
 
@@ -39,6 +39,8 @@ pub struct App {
     pub(crate) device: Option<Arc<DeviceProfile>>,
     pub(crate) identity: DeviceIdentity,
     pub(crate) session: Option<Session>,
+    /// Keeps other Rustodin processes away while a physical device is in use.
+    device_lock: Option<DeviceLock>,
     pub(crate) device_pit: Option<Arc<Pit>>,
     pub(crate) device_pit_raw: Option<Arc<Vec<u8>>>,
     pub(crate) simulator: Option<(Scenario, SimulatedDevice)>,
@@ -101,6 +103,7 @@ impl App {
             device: None,
             identity: DeviceIdentity::Reported,
             session: None,
+            device_lock: None,
             device_pit: None,
             device_pit_raw: None,
             simulator: None,
@@ -511,12 +514,13 @@ impl App {
 
     pub(crate) fn close_session(&mut self) {
         self.session = None;
+        self.device_lock = None;
         self.device_pit = None;
         self.device_pit_raw = None;
         self.rehearsed = false;
     }
 
-    fn transport(&self) -> Result<Box<dyn Transport>, Diagnosis> {
+    fn transport(&mut self) -> Result<Box<dyn Transport>, Diagnosis> {
         if let Some((_, device)) = &self.simulator {
             return Ok(Box::new(device.connect()));
         }
@@ -527,10 +531,19 @@ impl App {
                 "no device in Download Mode",
             ));
         };
-        rustodin_usb::open(usb).map_err(|e| Diagnosis::of(&e, Stage::Connection))
+        let Some(lock) = self.storage.lock_device() else {
+            return Err(Diagnosis::new(
+                ErrorCode::DrvBusy,
+                Stage::Connection,
+                "another Rustodin process is using the device",
+            ));
+        };
+        let transport = rustodin_usb::open(usb).map_err(|e| Diagnosis::of(&e, Stage::Connection))?;
+        self.device_lock = Some(lock);
+        Ok(transport)
     }
 
-    fn traced(&self) -> Result<Box<dyn Transport>, Diagnosis> {
+    fn traced(&mut self) -> Result<Box<dyn Transport>, Diagnosis> {
         let log = self.log.clone();
         Ok(Box::new(Traced::new(
             self.transport()?,
@@ -564,6 +577,7 @@ impl App {
                 Diagnosis::of(&e, Stage::Identification).on_device(DeviceCondition::OnlyRead)
             })
         });
+        self.device_lock = None;
         let info = match answer {
             Ok(info) => info,
             Err(diagnosis) => return self.problem(diagnosis),
@@ -622,6 +636,10 @@ impl App {
         if self.session.is_some() && self.device_pit.is_some() {
             return Ok(());
         }
+        self.open_and_read().inspect_err(|_| self.device_lock = None)
+    }
+
+    fn open_and_read(&mut self) -> Result<(), Diagnosis> {
         let at = |stage| {
             move |e: rustodin_protocol::ProtocolError| {
                 Diagnosis::of(&e, stage).on_device(DeviceCondition::OnlyRead)

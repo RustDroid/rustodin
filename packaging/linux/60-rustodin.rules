@@ -1,0 +1,12 @@
+# Lets the user at the computer open Samsung devices in Download Mode without
+# administrator rights. Everything else about the device stays as it is.
+#
+# Install:
+#   sudo cp 60-rustodin.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload
+# Then disconnect and connect the cable again.
+
+ACTION=="add|change", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04e8", ATTR{idProduct}=="6601|685d|68c3", TAG+="uaccess"
+
+# ModemManager would send commands of its own to the device.
+ACTION=="add|change", SUBSYSTEM=="usb", ATTR{idVendor}=="04e8", ATTR{idProduct}=="6601|685d|68c3", ENV{ID_MM_DEVICE_IGNORE}="1"

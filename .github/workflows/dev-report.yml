@@ -1,5 +1,5 @@
-# Fast feedback for development branches. The build output is pushed to the
-# `ci/report` branch, so it can be read without signing in.
+# Fast feedback for development branches. Each part pushes its output to a
+# `ci/report-<part>` branch, so it can be read without signing in.
 name: Dev report
 
 on:
@@ -17,39 +17,56 @@ env:
   CARGO_TERM_COLOR: never
 
 jobs:
-  check:
+  report:
+    name: ${{ matrix.part }}
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [lint, test, ui]
     steps:
       - uses: actions/checkout@v7
       - name: System libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y libudev-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-0 mesa-vulkan-drivers
+          sudo apt-get install -y libwayland-dev libxkbcommon-dev libxkbcommon-x11-0 mesa-vulkan-drivers
       - name: Toolchain
         run: rustup show
       - uses: Swatinem/rust-cache@v2
-      - name: Build and test
+        with:
+          key: ${{ matrix.part }}
+      - name: Run
         run: |
           mkdir -p report
           step() {
             local name=$1 code=0
             shift
-            echo "== $name"
             "$@" > "report/$name.txt" 2>&1 || code=$?
             echo "$name $code" | tee -a report/status.txt
           }
-          cargo fmt --all
-          git diff -- crates > report/fmt.patch
-          step clippy cargo clippy --workspace --all-targets --keep-going -- -D warnings
-          export RUSTODIN_SCREENSHOTS="$PWD/report/screenshots"
-          step test cargo test --workspace --no-fail-fast
-          step locales python3 scripts/check_locales.py
-          cp Cargo.lock report/
+          case ${{ matrix.part }} in
+            lint)
+              cargo fmt --all
+              git diff -- crates > report/fmt.patch
+              step clippy cargo clippy --workspace --all-targets --keep-going -- -D warnings
+              step locales python3 scripts/check_locales.py
+              step docs python3 scripts/generate_docs.py --check
+              cp Cargo.lock report/
+              ;;
+            test)
+              step test cargo test --workspace --exclude rustodin-ui --no-fail-fast
+              ;;
+            ui)
+              export RUSTODIN_SCREENSHOTS="$PWD/report/screenshots"
+              step ui cargo test -p rustodin-ui --no-fail-fast
+              ;;
+          esac
       - name: Publish report
         if: always()
         run: |
           cd report
-          git init -q -b ci/report
+          branch=ci/report-${{ matrix.part }}
+          git init -q -b "$branch"
           git add -A
           git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Report for ${{ github.sha }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci/report
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$branch"

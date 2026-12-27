@@ -125,3 +125,14 @@ fn the_library_keeps_favorites() {
     library.forget("a".as_ref());
     assert_eq!(library.entries.len(), 1);
 }
+
+#[test]
+fn only_one_program_uses_the_device() {
+    let dir = tempfile::tempdir().unwrap();
+    let first = Storage::new(Paths::at(dir.path().join("data")));
+    let second = first.clone();
+    let lock = first.lock_device().unwrap();
+    assert!(second.lock_device().is_none());
+    drop(lock);
+    assert!(second.lock_device().is_some());
+}
