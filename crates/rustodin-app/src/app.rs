@@ -77,7 +77,11 @@ impl App {
         let session = log.open_session(&paths.logs());
         let mut app = Self::new(Storage::new(paths), log, sink);
         if let Err(error) = session {
-            app.problem(Diagnosis::new(ErrorCode::CfgWrite, Stage::Startup, error.to_string()));
+            app.problem(Diagnosis::new(
+                ErrorCode::CfgWrite,
+                Stage::Startup,
+                error.to_string(),
+            ));
         }
         app
     }
@@ -654,22 +658,28 @@ impl App {
         Ok(())
     }
 
+    pub fn clear_history(&mut self) {
+        if let Err(error) = self.storage.clear_history() {
+            self.problem(Diagnosis::of(&error, Stage::Settings));
+        }
+    }
+
+    pub fn save_text(&mut self, path: &Path, text: &str) {
+        self.save(path, text.as_bytes());
+    }
+
     /// Saves the partition table exactly as received.
     pub fn save_pit(&mut self, path: &Path) {
-        let Some(raw) = self.device_pit_raw.clone() else {
-            return;
-        };
-        match std::fs::write(path, raw.as_slice()) {
-            Ok(()) => self.log.write(
-                self.info(Module::Storage, "log.saved")
-                    .arg("file", path.display()),
-            ),
+        if let Some(raw) = self.device_pit_raw.clone() {
+            self.save(path, &raw);
+        }
+    }
+
+    fn save(&mut self, path: &Path, bytes: &[u8]) {
+        match std::fs::write(path, bytes) {
+            Ok(()) => self.log.write(self.info(Module::Storage, "log.saved").arg("file", path.display())),
             Err(error) => {
-                self.problem(Diagnosis::new(
-                    ErrorCode::IoWrite,
-                    Stage::Tools,
-                    error.to_string(),
-                ));
+                self.problem(Diagnosis::new(ErrorCode::IoWrite, Stage::Tools, error.to_string()));
             }
         }
     }
@@ -707,10 +717,20 @@ impl App {
         SupportReport {
             version: crate::VERSION,
             device: self.device.as_deref(),
-            firmware: self.firmware.packages().map(|(s, p)| (s.to_string(), p.file_name())).collect(),
-            verdict: self.report.as_ref().map(|r| lang.t(r.verdict.key()).to_owned()),
+            firmware: self
+                .firmware
+                .packages()
+                .map(|(s, p)| (s.to_string(), p.file_name()))
+                .collect(),
+            verdict: self
+                .report
+                .as_ref()
+                .map(|r| lang.t(r.verdict.key()).to_owned()),
             diagnosis: self.last_problem.as_deref(),
-            log: records[recent..].iter().map(|r| r.line(lang, true)).collect(),
+            log: records[recent..]
+                .iter()
+                .map(|r| r.line(lang, true))
+                .collect(),
         }
         .render(lang, &self.log.sanitizer())
     }

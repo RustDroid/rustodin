@@ -24,7 +24,10 @@ impl Diagram {
     pub(crate) fn parse(lines: &[String]) -> Option<Self> {
         let mut lines = lines.iter().map(|l| l.trim()).filter(|l| !l.is_empty());
         let direction = lines.next()?.strip_prefix("flowchart ")?;
-        let mut diagram = Self { horizontal: direction == "LR", ..Self::default() };
+        let mut diagram = Self {
+            horizontal: direction == "LR",
+            ..Self::default()
+        };
         let mut ids: Vec<String> = Vec::new();
         for line in lines {
             let mut previous: Option<usize> = None;
@@ -47,7 +50,11 @@ impl Diagram {
                     }
                 };
                 if let Some(from) = previous {
-                    diagram.edges.push(Edge { from, to: index, label });
+                    diagram.edges.push(Edge {
+                        from,
+                        to: index,
+                        label,
+                    });
                 }
                 previous = Some(index);
             }
@@ -94,6 +101,10 @@ mod tests {
     #[test]
     fn anything_else_is_refused() {
         assert_eq!(Diagram::parse(&lines("sequenceDiagram\n a->>b: x")), None);
-        assert_eq!(Diagram::parse(&lines("flowchart LR\n a --> b")), None, "nodes need text");
+        assert_eq!(
+            Diagram::parse(&lines("flowchart LR\n a --> b")),
+            None,
+            "nodes need text"
+        );
     }
 }

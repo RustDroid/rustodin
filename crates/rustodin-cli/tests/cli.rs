@@ -33,7 +33,10 @@ fn analysis_dry_run_and_simulated_flash() {
     let home = tempfile::tempdir().unwrap();
     let folder = samples(home.path(), false);
 
-    let output = cli(home.path(), &["analyze", &folder, "--simulate", "success", "--json"]);
+    let output = cli(
+        home.path(),
+        &["analyze", &folder, "--simulate", "success", "--json"],
+    );
     let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(output.status.code(), Some(0), "{value:#}");
     assert_eq!(value["files"].as_array().unwrap().len(), 4);
@@ -56,11 +59,23 @@ fn exit_codes_tell_scripts_what_happened() {
     let home = tempfile::tempdir().unwrap();
     let folder = samples(home.path(), false);
     let code = |args: &[&str]| cli(home.path(), args).status.code();
-    assert_eq!(code(&["analyze", &folder, "--simulate", "incompatible-firmware"]), Some(3));
-    assert_eq!(code(&["flash", &folder, "--simulate", "incompatible-firmware"]), Some(3));
-    assert_eq!(code(&["flash", &folder, "--simulate", "disconnect"]), Some(1));
+    assert_eq!(
+        code(&["analyze", &folder, "--simulate", "incompatible-firmware"]),
+        Some(3)
+    );
+    assert_eq!(
+        code(&["flash", &folder, "--simulate", "incompatible-firmware"]),
+        Some(3)
+    );
+    assert_eq!(
+        code(&["flash", &folder, "--simulate", "disconnect"]),
+        Some(1)
+    );
     assert_eq!(code(&["analyze", "/no/such/file"]), Some(1));
-    assert_eq!(code(&["flash", &folder, "--experimental-hardware"]), Some(2));
+    assert_eq!(
+        code(&["flash", &folder, "--experimental-hardware"]),
+        Some(2)
+    );
     // Nothing is connected to the test machine.
     assert_eq!(code(&["flash", &folder]), Some(1));
 }
@@ -72,7 +87,10 @@ fn a_failure_is_explained() {
     let output = cli(home.path(), &["flash", &folder, "--simulate", "success"]);
     assert_ne!(output.status.code(), Some(0));
     let errors = String::from_utf8_lossy(&output.stderr).into_owned();
-    assert!(errors.contains("FW-003") && errors.contains("guide corrupted-firmware"), "{errors}");
+    assert!(
+        errors.contains("FW-003") && errors.contains("guide corrupted-firmware"),
+        "{errors}"
+    );
 }
 
 #[test]

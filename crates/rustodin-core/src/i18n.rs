@@ -191,7 +191,10 @@ mod tests {
         english.sort_unstable();
         portuguese.sort_unstable();
         for prefix in ["state.", "gui.", "cli."] {
-            assert!(english.iter().any(|k| k.starts_with(prefix)), "{prefix} did not parse");
+            assert!(
+                english.iter().any(|k| k.starts_with(prefix)),
+                "{prefix} did not parse"
+            );
         }
         assert_eq!(english, portuguese);
         for key in english {

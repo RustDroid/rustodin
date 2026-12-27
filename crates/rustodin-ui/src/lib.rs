@@ -1,0 +1,20 @@
+//! The graphical interface.
+//!
+//! It only draws what `rustodin-app` reports and sends commands to it. The
+//! application runs on its own thread, so the window never waits for a device
+//! or a file.
+
+mod dialogs;
+mod files;
+mod gui;
+mod tasks;
+mod theme;
+mod views;
+mod widgets;
+mod worker;
+
+pub use gui::{LeftTab, Page, Rustodin};
+pub use worker::{Command, Worker};
+
+/// Icon of the window and of the About section.
+pub const ICON: &[u8] = include_bytes!("../../../assets/icons/rustodin-128.png");

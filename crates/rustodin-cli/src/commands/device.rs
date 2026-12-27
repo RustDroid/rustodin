@@ -28,14 +28,22 @@ pub(super) fn list(app: &mut App, json: bool, query: bool, show_serial: bool) ->
                 .collect();
             json!({ "mode": device.mode, "facts": facts })
         });
-        println!("{:#}", json!({ "usb": found.usb, "adb": found.adb.len(), "device": facts }));
+        println!(
+            "{:#}",
+            json!({ "usb": found.usb, "adb": found.adb.len(), "device": facts })
+        );
         return Exit::Success;
     }
     if found.usb.is_empty() {
         println!("{}", lang.t("cli.no_device"));
     }
     for device in &found.usb {
-        println!("{}  {:04x}:{:04x}", device.location(), device.vendor, device.product);
+        println!(
+            "{}  {:04x}:{:04x}",
+            device.location(),
+            device.vendor,
+            device.product
+        );
     }
     if let Some(error) = &found.usb_error {
         eprintln!("USB: {error}");
@@ -50,7 +58,10 @@ pub(super) fn list(app: &mut App, json: bool, query: bool, show_serial: bool) ->
             .filter_map(|fact| {
                 let value = &device.facts.get(fact)?.value;
                 let hidden = fact.is_personal() && !show_serial;
-                Some((lang.t(fact.key()), if hidden { mask(value) } else { value.clone() }))
+                Some((
+                    lang.t(fact.key()),
+                    if hidden { mask(value) } else { value.clone() },
+                ))
             })
             .collect();
         output::pairs(&rows);

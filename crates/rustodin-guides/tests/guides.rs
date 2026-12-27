@@ -8,9 +8,17 @@ fn both_languages_have_the_same_structure() {
     for (english, portuguese) in all(Lang::EnUs).iter().zip(all(Lang::PtBr)) {
         assert_eq!(english.slug, portuguese.slug);
         let shape = |blocks: &[Block]| {
-            blocks.iter().map(std::mem::discriminant).collect::<Vec<_>>()
+            blocks
+                .iter()
+                .map(std::mem::discriminant)
+                .collect::<Vec<_>>()
         };
-        assert_eq!(shape(&english.blocks), shape(&portuguese.blocks), "{}", english.slug);
+        assert_eq!(
+            shape(&english.blocks),
+            shape(&portuguese.blocks),
+            "{}",
+            english.slug
+        );
     }
 }
 
@@ -51,6 +59,10 @@ fn diagrams_are_understood() {
 fn search_ignores_case_and_accents() {
     let found = search(Lang::PtBr, "NAO DETECTADO");
     assert_eq!(found.first().map(|g| g.slug), Some("device-not-detected"));
-    assert!(search(Lang::EnUs, "home_csc").iter().any(|g| g.slug == "csc-home-csc"));
+    assert!(
+        search(Lang::EnUs, "home_csc")
+            .iter()
+            .any(|g| g.slug == "csc-home-csc")
+    );
     assert!(search(Lang::EnUs, "zzzz").is_empty());
 }

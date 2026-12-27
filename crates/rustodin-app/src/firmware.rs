@@ -180,6 +180,46 @@ impl App {
         }
     }
 
+    /// Adds every firmware file under a folder to the library, without selecting
+    /// any of them.
+    pub fn scan_into_library(&mut self, folder: &Path) {
+        if !self.go(AppState::LoadingFirmware) {
+            return;
+        }
+        self.begin_cancellable();
+        match self.reading(None, |job| scan::find(folder, job)) {
+            Ok(files) => {
+                self.log.write(
+                    self.info(Module::Firmware, "log.folder").arg("folder", folder.display()).arg("count", files.len()),
+                );
+                for file in files {
+                    // ZIPs are left out: they are only opened when loaded.
+                    if let Ok(package) = Package::inspect(&file) {
+                        self.library.remember(LibraryEntry::of(&package));
+                    }
+                }
+                self.save_library();
+            }
+            Err(error) => self.problem(Diagnosis::of(&error, Stage::Loading)),
+        }
+        self.settle();
+    }
+
+    /// Writes the firmware set of the simulator to the data folder and loads it.
+    pub fn load_samples(&mut self, corrupt: bool) {
+        let folder = self.storage.paths().samples();
+        match rustodin_simulator::write_samples(&folder, corrupt) {
+            Ok(samples) => {
+                let paths: Vec<PathBuf> = samples.default_choice().iter().map(|p| p.to_path_buf()).collect();
+                self.reset();
+                self.load(&paths);
+            }
+            Err(error) => {
+                self.problem(Diagnosis::new(ErrorCode::IoWrite, Stage::Loading, error.to_string()));
+            }
+        }
+    }
+
     pub fn toggle_favorite(&mut self, path: &Path) {
         self.library.toggle_favorite(path);
         self.save_library();
@@ -191,6 +231,21 @@ impl App {
         self.library.forget(path);
         self.save_library();
         self.publish();
+    }
+
+    /// Like [`App::analyze`], but first reads the partition table when a device
+    /// in Download Mode is connected. That only reads, and without the table the
+    /// verdict could never be positive.
+    pub fn analyze_with_device(&mut self) -> Option<Verdict> {
+        let reachable = self
+            .device
+            .as_ref()
+            .is_some_and(|d| d.mode == rustodin_core::ConnectionMode::Download);
+        if reachable && self.device_pit.is_none() && !self.firmware.is_empty() {
+            self.acknowledge();
+            self.read_pit();
+        }
+        self.analyze()
     }
 
     /// Verifies checksums and evaluates compatibility.

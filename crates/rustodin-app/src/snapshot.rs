@@ -1,11 +1,11 @@
 use std::path::PathBuf;
 
-use rustodin_core::{AppState, DeviceProfile, FirmwareFact, FirmwareKind, Slot, Sourced};
-use rustodin_diagnostics::Diagnosis;
+use rustodin_core::{AppState, ConnectionMode, DeviceProfile, FirmwareFact, FirmwareKind, Slot, Sourced};
+use rustodin_diagnostics::{Diagnosis, ErrorCode};
 use rustodin_firmware::{FirmwareSet, Integrity, Package};
 use rustodin_pit::Pit;
 use rustodin_simulator::Scenario;
-use rustodin_validator::{DeviceIdentity, Report};
+use rustodin_validator::{DeviceIdentity, Report, Verdict};
 use std::sync::Arc;
 
 /// Everything a screen can show, frozen at one moment.
@@ -64,6 +64,30 @@ impl Snapshot {
     #[must_use]
     pub fn firmware_fact(&self, fact: FirmwareFact) -> Option<&Sourced<String>> {
         self.firmware.fact(fact)
+    }
+
+    /// Whether a flash may start, or the reason it may not. `hardware` is the
+    /// setting that allows writing to physical devices.
+    #[must_use]
+    pub fn flash_blocker(&self, hardware: bool) -> Option<ErrorCode> {
+        if self.firmware.is_empty() {
+            return Some(ErrorCode::FwEmpty);
+        }
+        if self.state.is_busy() {
+            return Some(ErrorCode::SysState);
+        }
+        if self.simulator.is_none() {
+            if self.device.as_ref().is_none_or(|d| d.mode != ConnectionMode::Download) {
+                return Some(ErrorCode::DevMode);
+            }
+            if !hardware {
+                return Some(ErrorCode::SecNotAuthorized);
+            }
+        }
+        match self.report.as_ref().map(|r| r.verdict) {
+            Some(Verdict::Incompatible) => Some(ErrorCode::SecBlocked),
+            _ => None,
+        }
     }
 
     /// The table to show: the one from the device, or the firmware's own.

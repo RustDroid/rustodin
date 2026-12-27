@@ -31,11 +31,20 @@ pub(crate) fn run(args: Args) -> Exit {
     let lang = app.settings().lang();
     let app = &mut app;
     let exit = match args.command {
-        Command::Devices { json, query, show_serial } => device::list(app, json, query, show_serial),
+        Command::Devices {
+            json,
+            query,
+            show_serial,
+        } => device::list(app, json, query, show_serial),
         Command::Reboot { target } => device::reboot(app, target.into()),
         Command::Analyze { firmware, json } => firmware::analyze(app, &firmware, json),
         Command::DryRun { firmware, pit } => firmware::dry_run(app, &firmware, pit),
-        Command::Flash { firmware, experimental_hardware, confirm, no_reboot } => {
+        Command::Flash {
+            firmware,
+            experimental_hardware,
+            confirm,
+            no_reboot,
+        } => {
             let hardware = confirm.filter(|_| experimental_hardware);
             firmware::flash(app, &firmware, hardware, !no_reboot)
         }
@@ -55,5 +64,9 @@ pub(crate) fn run(args: Args) -> Exit {
         }
     }
     let failed = output::problems(&outcomes, lang, &sanitizer);
-    if failed && exit == Exit::Success { Exit::Failure } else { exit }
+    if failed && exit == Exit::Success {
+        Exit::Failure
+    } else {
+        exit
+    }
 }

@@ -41,7 +41,9 @@ jobs:
           cargo fmt --all
           git diff -- crates > report/fmt.patch
           step clippy cargo clippy --workspace --all-targets --keep-going -- -D warnings
+          export RUSTODIN_SCREENSHOTS="$PWD/report/screenshots"
           step test cargo test --workspace --no-fail-fast
+          step locales python3 scripts/check_locales.py
           cp Cargo.lock report/
       - name: Publish report
         if: always()

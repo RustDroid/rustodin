@@ -164,29 +164,9 @@ impl App {
     }
 
     /// Whether Start may be pressed, or the reason it may not.
+    #[must_use]
     pub fn flash_blocker(&self) -> Option<ErrorCode> {
-        if self.firmware.is_empty() {
-            return Some(ErrorCode::FwEmpty);
-        }
-        if self.state().is_busy() {
-            return Some(ErrorCode::SysState);
-        }
-        if self.simulator.is_none() {
-            if self
-                .device
-                .as_ref()
-                .is_none_or(|d| d.mode != rustodin_core::ConnectionMode::Download)
-            {
-                return Some(ErrorCode::DevMode);
-            }
-            if !self.settings.hardware_flash {
-                return Some(ErrorCode::SecNotAuthorized);
-            }
-        }
-        match self.report.as_ref().map(|r| r.verdict) {
-            Some(Verdict::Incompatible) => Some(ErrorCode::SecBlocked),
-            _ => None,
-        }
+        self.snapshot().flash_blocker(self.settings.hardware_flash)
     }
 
     /// Flashes the selected firmware.

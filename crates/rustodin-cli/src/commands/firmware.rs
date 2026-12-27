@@ -31,15 +31,21 @@ fn prepare(app: &mut App, firmware: &Firmware, extra: Option<PathBuf>) {
 }
 
 const fn exit_of(verdict: Verdict) -> Exit {
-    if verdict.allows_flash() { Exit::Success } else { Exit::NotCompatible }
+    if verdict.allows_flash() {
+        Exit::Success
+    } else {
+        Exit::NotCompatible
+    }
 }
 
 pub(super) fn analyze(app: &mut App, firmware: &Firmware, as_json: bool) -> Exit {
     prepare(app, firmware, None);
-    let verdict = app.analyze();
+    let verdict = app.analyze_with_device();
     let lang = app.settings().lang();
     let snapshot = app.snapshot();
-    let Some(report) = &snapshot.report else { return Exit::Failure };
+    let Some(report) = &snapshot.report else {
+        return Exit::Failure;
+    };
     if as_json {
         let files: Vec<_> = snapshot
             .firmware
@@ -68,7 +74,10 @@ pub(super) fn analyze(app: &mut App, firmware: &Firmware, as_json: bool) -> Exit
                 })
             })
             .collect();
-        println!("{:#}", json!({ "verdict": report.verdict, "files": files, "checks": checks }));
+        println!(
+            "{:#}",
+            json!({ "verdict": report.verdict, "files": files, "checks": checks })
+        );
     } else {
         output::firmware(app, lang);
         output::compatibility(report, lang);
@@ -79,7 +88,9 @@ pub(super) fn analyze(app: &mut App, firmware: &Firmware, as_json: bool) -> Exit
 pub(super) fn dry_run(app: &mut App, firmware: &Firmware, pit: Option<PathBuf>) -> Exit {
     prepare(app, firmware, pit);
     let lang = app.settings().lang();
-    let Some(report) = app.dry_run() else { return Exit::Failure };
+    let Some(report) = app.dry_run() else {
+        return Exit::Failure;
+    };
     output::firmware(app, lang);
     output::operation(&report, lang);
     match app.snapshot().report.as_ref().map(|r| r.verdict) {
@@ -100,19 +111,39 @@ pub(super) fn flash(
     let lang = app.settings().lang();
     app.adjust(|settings| settings.hardware_flash = hardware.is_some());
     prepare(app, firmware, None);
-    let confirmed = match (&hardware, app.snapshot().device.as_ref().and_then(|d| d.model())) {
+    let confirmed = match (
+        &hardware,
+        app.snapshot().device.as_ref().and_then(|d| d.model()),
+    ) {
         (Some(typed), Some(model)) if *typed == model => true,
         (Some(typed), model) => {
             let known = model.map_or_else(|| "?".to_owned(), |m| m.to_string());
-            eprintln!("{}", lang.tf("cli.confirm_mismatch", &[("typed", typed.as_str()), ("model", &known)]));
+            eprintln!(
+                "{}",
+                lang.tf(
+                    "cli.confirm_mismatch",
+                    &[("typed", typed.as_str()), ("model", &known)]
+                )
+            );
             return Exit::Failure;
         }
         (None, _) => false,
     };
-    let Some(report) = app.flash(FlashOptions { auto_reboot, confirmed }) else {
+    let Some(report) = app.flash(FlashOptions {
+        auto_reboot,
+        confirmed,
+    }) else {
         let verdict = app.snapshot().report.as_ref().map(|r| r.verdict);
-        return if verdict == Some(Verdict::Incompatible) { Exit::NotCompatible } else { Exit::Failure };
+        return if verdict == Some(Verdict::Incompatible) {
+            Exit::NotCompatible
+        } else {
+            Exit::Failure
+        };
     };
     output::operation(&report, lang);
-    if report.success { Exit::Success } else { Exit::Failure }
+    if report.success {
+        Exit::Success
+    } else {
+        Exit::Failure
+    }
 }

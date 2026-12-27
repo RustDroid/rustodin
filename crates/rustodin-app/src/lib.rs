@@ -12,7 +12,7 @@ mod operations;
 mod snapshot;
 
 pub use app::{App, Sink};
-pub use device::{Found, scan_devices};
+pub use device::{Found, scan_devices, scan_usb};
 pub use events::{Event, FlashOptions, OperationReport, ProgressUpdate, StepOutcome, StepReport};
 pub use snapshot::{SlotView, Snapshot};
 

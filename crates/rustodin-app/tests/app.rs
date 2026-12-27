@@ -98,6 +98,15 @@ fn a_simulated_flash_from_start_to_finish() {
 }
 
 #[test]
+fn analysis_reads_the_partition_table_and_nothing_else() {
+    let (_dir, mut app, _, device) = loaded(Scenario::Success);
+    assert_eq!(app.analyze(), Some(Verdict::NotVerified), "no partition table yet");
+    let verdict = app.analyze_with_device();
+    assert!(verdict.is_some_and(Verdict::allows_flash), "{:#?}", app.snapshot().report);
+    assert_eq!(device.image_bytes(), 0);
+}
+
+#[test]
 fn a_dry_run_never_writes() {
     let (_dir, mut app, _, device) = loaded(Scenario::Success);
     let report = app.dry_run().unwrap();

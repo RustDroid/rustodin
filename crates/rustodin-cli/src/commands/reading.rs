@@ -16,7 +16,10 @@ pub(super) fn explain(code: &str, lang: Lang) -> Exit {
     };
     let text = code.text(lang);
     println!("{code}: {}\n\n{}", text.name, text.what);
-    for (title, items) in [("diagnosis.causes", &text.causes), ("diagnosis.fixes", &text.fixes)] {
+    for (title, items) in [
+        ("diagnosis.causes", &text.causes),
+        ("diagnosis.fixes", &text.fixes),
+    ] {
         println!("\n{}", lang.t(title));
         for item in items {
             println!("  • {item}");
@@ -24,9 +27,18 @@ pub(super) fn explain(code: &str, lang: Lang) -> Exit {
     }
     println!();
     output::pairs(&[
-        (lang.t("diagnosis.severity"), lang.t(code.severity().key()).to_owned()),
-        (lang.t("diagnosis.retry"), lang.t(code.retry().key()).to_owned()),
-        (lang.t("cli.guide"), format!("rustodin-cli guide {}", code.guide())),
+        (
+            lang.t("diagnosis.severity"),
+            lang.t(code.severity().key()).to_owned(),
+        ),
+        (
+            lang.t("diagnosis.retry"),
+            lang.t(code.retry().key()).to_owned(),
+        ),
+        (
+            lang.t("cli.guide"),
+            format!("rustodin-cli guide {}", code.guide()),
+        ),
     ]);
     Exit::Success
 }
@@ -41,7 +53,11 @@ pub(super) fn guide(name: Option<&str>, query: Option<&str>, lang: Lang) -> Exit
         return Exit::Success;
     }
     let list = |guides: &mut dyn Iterator<Item = &Guide>| {
-        output::columns(&guides.map(|g| vec![g.slug.to_owned(), g.title.clone()]).collect::<Vec<_>>());
+        output::columns(
+            &guides
+                .map(|g| vec![g.slug.to_owned(), g.title.clone()])
+                .collect::<Vec<_>>(),
+        );
     };
     if let Some(query) = query {
         let found = search(lang, query);
@@ -70,14 +86,21 @@ fn print_guide(guide: &Guide) {
             })
             .collect::<String>()
     };
-    println!("{}\n{}\n", guide.title, "=".repeat(guide.title.chars().count()));
+    println!(
+        "{}\n{}\n",
+        guide.title,
+        "=".repeat(guide.title.chars().count())
+    );
     for block in &guide.blocks {
         match block {
             Block::Heading(_, title) => println!("{title}\n{}", "-".repeat(title.chars().count())),
             Block::Paragraph(spans) => println!("{}", line(spans)),
             Block::Bullets(items) => items.iter().for_each(|i| println!("  • {}", line(i))),
             Block::Steps(items) => {
-                items.iter().enumerate().for_each(|(n, i)| println!("  {}. {}", n + 1, line(i)));
+                items
+                    .iter()
+                    .enumerate()
+                    .for_each(|(n, i)| println!("  {}. {}", n + 1, line(i)));
             }
             Block::Note(kind, spans) => {
                 let mark = match kind {
@@ -89,13 +112,25 @@ fn print_guide(guide: &Guide) {
                 println!("{mark} {}", line(spans));
             }
             Block::Table(rows) => {
-                output::columns(&rows.iter().map(|r| r.iter().map(|c| line(c)).collect()).collect::<Vec<_>>());
+                output::columns(
+                    &rows
+                        .iter()
+                        .map(|r| r.iter().map(|c| line(c)).collect())
+                        .collect::<Vec<_>>(),
+                );
             }
             Block::Code(text) => println!("{text}"),
             Block::Diagram(diagram) => {
                 for edge in &diagram.edges {
-                    let label = edge.label.as_ref().map(|l| format!(" ({l})")).unwrap_or_default();
-                    println!("  {} →{label} {}", diagram.nodes[edge.from], diagram.nodes[edge.to]);
+                    let label = edge
+                        .label
+                        .as_ref()
+                        .map(|l| format!(" ({l})"))
+                        .unwrap_or_default();
+                    println!(
+                        "  {} →{label} {}",
+                        diagram.nodes[edge.from], diagram.nodes[edge.to]
+                    );
                 }
             }
         }
@@ -115,7 +150,11 @@ pub(super) fn history(app: &App, as_json: bool, lang: Lang) -> Exit {
     let rows: Vec<Vec<String>> = entries
         .iter()
         .map(|entry| {
-            let result = if entry.result == OperationResult::Success { "PASS" } else { "FAIL" };
+            let result = if entry.result == OperationResult::Success {
+                "PASS"
+            } else {
+                "FAIL"
+            };
             vec![
                 entry.at.format("%Y-%m-%d %H:%M").to_string(),
                 result.to_owned(),
@@ -134,7 +173,10 @@ pub(super) fn report(app: &mut App, path: &Path, lang: Lang) -> Exit {
     app.observe(&scan_devices(&app.adb()));
     match std::fs::write(path, app.support_report()) {
         Ok(()) => {
-            println!("{}", lang.tf("cli.report_saved", &[("file", &path.display().to_string())]));
+            println!(
+                "{}",
+                lang.tf("cli.report_saved", &[("file", &path.display().to_string())])
+            );
             Exit::Success
         }
         Err(error) => {

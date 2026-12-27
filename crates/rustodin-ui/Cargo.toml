@@ -1,0 +1,38 @@
+[package]
+name = "rustodin-ui"
+description = "Graphical interface of Rustodin"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+default-run = "rustodin"
+
+[[bin]]
+name = "rustodin"
+path = "src/main.rs"
+
+[dependencies]
+eframe.workspace = true
+notify-rust.workspace = true
+pollster.workspace = true
+rfd.workspace = true
+rustodin-adb.workspace = true
+rustodin-app.workspace = true
+rustodin-core.workspace = true
+rustodin-diagnostics.workspace = true
+rustodin-firmware.workspace = true
+rustodin-guides.workspace = true
+rustodin-logging.workspace = true
+rustodin-pit.workspace = true
+rustodin-simulator.workspace = true
+rustodin-storage.workspace = true
+rustodin-usb.workspace = true
+rustodin-validator.workspace = true
+
+[dev-dependencies]
+egui_kittest.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -17,14 +17,21 @@ pub struct Found {
 /// Looks without opening any device. Safe to call at any time.
 #[must_use]
 pub fn scan_devices(adb: &Client) -> Found {
+    let mut found = scan_usb();
+    match adb.devices() {
+        Ok(devices) => found.adb = devices,
+        Err(error) => found.adb_error = Some(error),
+    }
+    found
+}
+
+/// Looks only at the USB bus.
+#[must_use]
+pub fn scan_usb() -> Found {
     let mut found = Found::default();
     match rustodin_usb::list() {
         Ok(devices) => found.usb = devices,
         Err(error) => found.usb_error = Some(error),
-    }
-    match adb.devices() {
-        Ok(devices) => found.adb = devices,
-        Err(error) => found.adb_error = Some(error),
     }
     found
 }

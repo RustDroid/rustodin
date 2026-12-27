@@ -55,7 +55,13 @@ impl Block {
     /// All the words, without markup.
     #[must_use]
     pub fn text(&self) -> String {
-        let many = |items: &[Vec<Span>]| items.iter().map(|i| plain(i)).collect::<Vec<_>>().join("\n");
+        let many = |items: &[Vec<Span>]| {
+            items
+                .iter()
+                .map(|i| plain(i))
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
         match self {
             Self::Heading(_, text) | Self::Code(text) => text.clone(),
             Self::Paragraph(spans) | Self::Note(_, spans) => plain(spans),
@@ -120,15 +126,22 @@ pub(crate) fn parse(text: &str) -> Vec<Block> {
                 "> [!CAUTION]" => NoteKind::Caution,
                 _ => NoteKind::Note,
             };
-            let body: Vec<&str> =
-                taken[1..].iter().map(|l| l.trim_start_matches('>').trim()).collect();
+            let body: Vec<&str> = taken[1..]
+                .iter()
+                .map(|l| l.trim_start_matches('>').trim())
+                .collect();
             blocks.push(Block::Note(kind, spans(&body.join(" "))));
         } else if trimmed.starts_with('|') {
             let rows = more(&|l| l.starts_with('|'));
             let rows = rows
                 .iter()
                 .filter(|r| !r.trim_matches(['|', '-', ' ', ':']).is_empty())
-                .map(|r| r.trim_matches('|').split('|').map(|c| spans(c.trim())).collect())
+                .map(|r| {
+                    r.trim_matches('|')
+                        .split('|')
+                        .map(|c| spans(c.trim()))
+                        .collect()
+                })
                 .collect();
             blocks.push(Block::Table(rows));
         } else if is_bullet(trimmed) || step(trimmed).is_some() {
@@ -147,10 +160,17 @@ pub(crate) fn parse(text: &str) -> Vec<Block> {
                 }
             }
             let items = items.iter().map(|i| spans(i)).collect();
-            blocks.push(if ordered { Block::Steps(items) } else { Block::Bullets(items) });
+            blocks.push(if ordered {
+                Block::Steps(items)
+            } else {
+                Block::Bullets(items)
+            });
         } else {
             let taken = more(&|l| {
-                !l.trim().is_empty() && !l.starts_with(['#', '>', '|', '`']) && !is_bullet(l) && step(l).is_none()
+                !l.trim().is_empty()
+                    && !l.starts_with(['#', '>', '|', '`'])
+                    && !is_bullet(l)
+                    && step(l).is_none()
             });
             blocks.push(Block::Paragraph(spans(&taken.join(" "))));
         }
@@ -174,9 +194,11 @@ fn spans(text: &str) -> Vec<Span> {
     let mut pending = String::new();
     while !rest.is_empty() {
         let found = if let Some(tail) = rest.strip_prefix("**") {
-            tail.split_once("**").map(|(t, r)| (Span::Strong(t.to_owned()), r))
+            tail.split_once("**")
+                .map(|(t, r)| (Span::Strong(t.to_owned()), r))
         } else if let Some(tail) = rest.strip_prefix('`') {
-            tail.split_once('`').map(|(t, r)| (Span::Code(t.to_owned()), r))
+            tail.split_once('`')
+                .map(|(t, r)| (Span::Code(t.to_owned()), r))
         } else if let Some(tail) = rest.strip_prefix('[') {
             tail.split_once("](").and_then(|(label, tail)| {
                 let (target, r) = tail.split_once(')')?;
@@ -223,12 +245,19 @@ mod tests {
             "# Title\n\nFirst **bold** `code`\ncontinues [here](other.md).\n\n- one\n  more\n- two\n\n1. a\n2. b\n\n> [!WARNING]\n> Careful\n> now.\n\n| A | B |\n|---|---|\n| 1 | [w](https://e.org) |\n\n```\nraw\n```\n",
         );
         assert_eq!(blocks[0], Block::Heading(1, "Title".into()));
-        let Block::Paragraph(spans) = &blocks[1] else { unreachable!("{:?}", blocks[1]) };
+        let Block::Paragraph(spans) = &blocks[1] else {
+            unreachable!("{:?}", blocks[1])
+        };
         assert_eq!(plain(spans), "First bold code continues here.");
         assert_eq!(blocks[1].links(), [&Target::Guide("other".into())]);
-        assert!(matches!(&blocks[2], Block::Bullets(i) if i.len() == 2 && plain(&i[0]) == "one more"));
+        assert!(
+            matches!(&blocks[2], Block::Bullets(i) if i.len() == 2 && plain(&i[0]) == "one more")
+        );
         assert!(matches!(&blocks[3], Block::Steps(i) if i.len() == 2));
-        assert_eq!(blocks[4], Block::Note(NoteKind::Warning, vec![Span::Text("Careful now.".into())]));
+        assert_eq!(
+            blocks[4],
+            Block::Note(NoteKind::Warning, vec![Span::Text("Careful now.".into())])
+        );
         assert!(matches!(&blocks[5], Block::Table(rows) if rows.len() == 2));
         assert_eq!(blocks[5].links(), [&Target::Web("https://e.org".into())]);
         assert_eq!(blocks[6], Block::Code("raw".into()));

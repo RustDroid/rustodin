@@ -10,7 +10,11 @@ use rustodin_validator::{Outcome, Report, Verdict};
 
 /// Prints `label: value` lines with the values aligned.
 pub(crate) fn pairs(rows: &[(&str, String)]) {
-    let width = rows.iter().map(|(label, _)| label.chars().count()).max().unwrap_or(0);
+    let width = rows
+        .iter()
+        .map(|(label, _)| label.chars().count())
+        .max()
+        .unwrap_or(0);
     for (label, value) in rows {
         let gap = width - label.chars().count();
         println!("  {label}:{:gap$} {value}", "");
@@ -21,7 +25,13 @@ pub(crate) fn pairs(rows: &[(&str, String)]) {
 pub(crate) fn columns(rows: &[Vec<String>]) {
     let count = rows.iter().map(Vec::len).max().unwrap_or(0);
     let widths: Vec<usize> = (0..count)
-        .map(|i| rows.iter().filter_map(|r| r.get(i)).map(|c| c.chars().count()).max().unwrap_or(0))
+        .map(|i| {
+            rows.iter()
+                .filter_map(|r| r.get(i))
+                .map(|c| c.chars().count())
+                .max()
+                .unwrap_or(0)
+        })
         .collect();
     for row in rows {
         let mut line = String::from(" ");
@@ -74,13 +84,19 @@ struct ProgressLine {
 
 impl ProgressLine {
     fn show(&mut self, update: &ProgressUpdate) {
-        let Some(fraction) = update.fraction().filter(|_| stderr().is_terminal()) else { return };
+        let Some(fraction) = update.fraction().filter(|_| stderr().is_terminal()) else {
+            return;
+        };
         let step = (fraction * 1000.0) as u32;
         if self.last == Some(step) {
             return;
         }
         self.last = Some(step);
-        let mut line = format!("{:5.1}%  {}", fraction * 100.0, format::clock(update.elapsed));
+        let mut line = format!(
+            "{:5.1}%  {}",
+            fraction * 100.0,
+            format::clock(update.elapsed)
+        );
         if let Some(speed) = update.bytes_per_second {
             line.push_str(&format!("  {}/s", format::bytes(speed as u64)));
         }
@@ -112,7 +128,11 @@ pub(crate) const fn verdict_icon(verdict: Verdict) -> &'static str {
 }
 
 pub(crate) fn compatibility(report: &Report, lang: Lang) {
-    println!("{} {}", verdict_icon(report.verdict), lang.t(report.verdict.key()));
+    println!(
+        "{} {}",
+        verdict_icon(report.verdict),
+        lang.t(report.verdict.key())
+    );
     println!("{}\n", lang.t(report.verdict.meaning_key()));
     for check in &report.checks {
         let mark = match check.outcome {
@@ -122,7 +142,11 @@ pub(crate) fn compatibility(report: &Report, lang: Lang) {
             Outcome::Unknown => "?",
         };
         let code = check.code.map(|c| format!(" [{c}]")).unwrap_or_default();
-        println!("  {mark} {}: {}{code}", check.title(lang), check.explanation(lang));
+        println!(
+            "  {mark} {}: {}{code}",
+            check.title(lang),
+            check.explanation(lang)
+        );
     }
 }
 
@@ -135,7 +159,11 @@ pub(crate) fn firmware(app: &App, lang: Lang) {
             slot.to_string(),
             package.kind.value.to_string(),
             format::bytes(package.len),
-            package.version.as_ref().map(|v| v.value.raw.clone()).unwrap_or_default(),
+            package
+                .version
+                .as_ref()
+                .map(|v| v.value.raw.clone())
+                .unwrap_or_default(),
             package.file_name(),
         ]);
     }
@@ -144,7 +172,11 @@ pub(crate) fn firmware(app: &App, lang: Lang) {
         .iter()
         .filter_map(|fact| {
             let value = snapshot.firmware_fact(*fact)?;
-            let origin = format!("{}, {}", lang.t(value.source.key()), lang.t(value.confidence.key()));
+            let origin = format!(
+                "{}, {}",
+                lang.t(value.source.key()),
+                lang.t(value.confidence.key())
+            );
             Some((lang.t(fact.key()), format!("{} ({origin})", value.value)))
         })
         .collect();
@@ -164,7 +196,11 @@ pub(crate) fn operation(report: &OperationReport, lang: Lang) {
         println!("  {mark} {}", step.text(lang));
     }
     if !report.partitions.is_empty() {
-        println!("\n  {}: {}", lang.t("cli.partitions"), report.partitions.join(", "));
+        println!(
+            "\n  {}: {}",
+            lang.t("cli.partitions"),
+            report.partitions.join(", ")
+        );
     }
     let result = if report.success { "PASS" } else { "FAIL" };
     println!(
@@ -177,7 +213,9 @@ pub(crate) fn operation(report: &OperationReport, lang: Lang) {
 
 /// Prints everything that went wrong, once per code.
 pub(crate) fn problems(outcomes: &Mutex<Outcomes>, lang: Lang, sanitizer: &Sanitizer) -> bool {
-    let Ok(outcomes) = outcomes.lock() else { return true };
+    let Ok(outcomes) = outcomes.lock() else {
+        return true;
+    };
     let mut seen = Vec::new();
     for diagnosis in &outcomes.problems {
         if !seen.contains(&diagnosis.code) {
