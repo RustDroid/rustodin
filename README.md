@@ -78,7 +78,7 @@ What changes is everything around that button. Rustodin reads the firmware befor
 | **Transparency** | Every value shows where it came from and how far to trust it. Every error has a code, a cause and a next step. |
 | **Performance** | A native binary. Firmware is streamed in small blocks, never loaded whole into memory. |
 | **Familiarity** | The classic Odin3 arrangement, with a guide for newcomers and a technical mode for repair benches. |
-| **Privacy** | Works offline. No telemetry. Serial numbers and IMEIs are masked by default. |
+| **Privacy** | Works offline. The internet is used only if you ask it to download ADB. No telemetry. Serial numbers and IMEIs are masked by default. |
 
 <img src="assets/dividers/circuit.svg" width="100%" alt="">
 
@@ -134,6 +134,7 @@ What changes is everything around that button. Rustodin reads the firmware befor
 | ✅ | Model and bootloader checks |
 | ✅ | Metadata extraction |
 | ✅ | Device / firmware comparison |
+| ✅ | List of 3,275 Samsung models |
 
 </td>
 </tr>
@@ -145,7 +146,9 @@ What changes is everything around that button. Rustodin reads the firmware befor
 | | Feature |
 |:---:|---|
 | 🧪 | Device information over ADB |
-| 🧪 | Reboot to system, recovery, download |
+| 🧪 | Reboot to recovery, download or system, in one button |
+| ✅ | Download of ADB from the application |
+| 🧪 | Notice when the device is not a Samsung |
 | 🧪 | Identification in Download Mode |
 | 🟡 | USB and driver diagnostics |
 | 🧪 | Disconnect detection |
@@ -216,8 +219,12 @@ Every analysis ends in one of four states:
 |---|---|---|
 | 🟢 **Compatible** | No known incompatibility was found. | Enabled |
 | 🟡 **Attention** | Something needs your decision, such as likely data loss. | Enabled after you confirm |
-| 🔴 **Incompatible** | A mismatch was confirmed. | Blocked |
+| 🔴 **Incompatible** | A mismatch was confirmed. | Blocked, with the exception below |
 | ⚪ **Not verified** | An essential fact is unknown. | Blocked for physical devices |
+
+**The only exception.** Firmware with the marks of an official one, intact and with a matching MD5, that just was not recognized as being for this device, can be allowed after several risk warnings. A damaged file or an older bootloader stays blocked.
+
+**Custom recovery and vbmeta.** Rustodin warns before the flash, and you can hide that warning. The image only works with the bootloader unlocked in the official way.
 
 **What Rustodin will not do.** It does not bypass FRP, Knox, KG, RMM, Secure Boot, signatures or administrator locks. It does not repartition, erase NAND, change region codes or touch warranty flags. It does not retry a failed write on its own.
 
@@ -338,7 +345,7 @@ Get-FileHash .\Rustodin-setup-x64.exe -Algorithm SHA256   # compare with SHA256S
 2. **Drop the firmware folder** on the window. BL, AP, CP and CSC fill themselves in when identification is reliable.
 3. **Connect the device** with Android running and USB debugging authorized. Rustodin reads the exact model, bootloader and CSC.
 4. **Analyze**, then **Simulate**. Read the report. Neither step writes anything.
-5. **Restart into Download Mode** from the Device tab, and decide from there.
+5. **Restart into Download Mode** with the Restart button, and decide from there.
 
 No device at hand? **Options → Simulator** runs the whole flow against the built-in simulated device, with sample firmware.
 
@@ -388,7 +395,8 @@ Archives are read as hostile input: path traversal, links, decompression bombs, 
 
 | Tool | Requires | How |
 |---|---|---|
-| Reboot system, recovery or Download Mode | Authorized ADB | The documented `reboot:` service |
+| Reboot to Recovery, Download Mode or system | Authorized ADB | The documented `reboot:` service |
+| Download ADB | Internet and `curl` | Fixed version from Google, checked with SHA-256. Only when you ask |
 | Refresh device information | Authorized ADB | System properties, battery and storage services |
 | Identify in Download Mode | USB access | Read-only query, sent only when you ask |
 | USB check, driver diagnostics | Nothing | Local inspection; nothing is sent to the device |

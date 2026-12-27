@@ -35,4 +35,5 @@ The rule gives access to whoever is using the computer, through `uaccess`. Over 
 
 - ModemManager can send commands to a device in Download Mode. The rule tells it not to.
 - File dialogs use the desktop portal. Install `xdg-desktop-portal` and the one of your desktop if they do not open.
-- ADB is in the `adb` or `android-tools` package. It is needed only to read the model and to restart the device.
+- ADB is in the `adb` or `android-tools` package. It is needed only to read the model and to restart the device. On x86-64, the **Download ADB** button on the Device page gets it from Google instead.
+- The AppImage asks once whether to add itself to the applications menu. On Wayland, the window has the right icon only with that entry. **Settings** removes it.

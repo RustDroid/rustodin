@@ -16,6 +16,10 @@ flowchart TD
 4. Close other programs that use the device.
 5. Restart the computer and the device.
 
+## Rustodin says the device is of another brand
+
+It works only with Samsung Galaxy devices and sends nothing to the others. If yours is a Samsung, another phone is connected at the same time, or the device is not genuine.
+
 ## By system
 
 - **Windows:** install the official driver. See [driver problems](driver.md).

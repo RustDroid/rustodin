@@ -8,6 +8,8 @@ Ele oferece funções que o original não tem, como copiar partições e instala
 - Não é assinado pela Samsung, então o bootloader original o recusa.
 - Exige um bootloader desbloqueado, e isso tem consequências permanentes.
 
+Antes da primeira gravação de um recovery ou vbmeta sem a assinatura da Samsung, o Rustodin mostra um aviso, que você pode ocultar. Ele volta em **Ajustes > Mostrar de novo os avisos ocultos**.
+
 > [!NOTE]
 > O Rustodin explica o assunto e reconhece imagens sem assinatura. Ele não desbloqueia bootloaders nem contorna nenhuma proteção.
 

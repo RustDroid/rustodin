@@ -13,10 +13,22 @@ First development version. Nothing was tested on a physical device.
 - Compatibility analysis with four verdicts and a reason for each check.
 - Dry run that goes through the whole process without writing.
 - Download Mode protocol: handshake, session, partition table and image transfer.
-- Simulated device with seven scenarios, including disconnection, timeout and write failures.
+- Simulated device with eight scenarios, including an unlocked bootloader, disconnection, timeout and write failures.
 - Experimental flashing of physical devices, off by default.
 - Device information and restart through ADB.
 - Error catalog with causes and solutions, structured log, and support report without personal data.
 - Firmware library, comparison, contents viewer, checksum tool and history.
 - 36 offline guides in each language.
 - Packages for Windows, Linux and macOS, on x86-64 and ARM64.
+- List of 3,275 Samsung models, with search by name, and a notice when the connected phone is of another brand.
+- Download of ADB from Google on request, with a fixed version and SHA-256.
+- One Restart button for Recovery, Download Mode and Android.
+- Way to accept the risk of an official firmware that was not recognized as being for the device. Damaged files and older bootloaders stay blocked.
+- Warning before a custom recovery or vbmeta image, which can be hidden.
+- Menu entry for the AppImage, which also gives the window its icon on Wayland.
+
+### Changed
+
+- Windows draws with DirectX 12 and falls back to OpenGL. Before, Rustodin did not open without an OpenGL 2.0 driver.
+- The search for devices has its own thread, so a click never waits for it.
+- The library draws only the files in view.

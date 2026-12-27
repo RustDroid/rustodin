@@ -22,6 +22,6 @@ flowchart LR
 
 1. Turn on [USB debugging](usb-debugging.md) and connect the device.
 2. Wait for the device information to appear.
-3. Use **Device > Restart into Download Mode**.
+3. Use **Device > Restart > Download Mode**.
 
 Rustodin keeps what it learned and marks it as remembered, because it cannot prove that the same device came back.

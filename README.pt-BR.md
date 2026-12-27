@@ -78,7 +78,7 @@ O que muda é tudo em volta desse botão. O Rustodin lê o firmware antes de toc
 | **Transparência** | Cada valor mostra de onde veio e quanto se pode confiar nele. Cada erro tem um código, uma causa e um próximo passo. |
 | **Desempenho** | Um programa nativo. O firmware é lido em blocos pequenos e nunca é carregado inteiro na memória. |
 | **Familiaridade** | A disposição clássica do Odin3, com guias para iniciantes e um modo técnico para assistências. |
-| **Privacidade** | Funciona sem internet. Não há telemetria. Números de série e IMEIs ficam ocultos por padrão. |
+| **Privacidade** | Funciona sem internet, que só é usada se você pedir para baixar o ADB. Não há telemetria. Números de série e IMEIs ficam ocultos por padrão. |
 
 <img src="assets/dividers/circuit.svg" width="100%" alt="">
 
@@ -134,6 +134,7 @@ O que muda é tudo em volta desse botão. O Rustodin lê o firmware antes de toc
 | ✅ | Conferência de modelo e bootloader |
 | ✅ | Extração de metadados |
 | ✅ | Comparação entre aparelho e firmware |
+| ✅ | Lista com 3.275 modelos Samsung |
 
 </td>
 </tr>
@@ -145,7 +146,9 @@ O que muda é tudo em volta desse botão. O Rustodin lê o firmware antes de toc
 | | Recurso |
 |:---:|---|
 | 🧪 | Informações por ADB |
-| 🧪 | Reiniciar em sistema, recovery ou download |
+| 🧪 | Reiniciar em recovery, download ou sistema, em um só botão |
+| ✅ | Download do ADB pelo aplicativo |
+| 🧪 | Aviso quando o aparelho não é Samsung |
 | 🧪 | Identificação no Download Mode |
 | 🟡 | Diagnóstico de USB e driver |
 | 🧪 | Detecção de desconexão |
@@ -216,8 +219,12 @@ Toda análise termina em um de quatro estados:
 |---|---|---|
 | 🟢 **Compatível** | Nenhuma incompatibilidade conhecida foi encontrada. | Liberado |
 | 🟡 **Atenção** | Algo precisa da sua decisão, como uma provável perda de dados. | Liberado depois da sua confirmação |
-| 🔴 **Incompatível** | Uma incompatibilidade foi confirmada. | Bloqueado |
+| 🔴 **Incompatível** | Uma incompatibilidade foi confirmada. | Bloqueado, com a exceção abaixo |
 | ⚪ **Não verificado** | Falta uma informação essencial. | Bloqueado em aparelhos físicos |
+
+**A única exceção.** Um firmware com as marcas de um oficial, íntegro e com o MD5 conferido, que só não foi reconhecido como deste aparelho, pode ser liberado depois de vários avisos de risco. Arquivo danificado e bootloader mais antigo continuam bloqueados.
+
+**Custom recovery e vbmeta.** O Rustodin avisa antes da gravação, e você pode ocultar esse aviso. A imagem só funciona com o bootloader desbloqueado de forma oficial.
 
 **O que o Rustodin não faz.** Não contorna FRP, Knox, KG, RMM, Secure Boot, assinaturas nem bloqueios de administrador. Não reparticiona, não apaga a NAND, não muda a região e não mexe em indicadores de garantia. Não repete sozinho uma gravação que falhou.
 
@@ -338,7 +345,7 @@ Get-FileHash .\Rustodin-setup-x64.exe -Algorithm SHA256   # compare com o SHA256
 2. **Solte a pasta do firmware** na janela. BL, AP, CP e CSC são preenchidos quando a identificação é confiável.
 3. **Conecte o aparelho** com o Android ligado e a depuração USB autorizada. O Rustodin lê o modelo, o bootloader e o CSC exatos.
 4. **Analise** e depois **simule**. Leia o relatório. Nenhuma das duas etapas grava nada.
-5. **Reinicie em Download Mode** pela aba Aparelho e decida a partir daí.
+5. **Reinicie em Download Mode** pelo botão Reiniciar e decida a partir daí.
 
 Não tem um aparelho à mão? **Opções → Simulador** percorre todo o processo com o aparelho simulado e um firmware de exemplo.
 
@@ -388,7 +395,8 @@ Os pacotes são tratados como entrada hostil: caminhos fora da pasta, links, bom
 
 | Ferramenta | Precisa de | Como |
 |---|---|---|
-| Reiniciar em sistema, recovery ou Download Mode | ADB autorizado | O serviço `reboot:`, que é documentado |
+| Reiniciar em Recovery, Download Mode ou sistema | ADB autorizado | O serviço `reboot:`, que é documentado |
+| Baixar o ADB | Internet e `curl` | Versão fixa do Google, conferida por SHA-256. Só quando você pede |
 | Atualizar as informações do aparelho | ADB autorizado | Propriedades do sistema, bateria e armazenamento |
 | Identificar no Download Mode | Acesso USB | Consulta que só lê, enviada apenas quando você pede |
 | Verificação do USB e do driver | Nada | Exame local. Nada é enviado ao aparelho |

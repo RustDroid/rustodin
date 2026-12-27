@@ -29,4 +29,4 @@ Another program that already uses the interface, such as a serial driver, can ke
 
 ## ADB
 
-`brew install android-platform-tools`, or Google's [platform tools](https://developer.android.com/tools/releases/platform-tools). It is needed only to read the model and to restart the device.
+The **Download ADB** button on the Device page, `brew install android-platform-tools`, or Google's [platform tools](https://developer.android.com/tools/releases/platform-tools). It is needed only to read the model and to restart the device.

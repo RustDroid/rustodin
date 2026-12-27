@@ -8,6 +8,8 @@ It offers functions that the original does not have, such as copying partitions 
 - Samsung does not sign it, so the original bootloader refuses it.
 - It requires an unlocked bootloader, and that has permanent consequences.
 
+Before the first flash of a recovery or vbmeta without Samsung's signature, Rustodin shows a warning, which you can hide. It comes back with **Settings > Show the hidden warnings again**.
+
 > [!NOTE]
 > Rustodin explains the subject and recognizes unsigned images. It does not unlock bootloaders and does not get around any protection.
 

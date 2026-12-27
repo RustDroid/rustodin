@@ -21,6 +21,8 @@ Every error in Rustodin has a code. Look for it in [ERRORS.md](../../ERRORS.md),
 | Problem | What to do |
 | :--- | :--- |
 | The window does not open on Linux | Run `rustodin` in a terminal and read the message. It needs OpenGL. In a virtual machine, turn on 3D acceleration, or try `LIBGL_ALWAYS_SOFTWARE=1 rustodin` |
+| The window is slow, black or does not open on Windows | Update the graphics driver. Rustodin draws with DirectX 12 and falls back to OpenGL. To try OpenGL first, set the variable `RUSTODIN_RENDERER` to `opengl` |
+| The window has a generic icon on Linux | Only with the AppImage on Wayland. Choose **Settings > Add to the menu** and open Rustodin again |
 | File dialogs do not open on Linux | Install `xdg-desktop-portal` and the one of your desktop. Dropping files on the window works without it |
 | Text is too small or too large | **Settings > Size**, or Ctrl and + or − |
 | Settings are damaged | Rustodin starts with the default ones and keeps the damaged file as `settings.damaged.json` |

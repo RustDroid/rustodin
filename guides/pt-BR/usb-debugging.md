@@ -16,7 +16,11 @@ A depuração USB permite que um computador aprovado por você converse com o An
 - Nas opções do desenvolvedor, use **Revogar autorizações de depuração USB** e tente de novo.
 - Confira se o cabo transmite dados. Muitos só carregam.
 
+## O programa ADB
+
 O Rustodin conversa com o servidor ADB, que faz parte do Android platform-tools. Ele só inicia o servidor quando você pede.
+
+Se o ADB não estiver no computador, use **Aparelho > Baixar ADB**. O Rustodin mostra a versão, o endereço no site do Google e os termos antes de baixar, e só usa o arquivo se ele for idêntico ao esperado. No Linux em ARM64, instale o pacote da distribuição.
 
 > [!TIP]
 > Desative a depuração USB quando terminar. Nunca aprove um computador que não é seu.

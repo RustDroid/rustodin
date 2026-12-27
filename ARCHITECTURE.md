@@ -6,9 +6,9 @@ Rustodin is a Cargo workspace. The desktop application and the command line are 
 
 1. **The engine decides, the interface shows.** Every safety rule is in a crate below the interface, so the command line cannot be used to skip one.
 2. **Unknown is not safe.** A check that could not run says so. It never counts as passed.
-3. **A write needs a token.** The protocol crate refuses to send an image without a `WriteAuthorization`. For a physical device, the only constructor requires three things: the experimental setting, an analysis that allows it, and a confirmation by the user for that very operation.
+3. **A write needs a token.** The protocol crate refuses to send an image without a `WriteAuthorization`. For a physical device, the only constructor requires three things: the experimental setting, an analysis that allows it, or an explicit acceptance in the one case described below, and a confirmation by the user for that very operation.
 4. **Firmware and devices are untrusted input.** Parsers have limits, never allocate from a length they read without checking it, and are fuzzed.
-5. **Nothing leaves the computer.** There is no network code except the client for the ADB server on `127.0.0.1`.
+5. **Nothing leaves the computer.** The only network code is the client for the ADB server on `127.0.0.1`. When the user asks for ADB, `curl` downloads one fixed file from Google, and nothing is sent.
 
 ## Crates
 
@@ -22,7 +22,7 @@ Rustodin is a Cargo workspace. The desktop application and the command line are 
 | `rustodin-logging` | Structured log, filters, export, session files | core, diagnostics |
 | `rustodin-validator` | Compatibility engine | core, diagnostics, firmware, pit |
 | `rustodin-usb` | Detection, bulk transport, serial transport on Windows | core, diagnostics, protocol |
-| `rustodin-adb` | Client for the local ADB server | core, diagnostics |
+| `rustodin-adb` | Client for the local ADB server, and the download of ADB on request | core, diagnostics |
 | `rustodin-flash` | Flash plan, transfer, speed and time estimate | core, diagnostics, firmware, pit, protocol, validator |
 | `rustodin-simulator` | A simulated device that speaks the protocol, and sample firmware | core, firmware, pit, protocol |
 | `rustodin-storage` | Settings, history, library, device lock | core, diagnostics, firmware |
@@ -82,13 +82,28 @@ While the state is `Flashing` or `Verifying`, the window refuses to close, there
 6. The device confirms each sequence. Any failure ends the operation. A failed write is never repeated automatically, because the state of the partition is unknown at that point.
 7. The session closes. The device restarts only after a success, and only if the user asked for it.
 
+## The one exception to a blocked flash
+
+An official firmware that is only *not recognized* as being for the device can be accepted by the user. `Report::unrecognized` in the validator decides when, and `App::flash` checks it again. All of this must be true:
+
+- every package has a verified MD5 and a Samsung version;
+- the images that start the device have Samsung's signer block, and none is missing it;
+- the only checks that failed are the model, or a bootloader revision that is unknown.
+
+A damaged file, an older bootloader, a wrong slot or an image without a partition is never accepted. The command line does not offer the exception at all.
+
+## Threads
+
+The window draws and nothing else. One thread runs the application, one looks for devices once a second, and long reads have their own. The search stops while an operation runs. A click never waits for it.
+
 ## Why these dependencies
 
 | Choice | Reason | Rejected |
 | :--- | :--- | :--- |
-| egui / eframe with OpenGL | Native window, one binary, accessibility tree, and the real interface can be tested and photographed without a screen | Slint: its licence options would constrain a project whose licence is still open. Iced: a close alternative; the test harness of egui, which drives and photographs the real window in CI, decided it. |
+| egui / eframe, with DirectX 12 on Windows and OpenGL elsewhere | On Windows, OpenGL depends on the graphics driver and may be slow or missing. Native window, one binary, accessibility tree, and the real interface can be tested and photographed without a screen | Slint: its licence options would constrain a project whose licence is still open. Iced: a close alternative; the test harness of egui, which drives and photographs the real window in CI, decided it. |
 | nusb | Pure Rust USB access, no C library to ship | rusb: needs libusb on every system |
 | serialport, Windows only | Samsung's Windows driver exposes a COM port, not the raw interface | Replacing the driver with WinUSB for the user |
+| `curl` of the system for the one download | Windows, macOS and nearly every Linux have it | A TLS library in the program, for a single file |
 | Own ADB client | A few hundred lines that talk to the local server over TCP | Running `adb` and reading its text |
 | JSON files | Settings, library and history are small and readable | SQLite: a C library for a few hundred records |
 | Own log | Each line needs a translation key, an operation, an error code and a device, and is filtered live | `tracing`: another layer would still be needed for all of that |

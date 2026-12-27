@@ -14,4 +14,15 @@ O firmware foi feito para outro aparelho. O Rustodin bloqueia, porque o bootload
 
 Nesses casos, confie no que o Download Mode mostra e procure um técnico se ele não bater com a etiqueta.
 
-Não existe opção para ignorar essa verificação.
+## Se você tem certeza de que o firmware serve
+
+O Rustodin oferece **Gravar mesmo assim** só quando o firmware parece oficial e está íntegro:
+
+- todos os pacotes têm o MD5 conferido e a versão da Samsung no nome;
+- as imagens de inicialização têm o bloco de assinatura da Samsung;
+- o modelo ou a revisão do bootloader é o único problema.
+
+Nesse caso ele mostra os riscos e pede várias confirmações. Um arquivo danificado, um bootloader mais antigo ou uma imagem sem partição continuam bloqueados, sem exceção.
+
+> [!CAUTION]
+> O firmware de outro modelo pode fazer o aparelho nunca mais ligar. O Rustodin não confere a assinatura da Samsung. Quem decide é o bootloader do aparelho.

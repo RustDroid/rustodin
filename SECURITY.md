@@ -26,7 +26,7 @@ Only the most recent version gets fixes. There is no stable release yet.
 
 ## What Rustodin does to protect you
 
-- No network access, except to the ADB server on this computer. No telemetry and no automatic updates.
+- No network access, except to the ADB server on this computer and, only when you ask for it, the download of ADB from Google. The version and its SHA-256 are fixed in the program, and any other file is refused. No telemetry and no automatic updates.
 - No administrator rights. On Linux, a udev rule gives access to the device.
 - Firmware is untrusted input: limits on sizes and counts, no paths outside the destination, no links, and fuzz tests for the parsers.
 - Serial numbers, IMEIs, MAC addresses, e-mail addresses and the name of the home folder are removed from logs and reports.

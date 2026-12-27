@@ -30,6 +30,12 @@ Press reports from 2026 say that Samsung restricted Download Mode on recent mode
 
 On such a device, Rustodin can do no more than the device allows, and will not try to go around it.
 
+## Known models
+
+Rustodin has a list of 3,275 Samsung model numbers with their names, made by [`scripts/models.py`](scripts/models.py) from the [list Google publishes](https://support.google.com/googleplay/answer/1727131) of devices with Google Play. It covers phones, tablets, watches and the older `GT`, `SCH`, `SGH`, `SPH` and Japanese numbers.
+
+The list only gives names to numbers. A model outside it, because it is newer or was never sold with Google Play, is accepted and analyzed the same way. **Being in the list says nothing about flashing it.**
+
 ## How the analysis decides
 
 Each check has one of four results: passed, attention, failed or unknown. The verdict comes from all of them together:
@@ -40,6 +46,10 @@ Each check has one of four results: passed, attention, failed or unknown. The ve
 | ⚪ Not verified | A critical check is unknown | Blocked for physical devices |
 | 🟡 Attention | A check needs the user's judgement | Allowed after confirmation |
 | 🟢 Compatible | Every critical check passed | Allowed after confirmation |
+
+Official firmware that is intact and blocked only because it was not recognized as being for the device can be accepted, after several warnings. [How that is decided](ARCHITECTURE.md#the-one-exception-to-a-blocked-flash).
+
+A recovery or vbmeta image on its own names no model, so that check asks for attention and does not block. If the device reports a locked bootloader, an image without Samsung's signature is still blocked, because the device would refuse it.
 
 No verdict means "safe". 🟢 says that no known incompatibility was found.
 

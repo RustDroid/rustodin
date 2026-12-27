@@ -16,7 +16,11 @@ USB debugging lets a computer you approve talk to Android. Rustodin uses it to i
 - In Developer options, use **Revoke USB debugging authorizations** and try again.
 - Check that the cable carries data. Many only charge.
 
+## The ADB program
+
 Rustodin talks to the ADB server that is part of Android platform-tools. It starts the server only when you ask for it.
+
+If ADB is not on the computer, use **Device > Download ADB**. Rustodin shows the version, the address at Google and the terms before downloading, and uses the file only if it is identical to the expected one. On Linux with ARM64, install the package of the distribution.
 
 > [!TIP]
 > Turn USB debugging off again when you finish. Never approve a computer you do not control.

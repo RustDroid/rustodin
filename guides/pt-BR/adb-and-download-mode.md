@@ -22,6 +22,6 @@ flowchart LR
 
 1. Ative a [depuração USB](usb-debugging.md) e conecte o aparelho.
 2. Espere as informações do aparelho aparecerem.
-3. Use **Aparelho > Reiniciar em Download Mode**.
+3. Use **Aparelho > Reiniciar > Download Mode**.
 
 O Rustodin guarda o que aprendeu e marca a informação como lembrada, porque não tem como provar que o mesmo aparelho voltou.
