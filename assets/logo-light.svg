@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="t d">
+  <title id="t">Rustodin</title>
+  <desc id="d">A front-facing Norse helm. One eye glows; a lightning bolt replaces the other, and circuit traces run across the dome.</desc>
+  <defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="42" y1="10" x2="214" y2="246"><stop stop-color="#1B2230"/><stop offset="1" stop-color="#0D1117"/></linearGradient></defs>
+  <mask id="m-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
+    <path d="M128 8C82 22 47 58 44 110H212C209 58 174 22 128 8ZM36 119H220V140L212 190L170 248L150 166H143L129 238L115 184L102 190L86 248L44 190L36 140Z" fill="#fff"/>
+    <path d="M58 138L114 150L107 176L76 172Z" fill="#000"/>
+    <path d="M208 40H240V118H190Z" fill="#000"/>
+    <path d="M194 34L142 134H170L150 232L222 112H190L218 34Z" fill="#000" stroke="#000" stroke-width="15" stroke-linejoin="miter"/>
+    <g fill="none" stroke="#000" stroke-width="5.500"><path d="M64 112V94L78 80V72"/><path d="M88 112V88L108 68V52"/><path d="M112 112V96"/></g><g fill="#000"><circle cx="78" cy="68" r="7.500"/><circle cx="108" cy="47" r="7.500"/><circle cx="112" cy="91" r="7.500"/></g>
+  </mask>
+  <path d="M128 8C82 22 47 58 44 110H212C209 58 174 22 128 8ZM36 119H220V140L212 190L170 248L150 166H143L129 238L115 184L102 190L86 248L44 190L36 140Z" fill="url(#g)" mask="url(#m-cut)"/>
+  <path class="eye" d="M70 146.500L104 153.800L100.500 167.800L81 165.300Z" fill="#0284C7"/>
+  <path class="bolt" d="M194 34L142 134H170L150 232L222 112H190L218 34Z" fill="#F74C00"/>
+</svg>

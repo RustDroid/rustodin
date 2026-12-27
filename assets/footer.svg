@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 170" width="1280" height="170" role="img" aria-labelledby="t d">
+  <title id="t">Rustodin</title>
+  <desc id="d">The Rustodin helm and wordmark between two circuit traces.</desc>
+  <style>
+    .pulse{stroke-dasharray:46 1400;stroke-dashoffset:46;animation:run 7s linear infinite}
+    .b{animation-delay:-2.4s;animation-duration:9s}.c{animation-delay:-5s;animation-duration:8s}
+    .halo{animation:breathe 5s ease-in-out infinite}
+    @keyframes run{to{stroke-dashoffset:-1400}}
+    @keyframes breathe{50%{opacity:.45}}
+    @media (prefers-reduced-motion:reduce){.pulse,.halo{animation:none}}
+  </style>
+  <defs>
+    <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="42" y1="10" x2="214" y2="246"><stop stop-color="#A78BFA"/><stop offset="1" stop-color="#6D3FE0"/></linearGradient>
+    <linearGradient id="w" gradientUnits="userSpaceOnUse" x1="290" y1="0" x2="530" y2="80"><stop stop-color="#8B5CF6"/><stop offset="1" stop-color="#38BDF8"/></linearGradient>
+    <linearGradient id="l" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="560" y2="0"><stop stop-color="#3B4657" stop-opacity="0"/><stop offset="1" stop-color="#3B4657"/></linearGradient>
+    <linearGradient id="r" gradientUnits="userSpaceOnUse" x1="720" y1="0" x2="1280" y2="0"><stop stop-color="#3B4657"/><stop offset="1" stop-color="#3B4657" stop-opacity="0"/></linearGradient>
+  </defs>
+  <g fill="none" stroke-width="2">
+    <path d="M0 64H420L444 88H527.9" stroke="url(#l)"/><path d="M0 112H380L404 88" stroke="url(#l)"/>
+    <path d="M1280 64H860L836 88H752.1" stroke="url(#r)"/><path d="M1280 112H900L876 88" stroke="url(#r)"/>
+    <path class="pulse" d="M0 64H420L444 88H527.9" stroke="#8B5CF6" stroke-linecap="round"/>
+    <path class="pulse b" d="M1280 64H860L836 88H752.1" stroke="#38BDF8" stroke-linecap="round"/>
+  </g>
+  <g fill="#F74C00"><circle cx="527.9" cy="88" r="4"/><circle cx="752.1" cy="88" r="4"/></g>
+  <g transform="translate(601 8) scale(.305)"><mask id="f-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
+    <path d="M128 8C82 22 47 58 44 110H212C209 58 174 22 128 8ZM36 119H220V140L212 190L170 248L150 166H143L129 238L115 184L102 190L86 248L44 190L36 140Z" fill="#fff"/>
+    <path d="M58 138L114 150L107 176L76 172Z" fill="#000"/>
+    <path d="M208 40H240V118H190Z" fill="#000"/>
+    <path d="M194 34L142 134H170L150 232L222 112H190L218 34Z" fill="#000" stroke="#000" stroke-width="15" stroke-linejoin="miter"/>
+    <g fill="none" stroke="#000" stroke-width="5.500"><path d="M64 112V94L78 80V72"/><path d="M88 112V88L108 68V52"/><path d="M112 112V96"/></g><g fill="#000"><circle cx="78" cy="68" r="7.500"/><circle cx="108" cy="47" r="7.500"/><circle cx="112" cy="91" r="7.500"/></g>
+  </mask>
+  <path d="M128 8C82 22 47 58 44 110H212C209 58 174 22 128 8ZM36 119H220V140L212 190L170 248L150 166H143L129 238L115 184L102 190L86 248L44 190L36 140Z" fill="url(#g)" mask="url(#f-cut)"/>
+  <path class="eye" d="M70 146.500L104 153.800L100.500 167.800L81 165.300Z" fill="#38BDF8"/>
+  <path class="bolt" d="M194 34L142 134H170L150 232L222 112H190L218 34Z" fill="#F74C00"/></g>
+  <g transform="translate(549.9 112) scale(0.34)"><g fill="none" stroke-width="12" stroke-linejoin="miter" stroke-miterlimit="3"><g stroke="#F0F6FC"><path d="M6 80V6H38L48 16V34L38 44H6"/><path d="M26 44L50 80"/></g><g stroke="#F0F6FC"><path d="M78 0V64L88 74H112L122 64V0"/></g><g stroke="#F0F6FC"><path d="M194 6H162L152 16V30L162 40H184L194 50V64L184 74H150"/></g><g stroke="#F0F6FC"><path d="M218 6H274"/><path d="M246 6V80"/></g><g stroke="url(#w)"><path d="M322 6L346 26V54L322 74L298 54V26Z"/></g><g stroke="url(#w)"><path d="M376 6H402L420 24V56L402 74H376Z"/></g><g stroke="url(#w)"><path d="M450 0V80"/></g><g stroke="url(#w)"><path d="M480 80V5L524 75V0"/></g></g></g>
+</svg>

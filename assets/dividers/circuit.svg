@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 20" width="1280" height="20" role="img" aria-labelledby="t d">
+  <title id="t">Divider</title>
+  <desc id="d">A thin circuit trace.</desc>
+  <defs>
+    <linearGradient id="a" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="600" y2="0"><stop stop-color="#8B5CF6" stop-opacity="0"/><stop offset="1" stop-color="#8B5CF6"/></linearGradient>
+    <linearGradient id="z" gradientUnits="userSpaceOnUse" x1="680" y1="0" x2="1280" y2="0"><stop stop-color="#38BDF8"/><stop offset="1" stop-color="#38BDF8" stop-opacity="0"/></linearGradient>
+  </defs>
+  <g fill="none" stroke-width="1.500"><path d="M0 14H560L568 6H618" stroke="url(#a)"/><path d="M1280 14H720L712 6H662" stroke="url(#z)"/></g>
+  <path d="M645 0L632 11H639.500L635 20L648 8H640.500L650 0Z" fill="#F74C00"/>
+</svg>
