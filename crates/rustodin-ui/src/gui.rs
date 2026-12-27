@@ -18,6 +18,7 @@ use rustodin_validator::Verdict;
 use crate::desktop::{EntryState, MenuEntry};
 use crate::dialogs::Dialog;
 use crate::files::{FileDialogs, Purpose};
+use crate::screen;
 use crate::tasks::{AdbTask, HashTask, notify};
 use crate::theme;
 use crate::views::{DevicePanel, FirmwarePanel, GuidePanel, LogPanel};
@@ -68,6 +69,8 @@ pub struct Rustodin {
     pub(crate) menu: Option<(MenuEntry, EntryState)>,
     pub(crate) logo: Option<egui::TextureHandle>,
     worker_stopped: bool,
+    /// The window was checked against the size of the screen.
+    placed: bool,
 }
 
 impl std::fmt::Debug for Rustodin {
@@ -180,6 +183,7 @@ impl Rustodin {
             menu: None,
             logo,
             worker_stopped: false,
+            placed: false,
         };
         window.find_adb();
         window
@@ -529,6 +533,9 @@ impl Rustodin {
 
 impl eframe::App for Rustodin {
     fn logic(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
+        if cfg!(windows) && !self.placed {
+            self.placed = screen::fit_window(ctx);
+        }
         self.receive(ctx);
         self.close_requested(ctx);
         if !self.state().is_critical() {

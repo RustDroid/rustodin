@@ -8,6 +8,7 @@ mod desktop;
 mod dialogs;
 mod files;
 mod gui;
+mod screen;
 mod tasks;
 mod theme;
 mod views;

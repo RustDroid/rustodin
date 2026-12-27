@@ -32,3 +32,4 @@ First development version. Nothing was tested on a physical device.
 - Windows draws with DirectX 12 and falls back to OpenGL. Before, Rustodin did not open without an OpenGL 2.0 driver.
 - The search for devices has its own thread, so a click never waits for it.
 - The library draws only the files in view.
+- On Windows, the first window fits small screens, with the Start button in view.
