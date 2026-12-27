@@ -1,0 +1,603 @@
+use std::fmt;
+use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Instant;
+
+use rustodin_adb::{Client, RebootTarget};
+use rustodin_core::{
+    AppState, Confidence, ConnectionMode, DeviceFact, DeviceProfile, ModelNumber, Source, StateMachine,
+};
+use rustodin_diagnostics::{Coded, DeviceCondition, Diagnosis, ErrorCode, Severity, Stage};
+use rustodin_firmware::{FirmwareSet, Integrity};
+use rustodin_logging::{Level, LogHub, Module, RecordBuilder};
+use rustodin_pit::Pit;
+use rustodin_protocol::{Direction, Link, Session, TraceEvent, Traced, Transport};
+use rustodin_simulator::{Scenario, SimulatedDevice};
+use rustodin_storage::{Library, Settings, Storage};
+use rustodin_usb::Stability;
+use rustodin_validator::{Context, DeviceIdentity, Report, Verdict, evaluate};
+
+use crate::device::Presence;
+use crate::{Event, Found, Snapshot};
+
+pub(crate) type Sink = Box<dyn FnMut(Event) + Send>;
+
+/// The application. Every method runs to completion on the calling thread.
+pub struct App {
+    pub(crate) log: LogHub,
+    pub(crate) storage: Storage,
+    pub(crate) settings: Settings,
+    pub(crate) library: Library,
+    pub(crate) machine: StateMachine,
+    pub(crate) firmware: Arc<FirmwareSet>,
+    pub(crate) report: Option<Arc<Report>>,
+    pub(crate) device: Option<Arc<DeviceProfile>>,
+    pub(crate) identity: DeviceIdentity,
+    pub(crate) session: Option<Session>,
+    pub(crate) device_pit: Option<Arc<Pit>>,
+    pub(crate) device_pit_raw: Option<Arc<Vec<u8>>>,
+    pub(crate) simulator: Option<(Scenario, SimulatedDevice)>,
+    pub(crate) rehearsed: bool,
+    pub(crate) cancel: Arc<AtomicBool>,
+    presence: Presence,
+    /// The last device identified over ADB, kept for the restart into
+    /// Download Mode, where the model is usually not reported.
+    remembered: Option<DeviceProfile>,
+    expecting_restart: bool,
+    adb: Client,
+    stability: Stability,
+    last_problem: Option<Arc<Diagnosis>>,
+    sink: Sink,
+}
+
+impl fmt::Debug for App {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("App").field("state", &self.machine.state()).finish_non_exhaustive()
+    }
+}
+
+impl App {
+    #[must_use]
+    pub fn new(storage: Storage, log: LogHub, sink: Sink) -> Self {
+        let (settings, settings_error) = storage.settings();
+        let (library, library_error) = storage.library();
+        let mut app = Self {
+            log,
+            storage,
+            settings,
+            library,
+            machine: StateMachine::new(),
+            firmware: Arc::default(),
+            report: None,
+            device: None,
+            identity: DeviceIdentity::Reported,
+            session: None,
+            device_pit: None,
+            device_pit_raw: None,
+            simulator: None,
+            rehearsed: false,
+            cancel: Arc::default(),
+            presence: Presence::Nothing,
+            remembered: None,
+            expecting_restart: false,
+            adb: Client::default(),
+            stability: Stability::default(),
+            last_problem: None,
+            sink,
+        };
+        app.log.set_trace(app.settings.technical_log);
+        for error in [settings_error, library_error].into_iter().flatten() {
+            app.problem(Diagnosis::of(&error, Stage::Startup));
+        }
+        app
+    }
+
+    /// Uses another ADB server. For tests.
+    #[must_use]
+    pub const fn with_adb(mut self, client: Client) -> Self {
+        self.adb = client;
+        self
+    }
+
+    #[must_use]
+    pub const fn log(&self) -> &LogHub {
+        &self.log
+    }
+
+    #[must_use]
+    pub const fn settings(&self) -> &Settings {
+        &self.settings
+    }
+
+    #[must_use]
+    pub const fn library(&self) -> &Library {
+        &self.library
+    }
+
+    #[must_use]
+    pub const fn storage(&self) -> &Storage {
+        &self.storage
+    }
+
+    #[must_use]
+    pub const fn adb(&self) -> Client {
+        self.adb
+    }
+
+    #[must_use]
+    pub const fn state(&self) -> AppState {
+        self.machine.state()
+    }
+
+    /// Setting this stops reading and checking files. A write is never stopped.
+    #[must_use]
+    pub fn cancel_flag(&self) -> Arc<AtomicBool> {
+        Arc::clone(&self.cancel)
+    }
+
+    pub fn update_settings(&mut self, settings: Settings) {
+        self.log.set_trace(settings.technical_log);
+        self.settings = settings;
+        if let Err(error) = self.storage.save_settings(&self.settings) {
+            self.problem(Diagnosis::of(&error, Stage::Settings));
+        }
+    }
+
+    #[must_use]
+    pub fn snapshot(&self) -> Snapshot {
+        let mut stability = self.stability.clone();
+        Snapshot {
+            state: self.machine.state(),
+            device: self.device.clone(),
+            identity: self.identity,
+            port: self.simulator.as_ref().map(|_| "SIM".to_owned()).or_else(|| self.presence.port()),
+            simulator: self.simulator.as_ref().map(|(scenario, _)| *scenario),
+            session_open: self.session.is_some(),
+            firmware: Arc::clone(&self.firmware),
+            report: self.report.clone(),
+            device_pit: self.device_pit.clone(),
+            device_pit_raw: self.device_pit_raw.clone(),
+            last_problem: self.last_problem.clone(),
+            unstable_usb: stability.is_unstable(Instant::now()),
+            rehearsed: self.rehearsed,
+        }
+    }
+
+    pub(crate) fn emit(&mut self, event: Event) {
+        (self.sink)(event);
+    }
+
+    pub(crate) fn publish(&mut self) {
+        let snapshot = Arc::new(self.snapshot());
+        self.emit(Event::Changed(snapshot));
+    }
+
+    pub(crate) fn info(&self, module: Module, key: &str) -> RecordBuilder {
+        RecordBuilder::new(Level::Info, module, key)
+    }
+
+    /// Logs and shows a failure.
+    pub(crate) fn problem(&mut self, diagnosis: Diagnosis) {
+        let level = match diagnosis.code.severity() {
+            Severity::Warning => Level::Warning,
+            Severity::Error => Level::Error,
+            Severity::Critical => Level::Critical,
+        };
+        let name = diagnosis.code.text(self.settings.lang()).name;
+        self.log.write(
+            RecordBuilder::new(level, Module::App, name)
+                .stage(diagnosis.stage)
+                .code(diagnosis.code)
+                .details(diagnosis.original.clone()),
+        );
+        self.last_problem = Some(Arc::new(diagnosis.clone()));
+        self.emit(Event::Problem(diagnosis));
+    }
+
+    /// Moves the state machine. A refused step becomes a visible problem.
+    pub(crate) fn go(&mut self, state: AppState) -> bool {
+        if self.machine.state() == state {
+            return true;
+        }
+        match self.machine.go(state) {
+            Ok(transition) => {
+                self.log.write(
+                    RecordBuilder::new(Level::Debug, Module::App, "log.state")
+                        .arg("from", format!("{:?}", transition.from))
+                        .arg("to", format!("{:?}", transition.to)),
+                );
+                self.publish();
+                true
+            }
+            Err(error) => {
+                self.problem(Diagnosis::of(&error, Stage::Startup));
+                false
+            }
+        }
+    }
+
+    /// The state to return to when nothing is running.
+    pub(crate) fn settle(&mut self) {
+        let checked =
+            self.firmware.packages().all(|(_, p)| p.integrity != Integrity::NotChecked);
+        let ready = checked && self.report.as_ref().is_some_and(|r| r.verdict != Verdict::Incompatible);
+        let connected = self.device.is_some();
+        let target = match self.machine.state() {
+            state if state.is_critical() => return,
+            // Validation is the only way into Ready.
+            AppState::Validating | AppState::Simulating if ready => AppState::Ready,
+            AppState::Ready if ready => AppState::Ready,
+            _ if connected => AppState::Connected,
+            _ => AppState::Disconnected,
+        };
+        if self.machine.state().can_become(target) || self.machine.state() == target {
+            self.go(target);
+        }
+        self.publish();
+    }
+
+    /// Starting something new acknowledges a failed write.
+    pub(crate) fn acknowledge(&mut self) {
+        if self.machine.state() == AppState::RecoveryRequired {
+            self.settle();
+        }
+    }
+
+    // ---- device ----------------------------------------------------------
+
+    /// Reacts to what [`crate::scan_devices`] saw. Does nothing while an
+    /// operation runs or the simulator is on.
+    pub fn observe(&mut self, found: &Found) {
+        if self.simulator.is_some() || self.machine.state().is_busy() {
+            return;
+        }
+        let presence = found.presence();
+        if presence == self.presence {
+            return;
+        }
+        let had_device = self.presence != Presence::Nothing;
+        self.presence = presence.clone();
+        self.close_session();
+        self.rehearsed = false;
+        if presence == Presence::Nothing {
+            if had_device && !self.expecting_restart {
+                self.stability.dropped(Instant::now());
+            }
+            self.device = None;
+            self.log.write(self.info(Module::Usb, "log.device_gone"));
+            self.reevaluate();
+            self.settle();
+            if self.stability.is_unstable(Instant::now()) {
+                self.problem(Diagnosis::new(ErrorCode::UsbUnstable, Stage::Detection, "repeated disconnections"));
+            }
+            return;
+        }
+        if let Some(code) = presence.problem() {
+            self.device = None;
+            self.problem(Diagnosis::new(code, Stage::Detection, "several devices in Download Mode"));
+            self.settle();
+            return;
+        }
+        self.expecting_restart = false;
+        self.identify(&presence);
+    }
+
+    fn identify(&mut self, presence: &Presence) {
+        let Some(mut profile) = presence.basic_profile() else { return };
+        self.log.write(
+            self.info(Module::Usb, "log.device_found")
+                .arg("port", presence.port().unwrap_or_default())
+                .arg("mode", self.settings.lang().t(profile.mode.key())),
+        );
+        self.device = Some(Arc::new(profile.clone()));
+        if self.machine.state() == AppState::Disconnected {
+            self.go(AppState::Connected);
+        }
+        self.identity = DeviceIdentity::Reported;
+        match presence {
+            Presence::Adb(adb, _) => {
+                self.log.hide(&adb.serial);
+                match self.adb.identify(adb) {
+                    Ok(full) => {
+                        for (fact, value) in full.facts {
+                            profile.set(fact, value.value, value.source, value.confidence);
+                        }
+                        self.remembered = Some(profile.clone());
+                    }
+                    Err(error) => self.problem(Diagnosis::of(&error, Stage::Identification)),
+                }
+            }
+            Presence::Download(_) => {
+                if let Some(known) = &self.remembered {
+                    // Battery and similar readings are old by now.
+                    for (fact, value) in &known.facts {
+                        if !matches!(fact, DeviceFact::BatteryLevel | DeviceFact::BatteryTemperature | DeviceFact::UsbSpeed) {
+                            profile.set(*fact, value.value.clone(), value.source, Confidence::Medium);
+                        }
+                    }
+                    self.identity = DeviceIdentity::CarriedOver;
+                }
+            }
+            _ => {}
+        }
+        self.set_device(profile);
+    }
+
+    fn set_device(&mut self, profile: DeviceProfile) {
+        if let Some(serial) = profile.text(DeviceFact::Serial) {
+            self.log.hide(serial);
+        }
+        let model = profile.model().map(|m| m.as_str().to_owned());
+        if let Some(model) = &model {
+            self.log.write(self.info(Module::App, "log.model").arg("model", model));
+        }
+        self.log.set_device(model);
+        self.device = Some(Arc::new(profile));
+        self.reevaluate();
+        self.settle();
+    }
+
+    /// Records the model the user typed. It never replaces a reported one.
+    pub fn set_manual_model(&mut self, text: &str) -> bool {
+        let Some(model) = ModelNumber::parse(text) else { return false };
+        let mut profile = self.device.as_deref().cloned().unwrap_or_default();
+        if profile.model().is_some() && self.identity == DeviceIdentity::Reported {
+            return false;
+        }
+        profile.facts.remove(&DeviceFact::Model);
+        profile.set(DeviceFact::Model, model.as_str(), Source::VersionString, Confidence::Low);
+        self.identity = DeviceIdentity::Manual;
+        self.set_device(profile);
+        true
+    }
+
+    /// Restarts a running device through ADB.
+    pub fn reboot(&mut self, target: RebootTarget) {
+        let Presence::Adb(device, _) = self.presence.clone() else {
+            let condition = DeviceCondition::NotContacted;
+            self.problem(
+                Diagnosis::new(ErrorCode::AdbCommand, Stage::Tools, "no authorized ADB device").on_device(condition),
+            );
+            return;
+        };
+        match self.adb.reboot(&device.serial, target) {
+            Ok(()) => {
+                self.expecting_restart = true;
+                self.log.write(self.info(Module::Adb, "log.reboot").arg("target", format!("{target:?}")));
+            }
+            Err(error) => self.problem(Diagnosis::of(&error, Stage::Tools)),
+        }
+    }
+
+    /// Starts the ADB server with the `adb` found on this computer.
+    pub fn start_adb(&mut self) {
+        let result = rustodin_adb::find_program()
+            .ok_or(rustodin_adb::AdbError::NotInstalled)
+            .and_then(|program| rustodin_adb::start_server(&program));
+        match result {
+            Ok(()) => self.log.write(self.info(Module::Adb, "log.adb_started")),
+            Err(error) => self.problem(Diagnosis::of(&error, Stage::Tools)),
+        }
+    }
+
+    /// Forgets everything known about the connection, so that the next scan
+    /// identifies the device again.
+    pub fn refresh(&mut self) {
+        if self.machine.state().is_busy() || self.simulator.is_some() {
+            return;
+        }
+        self.close_session();
+        self.presence = Presence::Nothing;
+        self.device = None;
+        self.settle();
+    }
+
+    // ---- simulator -------------------------------------------------------
+
+    /// Replaces the physical device with the simulated one.
+    pub fn enter_simulator(&mut self, scenario: Scenario, device: SimulatedDevice) {
+        if self.machine.state().is_busy() {
+            return;
+        }
+        self.close_session();
+        self.simulator = Some((scenario, device));
+        self.identity = DeviceIdentity::Reported;
+        self.log.write(
+            RecordBuilder::new(Level::Warning, Module::App, "log.simulator_on")
+                .arg("scenario", self.settings.lang().t(scenario.key())),
+        );
+        if self.machine.state() == AppState::Disconnected {
+            self.device = Some(Arc::default());
+            self.go(AppState::Connected);
+        }
+        self.set_device(rustodin_simulator::profile(scenario));
+    }
+
+    pub fn leave_simulator(&mut self) {
+        if self.machine.state().is_busy() || self.simulator.take().is_none() {
+            return;
+        }
+        self.close_session();
+        self.presence = Presence::Nothing;
+        self.device = None;
+        self.log.set_device(None);
+        self.log.write(self.info(Module::App, "log.simulator_off"));
+        self.reevaluate();
+        self.settle();
+    }
+
+    // ---- session ---------------------------------------------------------
+
+    pub(crate) fn close_session(&mut self) {
+        self.session = None;
+        self.device_pit = None;
+        self.device_pit_raw = None;
+        self.rehearsed = false;
+    }
+
+    fn transport(&self) -> Result<Box<dyn Transport>, Diagnosis> {
+        if let Some((_, device)) = &self.simulator {
+            return Ok(Box::new(device.connect()));
+        }
+        let Presence::Download(usb) = &self.presence else {
+            return Err(Diagnosis::new(ErrorCode::DevMode, Stage::Connection, "no device in Download Mode"));
+        };
+        rustodin_usb::open(usb).map_err(|e| Diagnosis::of(&e, Stage::Connection))
+    }
+
+    fn traced(&self) -> Result<Box<dyn Transport>, Diagnosis> {
+        let log = self.log.clone();
+        Ok(Box::new(Traced::new(self.transport()?, move |event: TraceEvent| {
+            let key = match event.direction {
+                Direction::Sent => "log.sent",
+                Direction::Received => "log.received",
+            };
+            log.write(
+                RecordBuilder::new(Level::Trace, Module::Protocol, key)
+                    .arg("bytes", event.len)
+                    .details(format!("{:02x?}", event.head)),
+            );
+        })))
+    }
+
+    /// Asks a device in Download Mode to describe itself. Runs only when the
+    /// user requests it and before a session is open.
+    pub fn query_download_info(&mut self) {
+        if self.session.is_some() {
+            self.problem(Diagnosis::new(ErrorCode::SysState, Stage::Tools, "a session is already open"));
+            return;
+        }
+        let answer = self.traced().and_then(|transport| {
+            Link::new(transport).device_info().map_err(|e| {
+                Diagnosis::of(&e, Stage::Identification).on_device(DeviceCondition::OnlyRead)
+            })
+        });
+        let info = match answer {
+            Ok(info) => info,
+            Err(diagnosis) => return self.problem(diagnosis),
+        };
+        for key in rustodin_protocol::DownloadInfo::PERSONAL {
+            if let Some(value) = info.get(key) {
+                self.log.hide(value);
+            }
+        }
+        let mut profile = self.device.as_deref().cloned().unwrap_or_default();
+        let facts = [
+            ("MODEL", DeviceFact::Model),
+            ("VER", DeviceFact::Bootloader),
+            ("SALES", DeviceFact::Csc),
+        ];
+        for (key, fact) in facts {
+            if let Some(value) = info.get(key) {
+                profile.facts.remove(&fact);
+                profile.set(fact, value, Source::DownloadMode, Confidence::High);
+            }
+        }
+        if let Some(version) = profile.bootloader() {
+            let revision = version.bootloader.to_string();
+            profile.facts.remove(&DeviceFact::BootloaderRevision);
+            profile.set(DeviceFact::BootloaderRevision, revision, Source::VersionString, Confidence::Medium);
+        }
+        if info.get("MODEL").is_some() {
+            self.identity = DeviceIdentity::Reported;
+        }
+        self.set_device(profile);
+    }
+
+    /// Opens a session, if none is open, and reads the partition table.
+    pub fn read_pit(&mut self) -> bool {
+        match self.ensure_pit() {
+            Ok(()) => {
+                self.reevaluate();
+                self.settle();
+                true
+            }
+            Err(diagnosis) => {
+                self.close_session();
+                self.problem(diagnosis);
+                self.publish();
+                false
+            }
+        }
+    }
+
+    pub(crate) fn ensure_pit(&mut self) -> Result<(), Diagnosis> {
+        if self.session.is_some() && self.device_pit.is_some() {
+            return Ok(());
+        }
+        let at = |stage| {
+            move |e: rustodin_protocol::ProtocolError| {
+                Diagnosis::of(&e, stage).on_device(DeviceCondition::OnlyRead)
+            }
+        };
+        let mut session = match self.session.take() {
+            Some(session) => session,
+            None => {
+                self.log.write(self.info(Module::Protocol, "log.connecting").stage(Stage::Connection));
+                Link::new(self.traced()?).begin().map_err(at(Stage::Connection))?
+            }
+        };
+        let capabilities = session.capabilities();
+        self.log.write(
+            RecordBuilder::new(Level::Debug, Module::Protocol, "log.session")
+                .arg("version", capabilities.protocol_version())
+                .arg("part", capabilities.part_len)
+                .details(format!("{:#010x}", capabilities.raw)),
+        );
+        let (pit, raw) = session.read_pit().map_err(at(Stage::PitRead))?;
+        self.log.write(
+            RecordBuilder::new(Level::Success, Module::Protocol, "log.pit_read")
+                .stage(Stage::PitRead)
+                .arg("count", pit.entries.len()),
+        );
+        self.session = Some(session);
+        self.device_pit = Some(Arc::new(pit));
+        self.device_pit_raw = Some(Arc::new(raw));
+        Ok(())
+    }
+
+    /// Saves the partition table exactly as received.
+    pub fn save_pit(&mut self, path: &Path) {
+        let Some(raw) = self.device_pit_raw.clone() else { return };
+        match std::fs::write(path, raw.as_slice()) {
+            Ok(()) => self.log.write(self.info(Module::Storage, "log.saved").arg("file", path.display())),
+            Err(error) => {
+                self.problem(Diagnosis::new(ErrorCode::IoWrite, Stage::Tools, error.to_string()));
+            }
+        }
+    }
+
+    // ---- compatibility ---------------------------------------------------
+
+    /// Recomputes the report from what is known now.
+    pub(crate) fn reevaluate(&mut self) {
+        if self.report.is_none() && self.firmware.is_empty() {
+            return;
+        }
+        if self.firmware.is_empty() {
+            self.report = None;
+            return;
+        }
+        let known = self.device.as_deref().filter(|d| !d.facts.is_empty() || d.mode != ConnectionMode::Disconnected);
+        self.report = Some(Arc::new(evaluate(&Context {
+            device: known,
+            identity: self.identity,
+            device_pit: self.device_pit.as_deref(),
+            firmware: &self.firmware,
+        })));
+    }
+
+    pub(crate) fn begin_cancellable(&self) {
+        self.cancel.store(false, Ordering::Relaxed);
+    }
+
+    pub(crate) fn fail(&mut self, diagnosis: Diagnosis) {
+        self.problem(diagnosis);
+        self.go(AppState::Failed);
+    }
+
+    pub(crate) fn coded_failure(&mut self, error: &(impl Coded + std::error::Error), stage: Stage) {
+        self.fail(Diagnosis::of(error, stage));
+    }
+}

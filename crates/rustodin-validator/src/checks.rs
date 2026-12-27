@@ -85,8 +85,21 @@ pub fn evaluate(context: &Context<'_>) -> Report {
     }
     Report::new(
         [
-            model, packages, integrity, contents, bootloader, release, android, security_patch, region,
-            partitions, partition_table, user_data, signature, battery, mode,
+            model,
+            packages,
+            integrity,
+            contents,
+            bootloader,
+            release,
+            android,
+            security_patch,
+            region,
+            partitions,
+            partition_table,
+            user_data,
+            signature,
+            battery,
+            mode,
         ]
         .into_iter()
         .filter_map(|check| check(context))
@@ -104,7 +117,16 @@ fn answer(id: CheckId, outcome: Outcome, variant: &str) -> Answer {
         CheckId::Model | CheckId::Bootloader | CheckId::Integrity | CheckId::Partitions
     );
     let key = format!("check.{}.{variant}", id.name());
-    Answer { check: Check { id, outcome, critical, key, args: Vec::new(), code: None } }
+    Answer {
+        check: Check {
+            id,
+            outcome,
+            critical,
+            key,
+            args: Vec::new(),
+            code: None,
+        },
+    }
 }
 
 impl Answer {
@@ -141,7 +163,9 @@ impl Context<'_> {
     }
 
     fn only_recovery(&self) -> bool {
-        self.firmware.packages().all(|(_, p)| p.kind.value == FirmwareKind::Recovery)
+        self.firmware
+            .packages()
+            .all(|(_, p)| p.kind.value == FirmwareKind::Recovery)
     }
 }
 
@@ -149,13 +173,25 @@ fn model(context: &Context<'_>) -> Option<Check> {
     let models = context.firmware_models();
     let device = context.device.and_then(DeviceProfile::model);
     let (Some(device), Some(firmware)) = (device, models.first()) else {
-        let missing = if models.is_empty() { "unknown_firmware" } else { "unknown_device" };
-        return answer(CheckId::Model, Outcome::Unknown, missing).code(ErrorCode::DevUnknownModel).some();
+        let missing = if models.is_empty() {
+            "unknown_firmware"
+        } else {
+            "unknown_device"
+        };
+        return answer(CheckId::Model, Outcome::Unknown, missing)
+            .code(ErrorCode::DevUnknownModel)
+            .some();
     };
     let with_models = |a: Answer| a.arg("device", &device).arg("firmware", firmware);
     if models.iter().any(|m| *m != device) {
-        let variant = if device.same_family(firmware) { "fail_family" } else { "fail" };
-        return with_models(answer(CheckId::Model, Outcome::Fail, variant)).code(ErrorCode::FwModel).some();
+        let variant = if device.same_family(firmware) {
+            "fail_family"
+        } else {
+            "fail"
+        };
+        return with_models(answer(CheckId::Model, Outcome::Fail, variant))
+            .code(ErrorCode::FwModel)
+            .some();
     }
     with_models(match context.identity {
         DeviceIdentity::Reported => answer(CheckId::Model, Outcome::Pass, "pass"),
@@ -185,19 +221,28 @@ fn packages(context: &Context<'_>) -> Option<Check> {
         answer(CheckId::Packages, Outcome::Attention, "recovery").some()
     } else {
         // Wi-Fi models have no CP, so an incomplete set is not an error.
-        answer(CheckId::Packages, Outcome::Attention, "incomplete").arg("missing", missing.join(", ")).some()
+        answer(CheckId::Packages, Outcome::Attention, "incomplete")
+            .arg("missing", missing.join(", "))
+            .some()
     }
 }
 
 fn integrity(context: &Context<'_>) -> Option<Check> {
     let names = |test: fn(&Integrity) -> bool| -> Vec<&str> {
-        context.firmware.packages().filter(|(_, p)| test(&p.integrity)).map(|(s, _)| s.label()).collect()
+        context
+            .firmware
+            .packages()
+            .filter(|(_, p)| test(&p.integrity))
+            .map(|(s, _)| s.label())
+            .collect()
     };
     let broken = names(|i| matches!(i, Integrity::Mismatch { .. }));
     let pending = names(|i| matches!(i, Integrity::NotChecked));
     let without = names(|i| matches!(i, Integrity::NoChecksum));
     if !broken.is_empty() {
-        answer(CheckId::Integrity, Outcome::Fail, "fail").arg("slots", broken.join(", ")).code(ErrorCode::FwChecksum)
+        answer(CheckId::Integrity, Outcome::Fail, "fail")
+            .arg("slots", broken.join(", "))
+            .code(ErrorCode::FwChecksum)
     } else if !pending.is_empty() {
         answer(CheckId::Integrity, Outcome::Unknown, "unknown").arg("slots", pending.join(", "))
     } else if !without.is_empty() {
@@ -212,7 +257,12 @@ fn integrity(context: &Context<'_>) -> Option<Check> {
 
 fn contents(context: &Context<'_>) -> Option<Check> {
     for (slot, package) in context.firmware.packages() {
-        if package.kind.value.slot().is_some_and(|natural| natural != slot) {
+        if package
+            .kind
+            .value
+            .slot()
+            .is_some_and(|natural| natural != slot)
+        {
             return answer(CheckId::Contents, Outcome::Fail, "wrong_slot")
                 .arg("slot", slot)
                 .arg("kind", package.kind.value)
@@ -220,7 +270,9 @@ fn contents(context: &Context<'_>) -> Option<Check> {
                 .some();
         }
         if package.kind.value.slot().is_none() {
-            return answer(CheckId::Contents, Outcome::Attention, "unknown_kind").arg("slot", slot).some();
+            return answer(CheckId::Contents, Outcome::Attention, "unknown_kind")
+                .arg("slot", slot)
+                .some();
         }
         if let Some(Notice::NameDisagrees { claimed, found }) = package.notices.first() {
             return answer(CheckId::Contents, Outcome::Attention, "misleading_name")
@@ -234,16 +286,25 @@ fn contents(context: &Context<'_>) -> Option<Check> {
 
 fn bootloader(context: &Context<'_>) -> Option<Check> {
     let writes_bootloader = context.firmware.slots.contains_key(&Slot::Bl);
-    let firmware = context.firmware_text(FirmwareFact::BootloaderRevision).and_then(|v| v.parse::<u8>().ok());
+    let firmware = context
+        .firmware_text(FirmwareFact::BootloaderRevision)
+        .and_then(|v| v.parse::<u8>().ok());
     let device = context
         .device_text(DeviceFact::BootloaderRevision)
         .and_then(|v| v.parse::<u8>().ok())
-        .or_else(|| context.device.and_then(DeviceProfile::bootloader).map(|v| v.bootloader));
+        .or_else(|| {
+            context
+                .device
+                .and_then(DeviceProfile::bootloader)
+                .map(|v| v.bootloader)
+        });
     let (Some(device), Some(firmware)) = (device, firmware) else {
         if context.only_recovery() {
             return answer(CheckId::Bootloader, Outcome::Attention, "recovery").some();
         }
-        return answer(CheckId::Bootloader, Outcome::Unknown, "unknown").code(ErrorCode::FwBootUnknown).some();
+        return answer(CheckId::Bootloader, Outcome::Unknown, "unknown")
+            .code(ErrorCode::FwBootUnknown)
+            .some();
     };
     let result = match firmware.cmp(&device) {
         std::cmp::Ordering::Less => {
@@ -255,7 +316,10 @@ fn bootloader(context: &Context<'_>) -> Option<Check> {
         }
         _ => answer(CheckId::Bootloader, Outcome::Pass, "pass"),
     };
-    result.arg("device", device).arg("firmware", firmware).some()
+    result
+        .arg("device", device)
+        .arg("firmware", firmware)
+        .some()
 }
 
 /// BL, AP and CSC of one release share the end of the version string. CP is
@@ -270,8 +334,13 @@ fn release(context: &Context<'_>) -> Option<Check> {
     if versions.len() < 2 {
         return None;
     }
-    let list: Vec<String> = versions.iter().map(|(slot, v)| format!("{slot} {}", v.value)).collect();
-    let same = versions.iter().all(|(_, v)| v.value.suffix() == first.value.suffix());
+    let list: Vec<String> = versions
+        .iter()
+        .map(|(slot, v)| format!("{slot} {}", v.value))
+        .collect();
+    let same = versions
+        .iter()
+        .all(|(_, v)| v.value.suffix() == first.value.suffix());
     if same {
         answer(CheckId::Release, Outcome::Pass, "pass").arg("release", first.value.suffix())
     } else {
@@ -282,8 +351,12 @@ fn release(context: &Context<'_>) -> Option<Check> {
 
 fn android(context: &Context<'_>) -> Option<Check> {
     let major = |text: &str| text.split('.').next()?.trim().parse::<u32>().ok();
-    let device = context.device_text(DeviceFact::AndroidVersion).and_then(major);
-    let firmware = context.firmware_text(FirmwareFact::AndroidVersion).and_then(major);
+    let device = context
+        .device_text(DeviceFact::AndroidVersion)
+        .and_then(major);
+    let firmware = context
+        .firmware_text(FirmwareFact::AndroidVersion)
+        .and_then(major);
     let (Some(device), Some(firmware)) = (device, firmware) else {
         return answer(CheckId::Android, Outcome::Unknown, "unknown").some();
     };
@@ -292,20 +365,37 @@ fn android(context: &Context<'_>) -> Option<Check> {
         std::cmp::Ordering::Equal => answer(CheckId::Android, Outcome::Pass, "same"),
         std::cmp::Ordering::Greater => answer(CheckId::Android, Outcome::Pass, "newer"),
     };
-    result.arg("device", device).arg("firmware", firmware).some()
+    result
+        .arg("device", device)
+        .arg("firmware", firmware)
+        .some()
 }
 
 /// Compares `YYYY-MM`, since boot headers carry no day.
 fn security_patch(context: &Context<'_>) -> Option<Check> {
-    let month = |text: &str| text.get(..7).filter(|m| m.as_bytes()[4] == b'-').map(str::to_owned);
-    let device = context.device_text(DeviceFact::SecurityPatch).and_then(month);
-    let firmware = context.firmware_text(FirmwareFact::SecurityPatch).and_then(month);
+    let month = |text: &str| {
+        text.get(..7)
+            .filter(|m| m.as_bytes()[4] == b'-')
+            .map(str::to_owned)
+    };
+    let device = context
+        .device_text(DeviceFact::SecurityPatch)
+        .and_then(month);
+    let firmware = context
+        .firmware_text(FirmwareFact::SecurityPatch)
+        .and_then(month);
     let (Some(device), Some(firmware)) = (device, firmware) else {
         return answer(CheckId::SecurityPatch, Outcome::Unknown, "unknown").some();
     };
-    let (outcome, variant) =
-        if firmware < device { (Outcome::Attention, "older") } else { (Outcome::Pass, "pass") };
-    answer(CheckId::SecurityPatch, outcome, variant).arg("device", device).arg("firmware", firmware).some()
+    let (outcome, variant) = if firmware < device {
+        (Outcome::Attention, "older")
+    } else {
+        (Outcome::Pass, "pass")
+    };
+    answer(CheckId::SecurityPatch, outcome, variant)
+        .arg("device", device)
+        .arg("firmware", firmware)
+        .some()
 }
 
 /// The device reports `ZTO/OXM`: the active code and the multi-CSC group.
@@ -315,9 +405,13 @@ fn region(context: &Context<'_>) -> Option<Check> {
         return answer(CheckId::Region, Outcome::Unknown, "unknown_firmware").some();
     };
     let Some(device) = context.device_text(DeviceFact::Csc) else {
-        return answer(CheckId::Region, Outcome::Unknown, "unknown_device").arg("firmware", firmware).some();
+        return answer(CheckId::Region, Outcome::Unknown, "unknown_device")
+            .arg("firmware", firmware)
+            .some();
     };
-    let matches = device.split(['/', ',', ' ']).any(|code| code.eq_ignore_ascii_case(firmware));
+    let matches = device
+        .split(['/', ',', ' '])
+        .any(|code| code.eq_ignore_ascii_case(firmware));
     if matches {
         answer(CheckId::Region, Outcome::Pass, "pass")
     } else {
@@ -348,7 +442,9 @@ fn partitions(context: &Context<'_>) -> Option<Check> {
             .code(ErrorCode::PitTooLarge)
             .some();
     }
-    answer(CheckId::Partitions, Outcome::Pass, "pass").arg("count", mapping.planned.len()).some()
+    answer(CheckId::Partitions, Outcome::Pass, "pass")
+        .arg("count", mapping.planned.len())
+        .some()
 }
 
 /// Only applies when both tables are known.
@@ -383,14 +479,18 @@ fn signature(context: &Context<'_>) -> Option<Check> {
     if !context.only_recovery() {
         return answer(CheckId::Signature, Outcome::Pass, "bootloader_decides").some();
     }
-    let signed = context.firmware.packages().any(|(_, p)| p.version.is_some());
+    let signed = context
+        .firmware
+        .packages()
+        .any(|(_, p)| p.version.is_some());
     let result = match (signed, context.device_text(DeviceFact::BootloaderLock)) {
         (true, _) => answer(CheckId::Signature, Outcome::Pass, "bootloader_decides"),
         (false, Some("locked")) => {
             answer(CheckId::Signature, Outcome::Fail, "locked").code(ErrorCode::DevLocked)
         }
         (false, Some(_)) => answer(CheckId::Signature, Outcome::Attention, "unlocked"),
-        (false, None) => answer(CheckId::Signature, Outcome::Attention, "unknown_lock").code(ErrorCode::DevLocked),
+        (false, None) => answer(CheckId::Signature, Outcome::Attention, "unknown_lock")
+            .code(ErrorCode::DevLocked),
     };
     result.some()
 }
@@ -413,5 +513,7 @@ fn mode(context: &Context<'_>) -> Option<Check> {
     if mode == ConnectionMode::Download {
         return answer(CheckId::Mode, Outcome::Pass, "pass").some();
     }
-    answer(CheckId::Mode, Outcome::Attention, "attention").code(ErrorCode::DevMode).some()
+    answer(CheckId::Mode, Outcome::Attention, "attention")
+        .code(ErrorCode::DevMode)
+        .some()
 }

@@ -1,0 +1,181 @@
+//! Whole operations, as the interface and the command line run them.
+
+#![allow(clippy::unwrap_used)]
+
+use std::sync::{Arc, Mutex};
+
+use rustodin_app::{App, Event, FlashOptions, StepOutcome};
+use rustodin_core::{AppState, DeviceFact, Slot};
+use rustodin_diagnostics::{DeviceCondition, ErrorCode};
+use rustodin_logging::LogHub;
+use rustodin_simulator::{Scenario, SimulatedDevice, write_samples};
+use rustodin_storage::{Operation, OperationResult, Paths, Settings, Storage};
+use rustodin_validator::Verdict;
+use tempfile::TempDir;
+
+type Events = Arc<Mutex<Vec<Event>>>;
+
+const GO: FlashOptions = FlashOptions { auto_reboot: true, confirmed: true };
+
+fn app() -> (TempDir, App, Events) {
+    let dir = tempfile::tempdir().unwrap();
+    let storage = Storage::new(Paths::at(dir.path().join("data")));
+    let events = Events::default();
+    let sink = Arc::clone(&events);
+    let app = App::new(storage, LogHub::default(), Box::new(move |e| sink.lock().unwrap().push(e)));
+    (dir, app, events)
+}
+
+fn loaded(scenario: Scenario) -> (TempDir, App, Events, SimulatedDevice) {
+    let (dir, mut app, events) = app();
+    let corrupt = scenario == Scenario::CorruptFile;
+    let samples = write_samples(&dir.path().join("fw"), corrupt).unwrap();
+    let paths: Vec<_> = samples.default_choice().iter().map(|p| p.to_path_buf()).collect();
+    let device = SimulatedDevice::new(scenario);
+    app.enter_simulator(scenario, device.clone());
+    app.load(&paths);
+    (dir, app, events, device)
+}
+
+fn states(app: &App) -> AppState {
+    app.state()
+}
+
+#[test]
+fn a_simulated_flash_from_start_to_finish() {
+    let (_dir, mut app, events, device) = loaded(Scenario::Success);
+    assert_eq!(states(&app), AppState::Connected, "loading never starts anything");
+    assert_eq!(device.image_bytes(), 0);
+    let report = app.flash(GO).unwrap();
+    assert!(report.success, "{:?}", report.problem);
+    assert_eq!(report.operation, Operation::SimulatedFlash);
+    assert_eq!(app.state(), AppState::Completed);
+    assert!(device.written().values().all(|w| w.complete));
+
+    let events = events.lock().unwrap();
+    let seen: Vec<AppState> = events
+        .iter()
+        .filter_map(|e| if let Event::Changed(s) = e { Some(s.state) } else { None })
+        .collect();
+    for state in [AppState::Validating, AppState::Ready, AppState::Preparing, AppState::Flashing, AppState::Verifying] {
+        assert!(seen.contains(&state), "{state:?} was never shown");
+    }
+    assert!(events.iter().any(|e| matches!(e, Event::Finished(r) if r.success)));
+    let history = app.storage().history();
+    assert_eq!(history[0].operation, Operation::SimulatedFlash);
+    assert_eq!(history[0].result, OperationResult::Success);
+}
+
+#[test]
+fn a_dry_run_never_writes() {
+    let (_dir, mut app, _, device) = loaded(Scenario::Success);
+    let report = app.dry_run().unwrap();
+    assert!(report.success, "{report:#?}");
+    assert_eq!(device.image_bytes(), 0);
+    assert!(device.written().is_empty());
+    assert!(app.snapshot().rehearsed);
+    assert!(report.steps.iter().any(|s| s.outcome == StepOutcome::NeedsHardware));
+    // The session stays open, so the flash can follow without a restart.
+    assert!(app.flash(GO).unwrap().success);
+}
+
+#[test]
+fn a_dry_run_without_a_device_says_what_is_missing() {
+    let (dir, mut app, _) = app();
+    let samples = write_samples(&dir.path().join("fw"), false).unwrap();
+    app.load(&[samples.ap.clone(), samples.csc.clone()]);
+    let report = app.dry_run().unwrap();
+    let keys: Vec<&str> = report.steps.iter().map(|s| s.key.as_str()).collect();
+    assert!(keys.contains(&"step.no_device") && keys.contains(&"step.partitions_firmware"), "{keys:?}");
+    app.clear_slot(Slot::Csc);
+    let report = app.dry_run().unwrap();
+    assert!(report.steps.iter().any(|s| s.key == "step.no_pit"));
+    assert!(report.steps.iter().any(|s| s.key == "step.images"));
+}
+
+#[test]
+fn incompatible_firmware_is_blocked_before_contact() {
+    let (_dir, mut app, events, device) = loaded(Scenario::IncompatibleFirmware);
+    assert_eq!(app.analyze(), Some(Verdict::Incompatible));
+    assert_eq!(app.flash_blocker(), Some(ErrorCode::SecBlocked));
+    assert!(app.flash(GO).is_none());
+    assert_eq!(device.image_bytes(), 0);
+    let events = events.lock().unwrap();
+    assert!(events.iter().any(|e| matches!(e, Event::Problem(d) if d.code == ErrorCode::SecBlocked)));
+}
+
+#[test]
+fn a_damaged_file_is_blocked_before_contact() {
+    let (_dir, mut app, events, device) = loaded(Scenario::CorruptFile);
+    assert!(app.flash(GO).is_none());
+    assert_eq!(device.image_bytes(), 0);
+    assert!(events.lock().unwrap().iter().any(|e| matches!(e, Event::Problem(d) if d.code == ErrorCode::FwChecksum)));
+}
+
+#[test]
+fn an_interrupted_write_requires_recovery_and_is_not_hidden() {
+    for scenario in [Scenario::Disconnect, Scenario::Timeout, Scenario::TransferError, Scenario::VerificationFailure] {
+        let (_dir, mut app, _, device) = loaded(scenario);
+        let report = app.flash(GO).unwrap();
+        assert!(!report.success, "{scenario:?}");
+        assert_eq!(app.state(), AppState::RecoveryRequired);
+        let problem = report.problem.unwrap();
+        assert!(matches!(problem.condition, DeviceCondition::WriteStarted { .. }));
+        assert!(!device.rebooted());
+        assert_eq!(app.storage().history()[0].code, Some(problem.code));
+        // The program is still usable afterwards.
+        assert!(app.analyze().is_some());
+    }
+}
+
+#[test]
+fn hardware_stays_locked_by_default() {
+    let (dir, mut app, _) = app();
+    let samples = write_samples(&dir.path().join("fw"), false).unwrap();
+    app.load(&[samples.ap]);
+    assert_eq!(app.flash_blocker(), Some(ErrorCode::DevMode));
+    assert!(app.flash(GO).is_none());
+    assert!(!app.settings().hardware_flash);
+}
+
+#[test]
+fn a_typed_model_never_replaces_a_reported_one() {
+    let (_dir, mut app, _, _) = loaded(Scenario::Success);
+    assert!(!app.set_manual_model("SM-S918B"));
+    let (_dir, mut app, _) = self::app();
+    assert!(!app.set_manual_model("Galaxy S23"));
+    assert!(app.set_manual_model("s918b"));
+    assert!(app.set_manual_model("SM-S911B"), "the user may correct a typo");
+    let snapshot = app.snapshot();
+    assert_eq!(snapshot.device.unwrap().text(DeviceFact::Model), Some("SM-S911B"));
+}
+
+#[test]
+fn leaving_the_simulator_forgets_the_simulated_device() {
+    let (_dir, mut app, _, _) = loaded(Scenario::Success);
+    app.leave_simulator();
+    let snapshot = app.snapshot();
+    assert!(snapshot.device.is_none() && snapshot.simulator.is_none());
+    assert_eq!(snapshot.state, AppState::Disconnected);
+}
+
+#[test]
+fn a_folder_fills_every_slot_and_reset_clears_them() {
+    let (dir, mut app, _) = app();
+    write_samples(&dir.path().join("fw"), false).unwrap();
+    app.load(&[dir.path().join("fw")]);
+    let snapshot = app.snapshot();
+    for slot in [Slot::Bl, Slot::Ap, Slot::Cp, Slot::Csc] {
+        assert!(snapshot.slot(slot).is_some(), "{slot}");
+    }
+    assert_eq!(app.library().entries.len(), 5);
+    app.reset();
+    assert!(app.snapshot().firmware.is_empty() && app.snapshot().report.is_none());
+}
+
+#[test]
+fn settings_changes_are_saved() {
+    let (_dir, mut app, _) = app();
+    app.update_settings(Settings { advanced: true, ..Settings::default() });
+    assert!(app.storage().settings().0.advanced);
+}

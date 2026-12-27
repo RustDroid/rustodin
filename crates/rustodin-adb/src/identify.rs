@@ -3,7 +3,9 @@
 use std::collections::HashMap;
 
 use rustodin_core::format::bytes;
-use rustodin_core::{Confidence, ConnectionMode, DeviceFact, DeviceProfile, FirmwareVersion, Source};
+use rustodin_core::{
+    Confidence, ConnectionMode, DeviceFact, DeviceProfile, FirmwareVersion, Source,
+};
 
 /// Parses the `[key]: [value]` lines of `getprop`.
 #[must_use]
@@ -12,7 +14,10 @@ pub fn parse_properties(output: &str) -> HashMap<String, String> {
         .lines()
         .filter_map(|line| {
             let (key, value) = line.trim().split_once("]: [")?;
-            Some((key.strip_prefix('[')?.to_owned(), value.strip_suffix(']')?.to_owned()))
+            Some((
+                key.strip_prefix('[')?.to_owned(),
+                value.strip_suffix(']')?.to_owned(),
+            ))
         })
         .collect()
 }
@@ -21,9 +26,13 @@ pub fn parse_properties(output: &str) -> HashMap<String, String> {
 #[must_use]
 pub fn parse_battery(output: &str) -> (Option<u8>, Option<i32>) {
     let field = |name: &str| {
-        output.lines().find_map(|line| line.trim().strip_prefix(name)?.trim().parse::<i32>().ok())
+        output
+            .lines()
+            .find_map(|line| line.trim().strip_prefix(name)?.trim().parse::<i32>().ok())
     };
-    let level = field("level:").and_then(|l| u8::try_from(l).ok()).filter(|l| *l <= 100);
+    let level = field("level:")
+        .and_then(|l| u8::try_from(l).ok())
+        .filter(|l| *l <= 100);
     (level, field("temperature:"))
 }
 
@@ -36,24 +45,53 @@ pub fn parse_storage(output: &str) -> Option<(u64, u64)> {
 }
 
 #[must_use]
-pub fn profile_from(mode: ConnectionMode, properties: &str, battery: &str, storage: &str) -> DeviceProfile {
+pub fn profile_from(
+    mode: ConnectionMode,
+    properties: &str,
+    battery: &str,
+    storage: &str,
+) -> DeviceProfile {
     let properties = parse_properties(properties);
     let mut profile = DeviceProfile::new(mode);
-    let first = |keys: &[&str]| keys.iter().find_map(|k| properties.get(*k).filter(|v| !v.is_empty()));
+    let first = |keys: &[&str]| {
+        keys.iter()
+            .find_map(|k| properties.get(*k).filter(|v| !v.is_empty()))
+    };
 
     let direct: [(DeviceFact, &[&str]); 13] = [
         (DeviceFact::Manufacturer, &["ro.product.manufacturer"]),
-        (DeviceFact::Model, &["ro.product.model", "ro.product.vendor.model"]),
-        (DeviceFact::Codename, &["ro.product.device", "ro.product.vendor.device"]),
+        (
+            DeviceFact::Model,
+            &["ro.product.model", "ro.product.vendor.model"],
+        ),
+        (
+            DeviceFact::Codename,
+            &["ro.product.device", "ro.product.vendor.device"],
+        ),
         (DeviceFact::Architecture, &["ro.product.cpu.abi"]),
-        (DeviceFact::Processor, &["ro.soc.model", "ro.hardware.chipname", "ro.board.platform"]),
+        (
+            DeviceFact::Processor,
+            &["ro.soc.model", "ro.hardware.chipname", "ro.board.platform"],
+        ),
         (DeviceFact::AndroidVersion, &["ro.build.version.release"]),
-        (DeviceFact::SecurityPatch, &["ro.build.version.security_patch"]),
+        (
+            DeviceFact::SecurityPatch,
+            &["ro.build.version.security_patch"],
+        ),
         (DeviceFact::BuildNumber, &["ro.build.display.id"]),
-        (DeviceFact::Bootloader, &["ro.bootloader", "ro.boot.bootloader"]),
+        (
+            DeviceFact::Bootloader,
+            &["ro.bootloader", "ro.boot.bootloader"],
+        ),
         (DeviceFact::VerifiedBoot, &["ro.boot.verifiedbootstate"]),
-        (DeviceFact::KnoxWarranty, &["ro.boot.warranty_bit", "ro.warranty_bit"]),
-        (DeviceFact::MarketingName, &["ro.product.marketname", "ro.config.marketing_name"]),
+        (
+            DeviceFact::KnoxWarranty,
+            &["ro.boot.warranty_bit", "ro.warranty_bit"],
+        ),
+        (
+            DeviceFact::MarketingName,
+            &["ro.product.marketname", "ro.config.marketing_name"],
+        ),
         (DeviceFact::Serial, &["ro.serialno", "ro.boot.serialno"]),
     ];
     let mut set = |fact, value: &str| {
@@ -69,30 +107,56 @@ pub fn profile_from(mode: ConnectionMode, properties: &str, battery: &str, stora
     }
     // Dual SIM phones report one baseband per slot, usually the same.
     if let Some(baseband) = first(&["gsm.version.baseband"]) {
-        set(DeviceFact::Baseband, baseband.split(',').next().unwrap_or(baseband));
+        set(
+            DeviceFact::Baseband,
+            baseband.split(',').next().unwrap_or(baseband),
+        );
     }
     if let Some(locked) = first(&["ro.boot.flash.locked"]) {
-        set(DeviceFact::BootloaderLock, if locked == "0" { "unlocked" } else { "locked" });
+        set(
+            DeviceFact::BootloaderLock,
+            if locked == "0" { "unlocked" } else { "locked" },
+        );
     }
     if let Some(csc) = csc(&first) {
         set(DeviceFact::Csc, &csc);
     }
     if let Some(version) = profile.bootloader() {
         let revision = version.bootloader.to_string();
-        profile.set(DeviceFact::BootloaderRevision, revision, Source::VersionString, Confidence::Medium);
+        profile.set(
+            DeviceFact::BootloaderRevision,
+            revision,
+            Source::VersionString,
+            Confidence::Medium,
+        );
     }
 
     let (level, temperature) = parse_battery(battery);
     if let Some(level) = level {
-        profile.set(DeviceFact::BatteryLevel, format!("{level}%"), Source::AdbService, Confidence::High);
+        profile.set(
+            DeviceFact::BatteryLevel,
+            format!("{level}%"),
+            Source::AdbService,
+            Confidence::High,
+        );
     }
     if let Some(tenths) = temperature {
         let text = format!("{:.1} °C", f64::from(tenths) / 10.0);
-        profile.set(DeviceFact::BatteryTemperature, text, Source::AdbService, Confidence::High);
+        profile.set(
+            DeviceFact::BatteryTemperature,
+            text,
+            Source::AdbService,
+            Confidence::High,
+        );
     }
     if let Some((total, free)) = parse_storage(storage) {
         let text = format!("{} / {}", bytes(free), bytes(total));
-        profile.set(DeviceFact::Storage, text, Source::AdbService, Confidence::High);
+        profile.set(
+            DeviceFact::Storage,
+            text,
+            Source::AdbService,
+            Confidence::High,
+        );
     }
     profile
 }
@@ -139,7 +203,8 @@ mod tests {
 
     #[test]
     fn reads_a_complete_device() {
-        let battery = "Current Battery Service state:\n  level: 83\n  scale: 100\n  temperature: 291\n";
+        let battery =
+            "Current Battery Service state:\n  level: 83\n  scale: 100\n  temperature: 291\n";
         let storage = "Filesystem     1K-blocks     Used Available Use% Mounted on\n\
                        /dev/block/dm-50 231372780 101372780 130000000 44% /data\n";
         let profile = profile_from(ConnectionMode::AndroidAdb, PROPERTIES, battery, storage);
@@ -153,12 +218,21 @@ mod tests {
         assert_eq!(text(DeviceFact::BatteryTemperature), Some("29.1 °C"));
         assert_eq!(profile.battery_percent(), Some(83));
         assert!(text(DeviceFact::Storage).is_some());
-        assert_eq!(text(DeviceFact::Processor), None, "absent stays unavailable");
+        assert_eq!(
+            text(DeviceFact::Processor),
+            None,
+            "absent stays unavailable"
+        );
     }
 
     #[test]
     fn nonsense_yields_nothing_instead_of_guesses() {
-        let profile = profile_from(ConnectionMode::Recovery, "error: closed", "Can't find service", "df: no");
+        let profile = profile_from(
+            ConnectionMode::Recovery,
+            "error: closed",
+            "Can't find service",
+            "df: no",
+        );
         assert!(profile.facts.is_empty());
         assert_eq!(parse_battery("level: 900"), (None, None));
         assert_eq!(one_ui("0"), None);

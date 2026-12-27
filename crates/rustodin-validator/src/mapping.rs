@@ -48,10 +48,10 @@ pub fn map_images(set: &FirmwareSet, pit: &Pit) -> Mapping {
             };
             // The file size of a sparse image is a lower bound of what it needs.
             let capacity = entry.capacity_upper_bound(pit.version);
-            if let (Some(len), Some(capacity)) = (image.image_len, capacity) {
-                if len > capacity {
-                    mapping.too_large.push((image.name.clone(), len, capacity));
-                }
+            if let (Some(len), Some(capacity)) = (image.image_len, capacity)
+                && len > capacity
+            {
+                mapping.too_large.push((image.name.clone(), len, capacity));
             }
             // Stock packages repeat `vbmeta.img` in BL and AP, so writing one
             // partition twice is legitimate. It is still worth a remark.

@@ -63,7 +63,10 @@ fn read_request(stream: &mut TcpStream) -> Option<String> {
 }
 
 fn device(serial: &str, state: AdbState) -> AdbDevice {
-    AdbDevice { serial: serial.into(), state }
+    AdbDevice {
+        serial: serial.into(),
+        state,
+    }
 }
 
 #[test]
@@ -71,27 +74,47 @@ fn lists_and_identifies() {
     let (client, _) = server();
     assert_eq!(client.version().unwrap(), 41);
     let devices = client.devices().unwrap();
-    assert_eq!(devices, [
-        device("R5CT1234XYZ", AdbState::Device),
-        device("emulator-5554", AdbState::Unauthorized),
-    ]);
+    assert_eq!(
+        devices,
+        [
+            device("R5CT1234XYZ", AdbState::Device),
+            device("emulator-5554", AdbState::Unauthorized),
+        ]
+    );
     let profile = client.identify(&devices[0]).unwrap();
     assert_eq!(profile.mode, ConnectionMode::AndroidAdb);
     assert_eq!(profile.text(DeviceFact::Model), Some("SM-S918B"));
     assert_eq!(profile.battery_percent(), Some(55));
-    assert!(matches!(client.identify(&devices[1]), Err(AdbError::Unauthorized)));
+    assert!(matches!(
+        client.identify(&devices[1]),
+        Err(AdbError::Unauthorized)
+    ));
 }
 
 #[test]
 fn restarts_through_the_official_service() {
     let (client, requests) = server();
-    client.reboot("R5CT1234XYZ", RebootTarget::Download).unwrap();
-    assert_eq!(*requests.lock().unwrap(), ["host:transport:R5CT1234XYZ", "reboot:download"]);
-    assert!(matches!(client.reboot("other", RebootTarget::System), Err(AdbError::Unauthorized)));
+    client
+        .reboot("R5CT1234XYZ", RebootTarget::Download)
+        .unwrap();
+    assert_eq!(
+        *requests.lock().unwrap(),
+        ["host:transport:R5CT1234XYZ", "reboot:download"]
+    );
+    assert!(matches!(
+        client.reboot("other", RebootTarget::System),
+        Err(AdbError::Unauthorized)
+    ));
 }
 
 #[test]
 fn a_missing_server_is_explained() {
-    let address = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
-    assert!(matches!(Client::at(address).devices(), Err(AdbError::NoServer(_))));
+    let address = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    assert!(matches!(
+        Client::at(address).devices(),
+        Err(AdbError::NoServer(_))
+    ));
 }

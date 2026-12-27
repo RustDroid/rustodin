@@ -57,7 +57,10 @@ impl UsbDevice {
     /// The text of the ID:COM field, such as `1:[bus 3, 12]`.
     #[must_use]
     pub fn location(&self) -> String {
-        format!("{:04X}:{:04X} [{}:{}]", self.vendor, self.product, self.bus, self.address)
+        format!(
+            "{:04X}:{:04X} [{}:{}]",
+            self.vendor, self.product, self.bus, self.address
+        )
     }
 
     fn from_info(info: &nusb::DeviceInfo) -> Self {
@@ -65,7 +68,11 @@ impl UsbDevice {
         Self {
             vendor: info.vendor_id(),
             product: info.product_id(),
-            mode: if download { UsbMode::Download } else { UsbMode::Running },
+            mode: if download {
+                UsbMode::Download
+            } else {
+                UsbMode::Running
+            },
             bus: info.bus_id().to_owned(),
             address: info.device_address(),
             speed: info.speed().and_then(|speed| {

@@ -10,10 +10,22 @@ use crate::FlashPlan;
 pub enum Progress<'a> {
     /// The first byte is about to be written.
     Started,
-    Image { index: usize, count: usize, partition: &'a str, file: &'a str, len: u64 },
+    Image {
+        index: usize,
+        count: usize,
+        partition: &'a str,
+        file: &'a str,
+        len: u64,
+    },
     /// Bytes the device confirmed: in the whole operation and in this image.
-    Bytes { done: u64, total: u64, image: u64 },
-    ImageDone { partition: &'a str },
+    Bytes {
+        done: u64,
+        total: u64,
+        image: u64,
+    },
+    ImageDone {
+        partition: &'a str,
+    },
     /// Every image was confirmed and the session is being closed.
     Closing,
 }
@@ -46,9 +58,14 @@ pub fn run(
                 .on_device(DeviceCondition::OnlyRead),
         )
     };
-    plan.ensure_unchanged().map_err(|e| untouched(&e, e.code()))?;
-    session.authorize(authorization).map_err(|e| untouched(&e, e.code()))?;
-    session.announce_total(plan.total).map_err(|e| untouched(&e, e.code()))?;
+    plan.ensure_unchanged()
+        .map_err(|e| untouched(&e, e.code()))?;
+    session
+        .authorize(authorization)
+        .map_err(|e| untouched(&e, e.code()))?;
+    session
+        .announce_total(plan.total)
+        .map_err(|e| untouched(&e, e.code()))?;
 
     let start = Instant::now();
     observer(Progress::Started);
@@ -68,7 +85,11 @@ pub fn run(
             .map_err(|e| ProtocolError::Source(e.to_string()))
             .and_then(|mut reader| {
                 session.send_image(&item.target, &mut reader, item.len, &mut |image| {
-                    observer(Progress::Bytes { done: done + image, total: plan.total, image });
+                    observer(Progress::Bytes {
+                        done: done + image,
+                        total: plan.total,
+                        image,
+                    });
                 })
             });
         if let Err(error) = result {
@@ -90,7 +111,12 @@ pub fn run(
 
     observer(Progress::Closing);
     let reboot_confirmed = session.finish(after).is_ok();
-    Ok(Summary { partitions: completed, bytes: done, elapsed: start.elapsed(), reboot_confirmed })
+    Ok(Summary {
+        partitions: completed,
+        bytes: done,
+        elapsed: start.elapsed(),
+        reboot_confirmed,
+    })
 }
 
 /// Once writing started, a lost connection is more than a USB problem.

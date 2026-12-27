@@ -19,14 +19,20 @@ fn firmware(corrupt: bool) -> (TempDir, FirmwareSet) {
     let samples = write_samples(dir.path(), corrupt).unwrap();
     let mut set = FirmwareSet::new();
     for path in samples.default_choice() {
-        set.place(Package::inspect(path).unwrap());
+        set.place(Package::analyze(path, Job::quiet()).unwrap());
     }
     (dir, set)
 }
 
 fn flash(device: &SimulatedDevice, plan: &FlashPlan) -> Result<Summary, Box<Diagnosis>> {
     let session = Link::new(Box::new(device.connect())).begin().unwrap();
-    run(session, plan, &WriteAuthorization::simulated(), After::Reboot, &mut |_| {})
+    run(
+        session,
+        plan,
+        &WriteAuthorization::simulated(),
+        After::Reboot,
+        &mut |_| {},
+    )
 }
 
 #[test]
@@ -36,14 +42,20 @@ fn a_complete_flash_writes_every_partition() {
     let device = SimulatedDevice::new(Scenario::Success).keep_data();
     let session = Link::new(Box::new(device.connect())).begin().unwrap();
     let (mut last, mut events) = (0, Vec::new());
-    let summary = run(session, &plan, &WriteAuthorization::simulated(), After::Reboot, &mut |p| match p {
-        Progress::Bytes { done, total, .. } => {
-            assert!(done > last && done <= total);
-            last = done;
-        }
-        Progress::Image { partition, .. } => events.push(partition.to_owned()),
-        _ => {}
-    })
+    let summary = run(
+        session,
+        &plan,
+        &WriteAuthorization::simulated(),
+        After::Reboot,
+        &mut |p| match p {
+            Progress::Bytes { done, total, .. } => {
+                assert!(done > last && done <= total);
+                last = done;
+            }
+            Progress::Image { partition, .. } => events.push(partition.to_owned()),
+            _ => {}
+        },
+    )
     .unwrap();
 
     assert_eq!(last, plan.total);
@@ -87,8 +99,17 @@ fn an_interrupted_flash_says_what_was_written() {
 fn damage_is_found_before_anything_is_written() {
     let (_dir, set) = firmware(true);
     let error = prepare(&set, &partition_table(), Job::quiet()).unwrap_err();
-    assert_eq!(error.code.category(), "FW");
+    assert_eq!(error.code, ErrorCode::FwChecksum);
     assert_eq!(error.condition, DeviceCondition::NotContacted);
+}
+
+#[test]
+fn an_unchecked_package_is_refused() {
+    let (_dir, mut set) = firmware(false);
+    let path = set.slots[&Slot::Ap].path.clone();
+    set.assign(Slot::Ap, Package::inspect(&path).unwrap());
+    let error = prepare(&set, &partition_table(), Job::quiet()).unwrap_err();
+    assert_eq!(error.code, ErrorCode::FwChecksum);
 }
 
 #[test]
@@ -96,7 +117,10 @@ fn an_image_without_a_partition_stops_the_preparation() {
     let (_dir, set) = firmware(false);
     let mut pit = partition_table();
     pit.entries.retain(|e| e.name != "OMR");
-    assert_eq!(prepare(&set, &pit, Job::quiet()).unwrap_err().code, ErrorCode::PitUnmapped);
+    assert_eq!(
+        prepare(&set, &pit, Job::quiet()).unwrap_err().code,
+        ErrorCode::PitUnmapped
+    );
 }
 
 #[test]
@@ -105,7 +129,10 @@ fn a_file_changed_after_the_preparation_is_refused() {
     let plan = prepare(&set, &partition_table(), Job::quiet()).unwrap();
     let path = &set.slots[&Slot::Cp].path;
     // The lock only advises on Unix and forbids on Windows. Either is fine.
-    let changed = std::fs::OpenOptions::new().append(true).open(path).and_then(|mut f| f.write_all(b"x"));
+    let changed = std::fs::OpenOptions::new()
+        .append(true)
+        .open(path)
+        .and_then(|mut f| f.write_all(b"x"));
     let device = SimulatedDevice::new(Scenario::Success);
     let result = flash(&device, &plan);
     if changed.is_ok() {

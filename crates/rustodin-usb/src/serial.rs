@@ -17,7 +17,9 @@ pub(crate) struct SerialTransport {
 
 impl std::fmt::Debug for SerialTransport {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("SerialTransport").field("port", &self.port.name()).finish()
+        f.debug_struct("SerialTransport")
+            .field("port", &self.port.name())
+            .finish()
     }
 }
 
@@ -32,7 +34,10 @@ impl SerialTransport {
             })
             .collect();
         let [port] = matching.as_slice() else {
-            return Err(UsbError::Driver(format!("{} matching serial ports", matching.len())));
+            return Err(UsbError::Driver(format!(
+                "{} matching serial ports",
+                matching.len()
+            )));
         };
         // The speed is ignored by a USB port but has to be given.
         let port = serialport::new(&port.port_name, 115_200)
@@ -40,14 +45,18 @@ impl SerialTransport {
             .open()
             .map_err(|e| match e.kind {
                 serialport::ErrorKind::NoDevice => UsbError::Busy(e.to_string()),
-                serialport::ErrorKind::Io(ErrorKind::PermissionDenied) => UsbError::Busy(e.to_string()),
+                serialport::ErrorKind::Io(ErrorKind::PermissionDenied) => {
+                    UsbError::Busy(e.to_string())
+                }
                 _ => UsbError::Other(e.to_string()),
             })?;
         Ok(Self { port })
     }
 
     fn set_timeout(&mut self, timeout: Duration) -> Result<(), TransportError> {
-        self.port.set_timeout(timeout).map_err(|e| TransportError::Io(e.to_string()))
+        self.port
+            .set_timeout(timeout)
+            .map_err(|e| TransportError::Io(e.to_string()))
     }
 }
 
@@ -58,7 +67,10 @@ impl Transport for SerialTransport {
 
     fn write(&mut self, data: &[u8], timeout: Duration) -> Result<(), TransportError> {
         self.set_timeout(timeout)?;
-        self.port.write_all(data).and_then(|()| self.port.flush()).map_err(|e| convert(&e))
+        self.port
+            .write_all(data)
+            .and_then(|()| self.port.flush())
+            .map_err(|e| convert(&e))
     }
 
     fn write_empty(&mut self, _timeout: Duration) -> Result<(), TransportError> {
@@ -87,7 +99,9 @@ impl Transport for SerialTransport {
 fn convert(error: &std::io::Error) -> TransportError {
     match error.kind() {
         ErrorKind::TimedOut => TransportError::Timeout,
-        ErrorKind::NotFound | ErrorKind::BrokenPipe | ErrorKind::NotConnected => TransportError::Disconnected,
+        ErrorKind::NotFound | ErrorKind::BrokenPipe | ErrorKind::NotConnected => {
+            TransportError::Disconnected
+        }
         ErrorKind::PermissionDenied => TransportError::Disconnected,
         _ => TransportError::Io(error.to_string()),
     }

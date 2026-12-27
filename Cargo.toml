@@ -12,6 +12,7 @@ publish = false
 
 [workspace.dependencies]
 rustodin-adb = { path = "crates/rustodin-adb" }
+rustodin-app = { path = "crates/rustodin-app" }
 rustodin-core = { path = "crates/rustodin-core" }
 rustodin-diagnostics = { path = "crates/rustodin-diagnostics" }
 rustodin-firmware = { path = "crates/rustodin-firmware" }

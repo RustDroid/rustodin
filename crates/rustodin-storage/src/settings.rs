@@ -16,7 +16,10 @@ pub enum Theme {
 /// default, so files from other versions keep working.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-#[expect(clippy::struct_excessive_bools, reason = "each one is an independent checkbox")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each one is an independent checkbox"
+)]
 pub struct Settings {
     pub language: Option<Lang>,
     pub theme: Theme,
@@ -62,7 +65,11 @@ impl Settings {
     /// Brings hand-edited values back into range.
     #[must_use]
     pub(crate) fn sane(mut self) -> Self {
-        self.scale = if self.scale.is_finite() { self.scale.clamp(0.75, 2.0) } else { 1.0 };
+        self.scale = if self.scale.is_finite() {
+            self.scale.clamp(0.75, 2.0)
+        } else {
+            1.0
+        };
         self
     }
 }

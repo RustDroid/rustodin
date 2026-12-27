@@ -15,20 +15,38 @@ impl Paths {
     #[must_use]
     pub fn detect() -> Self {
         if let Some(folder) = std::env::var_os("RUSTODIN_HOME").filter(|v| !v.is_empty()) {
-            return Self { root: folder.into(), portable: false };
+            return Self {
+                root: folder.into(),
+                portable: false,
+            };
         }
         let program = std::env::current_exe().ok();
-        if let Some(root) = program.as_deref().and_then(Path::parent).and_then(portable_root) {
-            return Self { root, portable: true };
+        if let Some(root) = program
+            .as_deref()
+            .and_then(Path::parent)
+            .and_then(portable_root)
+        {
+            return Self {
+                root,
+                portable: true,
+            };
         }
-        let root = directories::ProjectDirs::from("", "", "rustodin")
-            .map_or_else(|| std::env::temp_dir().join("rustodin"), |dirs| dirs.data_dir().to_owned());
-        Self { root, portable: false }
+        let root = directories::ProjectDirs::from("", "", "rustodin").map_or_else(
+            || std::env::temp_dir().join("rustodin"),
+            |dirs| dirs.data_dir().to_owned(),
+        );
+        Self {
+            root,
+            portable: false,
+        }
     }
 
     #[must_use]
     pub fn at(root: impl Into<PathBuf>) -> Self {
-        Self { root: root.into(), portable: false }
+        Self {
+            root: root.into(),
+            portable: false,
+        }
     }
 
     #[must_use]
@@ -58,7 +76,10 @@ impl Paths {
 }
 
 fn portable_root(folder: &Path) -> Option<PathBuf> {
-    folder.join(PORTABLE_MARKER).is_file().then(|| folder.join("rustodin-data"))
+    folder
+        .join(PORTABLE_MARKER)
+        .is_file()
+        .then(|| folder.join("rustodin-data"))
 }
 
 #[cfg(test)]
@@ -70,6 +91,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         assert_eq!(portable_root(dir.path()), None);
         std::fs::write(dir.path().join(PORTABLE_MARKER), "").unwrap();
-        assert_eq!(portable_root(dir.path()), Some(dir.path().join("rustodin-data")));
+        assert_eq!(
+            portable_root(dir.path()),
+            Some(dir.path().join("rustodin-data"))
+        );
     }
 }

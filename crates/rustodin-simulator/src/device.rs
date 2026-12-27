@@ -129,6 +129,18 @@ impl SimulatedDevice {
         self
     }
 
+    /// Leaves Download Mode and enters it again, which clears every failure.
+    pub fn restart(&self) {
+        let mut state = self.lock();
+        state.phase = Phase::Idle;
+        state.outbox.clear();
+        state.pending.clear();
+        state.part_len = 128 * 1024;
+        state.image_bytes = 0;
+        state.connected = true;
+        state.silent = false;
+    }
+
     /// Plugs the cable in.
     #[must_use]
     pub fn connect(&self) -> SimulatedTransport {
@@ -242,7 +254,9 @@ impl State {
                     format!("@#MODEL={MODEL};VENDOR=RUSTODIN;SALES=SIM;VER={VERSION};DID=00;@#");
                 self.outbox.push_back(text.into_bytes());
             }
-            (Phase::Idle | Phase::Closed, _) => {
+            (Phase::Idle | Phase::Ended | Phase::Closed, _)
+                if self.phase != Phase::Ended || data.len() != CONTROL_LEN =>
+            {
                 // A real device ignores what it does not understand here.
                 self.violations
                     .push(format!("{} bytes outside a session", data.len()));
@@ -282,7 +296,7 @@ impl State {
             }
             (wire::FILE, wire::FILE_SEQUENCE, Phase::File) => {
                 let len = field(2) as usize;
-                if len == 0 || len % self.part_len != 0 {
+                if len == 0 || !len.is_multiple_of(self.part_len) {
                     self.refuse(group, "sequence size is not a multiple of the part size");
                     return;
                 }

@@ -31,7 +31,11 @@ impl Stability {
     }
 
     fn forget(&mut self, now: Instant) {
-        while self.drops.front().is_some_and(|at| now.duration_since(*at) > Self::WINDOW) {
+        while self
+            .drops
+            .front()
+            .is_some_and(|at| now.duration_since(*at) > Self::WINDOW)
+        {
             self.drops.pop_front();
         }
     }
@@ -51,6 +55,9 @@ mod tests {
         assert!(!stability.is_unstable(at(10)));
         stability.dropped(at(20));
         assert!(stability.is_unstable(at(20)));
-        assert!(!stability.is_unstable(at(65)), "the first one is old by now");
+        assert!(
+            !stability.is_unstable(at(65)),
+            "the first one is old by now"
+        );
     }
 }

@@ -1,0 +1,20 @@
+//! The application itself, without a window.
+//!
+//! [`App`] owns the state machine, the selected firmware, the device and the
+//! open session. The graphical interface runs it on a worker thread and the
+//! command line calls it directly, so both follow exactly the same rules.
+
+mod app;
+mod device;
+mod events;
+mod firmware;
+mod operations;
+mod snapshot;
+
+pub use app::App;
+pub use device::{Found, scan_devices};
+pub use events::{Event, FlashOptions, OperationReport, ProgressUpdate, StepOutcome, StepReport};
+pub use snapshot::{SlotView, Snapshot};
+
+/// Version of the program, as shown in reports.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");

@@ -15,7 +15,11 @@ pub enum StorageError {
     #[error("{path}: {source}")]
     Read { path: PathBuf, source: io::Error },
     #[error("{path}: {reason}; the old file was kept as {backup}")]
-    Damaged { path: PathBuf, reason: String, backup: PathBuf },
+    Damaged {
+        path: PathBuf,
+        reason: String,
+        backup: PathBuf,
+    },
 }
 
 impl Coded for StorageError {
@@ -68,7 +72,9 @@ impl Storage {
     /// Most recent first. Unreadable lines are skipped.
     #[must_use]
     pub fn history(&self) -> Vec<HistoryEntry> {
-        let Ok(file) = File::open(self.paths.history()) else { return Vec::new() };
+        let Ok(file) = File::open(self.paths.history()) else {
+            return Vec::new();
+        };
         let mut entries: Vec<HistoryEntry> = BufReader::new(file)
             .lines()
             .map_while(Result::ok)
@@ -85,9 +91,16 @@ impl Storage {
             fs::create_dir_all(&self.paths.root)?;
             let mut line = serde_json::to_string(entry)?;
             line.push('\n');
-            OpenOptions::new().create(true).append(true).open(&path)?.write_all(line.as_bytes())
+            OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&path)?
+                .write_all(line.as_bytes())
         };
-        append().map_err(|source| StorageError::Write { path: path.clone(), source })
+        append().map_err(|source| StorageError::Write {
+            path: path.clone(),
+            source,
+        })
     }
 
     pub fn clear_history(&self) -> Result<(), StorageError> {
@@ -103,7 +116,9 @@ impl Storage {
     /// Session logs, most recent first.
     #[must_use]
     pub fn log_sessions(&self) -> Vec<PathBuf> {
-        let Ok(folder) = fs::read_dir(self.paths.logs()) else { return Vec::new() };
+        let Ok(folder) = fs::read_dir(self.paths.logs()) else {
+            return Vec::new();
+        };
         let mut files: Vec<PathBuf> = folder
             .flatten()
             .map(|entry| entry.path())
@@ -119,7 +134,15 @@ fn load<T: Default + DeserializeOwned>(path: &Path) -> (T, Option<StorageError>)
     let text = match fs::read_to_string(path) {
         Ok(text) => text,
         Err(source) if source.kind() == io::ErrorKind::NotFound => return (T::default(), None),
-        Err(source) => return (T::default(), Some(StorageError::Read { path: path.to_owned(), source })),
+        Err(source) => {
+            return (
+                T::default(),
+                Some(StorageError::Read {
+                    path: path.to_owned(),
+                    source,
+                }),
+            );
+        }
     };
     match serde_json::from_str(&text) {
         Ok(value) => (value, None),
@@ -127,7 +150,11 @@ fn load<T: Default + DeserializeOwned>(path: &Path) -> (T, Option<StorageError>)
             // The next save would overwrite the user's file, so keep a copy.
             let backup = path.with_extension("damaged.json");
             let _ = fs::copy(path, &backup);
-            let damaged = StorageError::Damaged { path: path.to_owned(), reason: error.to_string(), backup };
+            let damaged = StorageError::Damaged {
+                path: path.to_owned(),
+                reason: error.to_string(),
+                backup,
+            };
             (T::default(), Some(damaged))
         }
     }
@@ -146,5 +173,8 @@ fn save(path: &Path, value: &impl Serialize) -> Result<(), StorageError> {
         file.sync_all()?;
         fs::rename(&partial, path)
     };
-    write().map_err(|source| StorageError::Write { path: path.to_owned(), source })
+    write().map_err(|source| StorageError::Write {
+        path: path.to_owned(),
+        source,
+    })
 }

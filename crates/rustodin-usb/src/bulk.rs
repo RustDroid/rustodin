@@ -49,8 +49,9 @@ impl BulkTransport {
 
 /// Finds the CDC data interface with one bulk endpoint in each direction.
 fn find_layout(device: &nusb::Device) -> Result<Layout, UsbError> {
-    let configuration =
-        device.active_configuration().map_err(|e| UsbError::Other(e.to_string()))?;
+    let configuration = device
+        .active_configuration()
+        .map_err(|e| UsbError::Other(e.to_string()))?;
     for setting in configuration.interface_alt_settings() {
         if setting.class() != CDC_DATA {
             continue;
@@ -79,18 +80,27 @@ impl Transport for BulkTransport {
     }
 
     fn write(&mut self, data: &[u8], timeout: Duration) -> Result<(), TransportError> {
-        let completion = self.output.transfer_blocking(Buffer::from(data.to_vec()), timeout);
+        let completion = self
+            .output
+            .transfer_blocking(Buffer::from(data.to_vec()), timeout);
         completion.status.map_err(convert)?;
         if completion.actual_len == data.len() {
             Ok(())
         } else {
             // Continuing would shift every following byte.
-            Err(TransportError::Io(format!("sent {} of {} bytes", completion.actual_len, data.len())))
+            Err(TransportError::Io(format!(
+                "sent {} of {} bytes",
+                completion.actual_len,
+                data.len()
+            )))
         }
     }
 
     fn write_empty(&mut self, timeout: Duration) -> Result<(), TransportError> {
-        self.output.transfer_blocking(Buffer::new(0), timeout).status.map_err(convert)
+        self.output
+            .transfer_blocking(Buffer::new(0), timeout)
+            .status
+            .map_err(convert)
     }
 
     fn read(&mut self, max: usize, timeout: Duration) -> Result<Vec<u8>, TransportError> {
@@ -101,7 +111,10 @@ impl Transport for BulkTransport {
         completion.status.map_err(convert)?;
         let received = completion.buffer.into_vec();
         if received.len() > max {
-            return Err(TransportError::Io(format!("received {} bytes instead of {max}", received.len())));
+            return Err(TransportError::Io(format!(
+                "received {} bytes instead of {max}",
+                received.len()
+            )));
         }
         Ok(received)
     }

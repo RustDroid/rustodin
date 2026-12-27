@@ -29,7 +29,12 @@ pub enum Verdict {
 }
 
 impl Verdict {
-    pub const ALL: [Self; 4] = [Self::Compatible, Self::Attention, Self::Incompatible, Self::NotVerified];
+    pub const ALL: [Self; 4] = [
+        Self::Compatible,
+        Self::Attention,
+        Self::Incompatible,
+        Self::NotVerified,
+    ];
 
     #[must_use]
     pub const fn key(self) -> &'static str {
@@ -79,7 +84,11 @@ impl Check {
 
     #[must_use]
     pub fn explanation(&self, lang: Lang) -> String {
-        let args: Vec<(&str, &str)> = self.args.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+        let args: Vec<(&str, &str)> = self
+            .args
+            .iter()
+            .map(|(k, v)| (k.as_str(), v.as_str()))
+            .collect();
         lang.tf(&self.key, &args)
     }
 }
@@ -116,7 +125,11 @@ impl Report {
             (Outcome::Unknown, false) => 3,
             (Outcome::Pass, _) => 4,
         };
-        let mut reasons: Vec<&Check> = self.checks.iter().filter(|c| c.outcome != Outcome::Pass).collect();
+        let mut reasons: Vec<&Check> = self
+            .checks
+            .iter()
+            .filter(|c| c.outcome != Outcome::Pass)
+            .collect();
         reasons.sort_by_key(|c| rank(c));
         reasons
     }
@@ -132,7 +145,14 @@ mod tests {
     use super::*;
 
     fn check(outcome: Outcome, critical: bool) -> Check {
-        Check { id: CheckId::Model, outcome, critical, key: String::new(), args: vec![], code: None }
+        Check {
+            id: CheckId::Model,
+            outcome,
+            critical,
+            key: String::new(),
+            args: vec![],
+            code: None,
+        }
     }
 
     #[test]

@@ -1,0 +1,30 @@
+[package]
+name = "rustodin-app"
+description = "The application itself, without a window: what the interface and the CLI share"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+chrono.workspace = true
+rustodin-adb.workspace = true
+rustodin-core.workspace = true
+rustodin-diagnostics.workspace = true
+rustodin-firmware.workspace = true
+rustodin-flash.workspace = true
+rustodin-logging.workspace = true
+rustodin-pit.workspace = true
+rustodin-protocol.workspace = true
+rustodin-simulator.workspace = true
+rustodin-storage.workspace = true
+rustodin-usb.workspace = true
+rustodin-validator.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

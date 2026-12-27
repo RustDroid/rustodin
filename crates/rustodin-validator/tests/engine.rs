@@ -5,7 +5,9 @@ use rustodin_diagnostics::ErrorCode;
 use rustodin_firmware::{FirmwareSet, Job, Package};
 use rustodin_pit::Pit;
 use rustodin_simulator::{Scenario, partition_table, profile, write_samples};
-use rustodin_validator::{CheckId, Context, DeviceIdentity, Outcome, Report, Verdict, evaluate, map_images};
+use rustodin_validator::{
+    CheckId, Context, DeviceIdentity, Outcome, Report, Verdict, evaluate, map_images,
+};
 use tempfile::TempDir;
 
 struct Fixture {
@@ -35,7 +37,8 @@ impl Fixture {
 
     fn with(mut self, fact: DeviceFact, value: &str) -> Self {
         self.device.facts.remove(&fact);
-        self.device.set(fact, value, Source::AdbProperty, Confidence::High);
+        self.device
+            .set(fact, value, Source::AdbProperty, Confidence::High);
         self
     }
 
@@ -56,7 +59,12 @@ impl Fixture {
 #[test]
 fn a_matching_set_is_compatible() {
     let report = Fixture::new().report();
-    assert_eq!(report.verdict, Verdict::Compatible, "{:#?}", report.reasons());
+    assert_eq!(
+        report.verdict,
+        Verdict::Compatible,
+        "{:#?}",
+        report.reasons()
+    );
 }
 
 #[test]
@@ -85,21 +93,36 @@ fn an_unknown_device_is_never_compatible() {
 #[test]
 fn a_device_typed_by_hand_needs_attention() {
     for identity in [DeviceIdentity::Manual, DeviceIdentity::CarriedOver] {
-        let fixture = Fixture { identity, ..Fixture::new() };
+        let fixture = Fixture {
+            identity,
+            ..Fixture::new()
+        };
         assert_eq!(fixture.report().verdict, Verdict::Attention);
     }
 }
 
 #[test]
 fn the_bootloader_can_only_go_forward() {
-    let cases = [("2", Outcome::Attention), ("3", Outcome::Pass), ("4", Outcome::Fail)];
+    let cases = [
+        ("2", Outcome::Attention),
+        ("3", Outcome::Pass),
+        ("4", Outcome::Fail),
+    ];
     for (installed, expected) in cases {
         let fixture = Fixture::new().with(DeviceFact::BootloaderRevision, installed);
-        assert_eq!(fixture.outcome(CheckId::Bootloader), expected, "installed {installed}");
+        assert_eq!(
+            fixture.outcome(CheckId::Bootloader),
+            expected,
+            "installed {installed}"
+        );
     }
     let mut unknown = Fixture::new();
     unknown.device.facts.remove(&DeviceFact::BootloaderRevision);
-    assert_eq!(unknown.outcome(CheckId::Bootloader), Outcome::Pass, "falls back to the version string");
+    assert_eq!(
+        unknown.outcome(CheckId::Bootloader),
+        Outcome::Pass,
+        "falls back to the version string"
+    );
     unknown.device.facts.remove(&DeviceFact::Bootloader);
     assert_eq!(unknown.report().verdict, Verdict::NotVerified);
 }
@@ -108,25 +131,41 @@ fn the_bootloader_can_only_go_forward() {
 fn damaged_and_unchecked_files_are_not_accepted() {
     let mut fixture = Fixture::new();
     let samples = write_samples(fixture.dir.path(), true).unwrap();
-    fixture.firmware.assign(Slot::Ap, Package::analyze(&samples.ap, Job::quiet()).unwrap());
+    fixture.firmware.assign(
+        Slot::Ap,
+        Package::analyze(&samples.ap, Job::quiet()).unwrap(),
+    );
     let report = fixture.report();
     assert_eq!(report.verdict, Verdict::Incompatible);
-    assert_eq!(report.get(CheckId::Integrity).unwrap().code, Some(ErrorCode::FwChecksum));
+    assert_eq!(
+        report.get(CheckId::Integrity).unwrap().code,
+        Some(ErrorCode::FwChecksum)
+    );
 
-    fixture.firmware.assign(Slot::Ap, Package::inspect(&samples.ap).unwrap());
+    fixture
+        .firmware
+        .assign(Slot::Ap, Package::inspect(&samples.ap).unwrap());
     assert_eq!(fixture.report().verdict, Verdict::NotVerified);
 }
 
 #[test]
 fn without_a_partition_table_there_is_no_green_light() {
-    let fixture = Fixture { pit: None, ..Fixture::new() };
+    let fixture = Fixture {
+        pit: None,
+        ..Fixture::new()
+    };
     assert_eq!(fixture.report().verdict, Verdict::NotVerified);
 }
 
 #[test]
 fn an_image_without_a_home_blocks() {
     let mut fixture = Fixture::new();
-    fixture.pit.as_mut().unwrap().entries.retain(|e| e.name != "RECOVERY");
+    fixture
+        .pit
+        .as_mut()
+        .unwrap()
+        .entries
+        .retain(|e| e.name != "RECOVERY");
     let report = fixture.report();
     assert_eq!(report.verdict, Verdict::Incompatible);
     let check = report.get(CheckId::Partitions).unwrap();
@@ -137,19 +176,36 @@ fn an_image_without_a_home_blocks() {
 #[test]
 fn an_image_that_cannot_fit_blocks() {
     let mut fixture = Fixture::new();
-    fixture.pit.as_mut().unwrap().entries.iter_mut().find(|e| e.name == "BOOT").unwrap().block_count = 8;
+    fixture
+        .pit
+        .as_mut()
+        .unwrap()
+        .entries
+        .iter_mut()
+        .find(|e| e.name == "BOOT")
+        .unwrap()
+        .block_count = 8;
     let report = fixture.report();
-    assert_eq!(report.get(CheckId::Partitions).unwrap().code, Some(ErrorCode::PitTooLarge));
+    assert_eq!(
+        report.get(CheckId::Partitions).unwrap().code,
+        Some(ErrorCode::PitTooLarge)
+    );
 }
 
 #[test]
 fn erasing_data_is_announced() {
     let mut fixture = Fixture::new();
     let samples = write_samples(fixture.dir.path(), false).unwrap();
-    fixture.firmware.assign(Slot::Csc, Package::analyze(&samples.csc, Job::quiet()).unwrap());
+    fixture.firmware.assign(
+        Slot::Csc,
+        Package::analyze(&samples.csc, Job::quiet()).unwrap(),
+    );
     let report = fixture.report();
     assert_eq!(report.verdict, Verdict::Attention);
-    assert_eq!(report.get(CheckId::UserData).unwrap().code, Some(ErrorCode::FwData));
+    assert_eq!(
+        report.get(CheckId::UserData).unwrap().code,
+        Some(ErrorCode::FwData)
+    );
 }
 
 #[test]
@@ -164,7 +220,11 @@ fn a_package_in_the_wrong_slot_blocks() {
 fn smaller_concerns_only_ask_for_attention() {
     let cases = [
         (DeviceFact::AndroidVersion, "15", CheckId::Android),
-        (DeviceFact::SecurityPatch, "2024-05-01", CheckId::SecurityPatch),
+        (
+            DeviceFact::SecurityPatch,
+            "2024-05-01",
+            CheckId::SecurityPatch,
+        ),
         (DeviceFact::Csc, "ZTO/ZTO", CheckId::Region),
         (DeviceFact::BatteryLevel, "20%", CheckId::Battery),
     ];
@@ -200,9 +260,21 @@ fn no_firmware_means_no_opinion() {
 #[test]
 fn every_explanation_exists_and_is_complete() {
     let mut reports = vec![Fixture::new().report()];
-    reports.push(Fixture { pit: None, identity: DeviceIdentity::Manual, ..Fixture::new() }.report());
+    reports.push(
+        Fixture {
+            pit: None,
+            identity: DeviceIdentity::Manual,
+            ..Fixture::new()
+        }
+        .report(),
+    );
     reports.push(Fixture::new().with(DeviceFact::Model, "SM-T000Y").report());
-    reports.push(Fixture::new().with(DeviceFact::Csc, "ZTO").with(DeviceFact::BatteryLevel, "5").report());
+    reports.push(
+        Fixture::new()
+            .with(DeviceFact::Csc, "ZTO")
+            .with(DeviceFact::BatteryLevel, "5")
+            .report(),
+    );
     for lang in Lang::ALL {
         for check in reports.iter().flat_map(|r| &r.checks) {
             assert!(lang.has(check.id.title_key()), "{}", check.id.title_key());

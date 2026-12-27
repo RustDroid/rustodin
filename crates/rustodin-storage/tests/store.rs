@@ -3,7 +3,8 @@
 use chrono::Local;
 use rustodin_core::{FirmwareKind, Lang};
 use rustodin_storage::{
-    HistoryEntry, Library, LibraryEntry, Operation, OperationResult, Paths, Settings, Storage, Theme,
+    HistoryEntry, Library, LibraryEntry, Operation, OperationResult, Paths, Settings, Storage,
+    Theme,
 };
 
 fn storage() -> (tempfile::TempDir, Storage) {
@@ -17,7 +18,10 @@ fn a_first_run_has_safe_defaults() {
     let (_dir, storage) = storage();
     let (settings, error) = storage.settings();
     assert!(error.is_none());
-    assert!(!settings.hardware_flash, "writing to real devices must be opt-in");
+    assert!(
+        !settings.hardware_flash,
+        "writing to real devices must be opt-in"
+    );
     assert!(settings.hide_identifiers);
     assert!(!settings.advanced);
 }
@@ -25,7 +29,12 @@ fn a_first_run_has_safe_defaults() {
 #[test]
 fn settings_survive_a_restart() {
     let (_dir, storage) = storage();
-    let settings = Settings { language: Some(Lang::PtBr), theme: Theme::Dark, scale: 1.25, ..Settings::default() };
+    let settings = Settings {
+        language: Some(Lang::PtBr),
+        theme: Theme::Dark,
+        scale: 1.25,
+        ..Settings::default()
+    };
     storage.save_settings(&settings).unwrap();
     assert_eq!(storage.settings().0, settings);
 }
@@ -46,7 +55,11 @@ fn a_damaged_file_is_kept_and_reported() {
 fn hand_edited_values_are_brought_into_range() {
     let (_dir, storage) = storage();
     std::fs::create_dir_all(&storage.paths().root).unwrap();
-    std::fs::write(storage.paths().settings(), r#"{"scale": 900.0, "from_the_future": 1}"#).unwrap();
+    std::fs::write(
+        storage.paths().settings(),
+        r#"{"scale": 900.0, "from_the_future": 1}"#,
+    )
+    .unwrap();
     let (settings, error) = storage.settings();
     assert!(error.is_none());
     assert!(settings.scale <= 2.0);
@@ -97,10 +110,16 @@ fn the_library_keeps_favorites() {
     library.remember(entry("a", 1));
     library.remember(entry("b", 2));
     library.toggle_favorite("a".as_ref());
-    library.remember(LibraryEntry { verified: false, ..entry("a", 1) });
+    library.remember(LibraryEntry {
+        verified: false,
+        ..entry("a", 1)
+    });
     assert!(library.sorted()[0].favorite && library.sorted()[0].verified);
     library.remember(entry("a", 5));
-    assert!(!library.sorted()[0].verified, "different bytes need a new check");
+    assert!(
+        !library.sorted()[0].verified,
+        "different bytes need a new check"
+    );
     storage.save_library(&library).unwrap();
     assert_eq!(storage.library().0, library);
     library.forget("a".as_ref());

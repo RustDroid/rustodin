@@ -20,12 +20,18 @@ impl RateMeter {
     pub fn update(&mut self, elapsed: Duration, done: u64) {
         self.window.push_back((elapsed, done));
         while self.window.len() > 2
-            && self.window.front().is_some_and(|(at, _)| elapsed.saturating_sub(*at) > Self::WINDOW)
+            && self
+                .window
+                .front()
+                .is_some_and(|(at, _)| elapsed.saturating_sub(*at) > Self::WINDOW)
         {
             self.window.pop_front();
         }
         let now = elapsed.as_secs_f32();
-        if self.samples.last().is_none_or(|(at, _)| now - at >= Self::SAMPLE)
+        if self
+            .samples
+            .last()
+            .is_none_or(|(at, _)| now - at >= Self::SAMPLE)
             && let Some(speed) = self.bytes_per_second()
         {
             if self.samples.len() == Self::MAX_SAMPLES {
@@ -51,7 +57,9 @@ impl RateMeter {
     pub fn remaining(&self, total: u64) -> Option<Duration> {
         let speed = self.bytes_per_second().filter(|s| *s >= 1.0)?;
         let (_, done) = self.window.back()?;
-        Some(Duration::from_secs_f64((total.saturating_sub(*done) as f64 / speed).min(359_999.0)))
+        Some(Duration::from_secs_f64(
+            (total.saturating_sub(*done) as f64 / speed).min(359_999.0),
+        ))
     }
 
     #[must_use]
@@ -82,7 +90,11 @@ mod tests {
         meter.update(Duration::ZERO, 0);
         assert_eq!(meter.remaining(100), None);
         meter.update(Duration::from_secs(9), 0);
-        assert_eq!(meter.remaining(100), None, "a stalled transfer has no estimate");
+        assert_eq!(
+            meter.remaining(100),
+            None,
+            "a stalled transfer has no estimate"
+        );
     }
 
     #[test]

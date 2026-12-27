@@ -104,7 +104,10 @@ pub struct Client {
 
 impl Default for Client {
     fn default() -> Self {
-        let port = std::env::var("ANDROID_ADB_SERVER_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(5037);
+        let port = std::env::var("ANDROID_ADB_SERVER_PORT")
+            .ok()
+            .and_then(|p| p.parse().ok())
+            .unwrap_or(5037);
         Self::at(SocketAddr::from((Ipv4Addr::LOCALHOST, port)))
     }
 }
@@ -143,7 +146,10 @@ impl Client {
         send(&mut stream, &format!("shell:{command}"))?;
         expect_okay(&mut stream)?;
         let mut output = Vec::new();
-        stream.take(MAX_OUTPUT).read_to_end(&mut output).map_err(|e| broken(&e))?;
+        stream
+            .take(MAX_OUTPUT)
+            .read_to_end(&mut output)
+            .map_err(|e| broken(&e))?;
         Ok(String::from_utf8_lossy(&output).into_owned())
     }
 
@@ -156,9 +162,18 @@ impl Client {
         }
         let properties = self.shell(&device.serial, "getprop")?;
         // Recovery images often lack these two. Their absence is not an error.
-        let battery = self.shell(&device.serial, "dumpsys battery").unwrap_or_default();
-        let storage = self.shell(&device.serial, "df -k /data").unwrap_or_default();
-        Ok(identify::profile_from(device.state.mode(), &properties, &battery, &storage))
+        let battery = self
+            .shell(&device.serial, "dumpsys battery")
+            .unwrap_or_default();
+        let storage = self
+            .shell(&device.serial, "df -k /data")
+            .unwrap_or_default();
+        Ok(identify::profile_from(
+            device.state.mode(),
+            &properties,
+            &battery,
+            &storage,
+        ))
     }
 
     pub fn reboot(&self, serial: &str, target: RebootTarget) -> Result<(), AdbError> {
@@ -184,8 +199,12 @@ impl Client {
     fn connect(&self) -> Result<TcpStream, AdbError> {
         let stream = TcpStream::connect_timeout(&self.address, CONNECT)
             .map_err(|e| AdbError::NoServer(e.to_string()))?;
-        stream.set_read_timeout(Some(ANSWER)).map_err(|e| broken(&e))?;
-        stream.set_write_timeout(Some(ANSWER)).map_err(|e| broken(&e))?;
+        stream
+            .set_read_timeout(Some(ANSWER))
+            .map_err(|e| broken(&e))?;
+        stream
+            .set_write_timeout(Some(ANSWER))
+            .map_err(|e| broken(&e))?;
         Ok(stream)
     }
 }
@@ -211,7 +230,9 @@ fn expect_okay(stream: &mut TcpStream) -> Result<(), AdbError> {
                 AdbError::Refused(reason)
             })
         }
-        other => Err(AdbError::Protocol(String::from_utf8_lossy(other).into_owned())),
+        other => Err(AdbError::Protocol(
+            String::from_utf8_lossy(other).into_owned(),
+        )),
     }
 }
 
