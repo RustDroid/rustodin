@@ -100,29 +100,29 @@ The interface is under construction. Screenshots will be captured from the real 
 
 **Core**
 
-| Feature | Status |
-|---|:---:|
-| Download Mode detection | 🧪 |
-| Firmware flashing | 🧪 |
-| BL, AP, CP, CSC, HOME_CSC, USERDATA | ✅ |
-| Real-time progress, speed and ETA | ✅ |
-| PIT viewer | ✅ |
-| PIT reading from the device | 🧪 |
-| Windows, Linux and macOS builds | ✅ |
+| | Feature |
+|:---:|---|
+| 🧪 | Download Mode detection |
+| 🧪 | Firmware flashing |
+| ✅ | BL, AP, CP, CSC, HOME_CSC, USERDATA |
+| ✅ | Real-time progress, speed and ETA |
+| ✅ | PIT viewer |
+| 🧪 | PIT reading from the device |
+| ✅ | Windows, Linux and macOS builds |
 
 </td>
 <td width="50%" valign="top">
 
 **Smart firmware analysis**
 
-| Feature | Status |
-|---|:---:|
-| Detection by content, not by name | ✅ |
-| TAR, TAR.MD5, ZIP, LZ4, sparse, IMG | ✅ |
-| Integrity verification | ✅ |
-| Model and bootloader checks | ✅ |
-| Metadata extraction | ✅ |
-| Device / firmware comparison | ✅ |
+| | Feature |
+|:---:|---|
+| ✅ | Detection by content, not by name |
+| ✅ | TAR, TAR.MD5, ZIP, LZ4, sparse, IMG |
+| ✅ | Integrity verification |
+| ✅ | Model and bootloader checks |
+| ✅ | Metadata extraction |
+| ✅ | Device / firmware comparison |
 
 </td>
 </tr>
@@ -131,28 +131,28 @@ The interface is under construction. Screenshots will be captured from the real 
 
 **Device management**
 
-| Feature | Status |
-|---|:---:|
-| Device information over ADB | 🧪 |
-| Reboot to system, recovery, download | 🧪 |
-| Identification in Download Mode | 🧪 |
-| USB and driver diagnostics | 🟡 |
-| Disconnect detection | 🧪 |
-| Several devices at once | 📋 |
+| | Feature |
+|:---:|---|
+| 🧪 | Device information over ADB |
+| 🧪 | Reboot to system, recovery, download |
+| 🧪 | Identification in Download Mode |
+| 🟡 | USB and driver diagnostics |
+| 🧪 | Disconnect detection |
+| 📋 | Several devices at once |
 
 </td>
 <td valign="top">
 
 **Safety and diagnostics**
 
-| Feature | Status |
-|---|:---:|
-| Firmware Compatibility Engine | ✅ |
-| Dry Run | ✅ |
-| Error catalog with codes and fixes | ✅ |
-| Structured logs, TXT and JSON export | ✅ |
-| Local operation history | ✅ |
-| Sanitized support reports | ✅ |
+| | Feature |
+|:---:|---|
+| ✅ | Firmware Compatibility Engine |
+| ✅ | Dry Run |
+| ✅ | Error catalog with codes and fixes |
+| ✅ | Structured logs, TXT and JSON export |
+| ✅ | Local operation history |
+| ✅ | Sanitized support reports |
 
 </td>
 </tr>
@@ -161,26 +161,26 @@ The interface is under construction. Screenshots will be captured from the real 
 
 **Experience**
 
-| Feature | Status |
-|---|:---:|
-| Light, dark and system themes | ✅ |
-| Drag and drop | ✅ |
-| Offline guides with search | ✅ |
-| English and Brazilian Portuguese | ✅ |
-| Beginner and advanced modes | ✅ |
+| | Feature |
+|:---:|---|
+| ✅ | Light, dark and system themes |
+| ✅ | Drag and drop |
+| ✅ | Offline guides with search |
+| ✅ | English and Brazilian Portuguese |
+| ✅ | Beginner and advanced modes |
 
 </td>
 <td valign="top">
 
 **Tools**
 
-| Feature | Status |
-|---|:---:|
-| Local firmware library, favorites | ✅ |
-| TAR and image inspector | ✅ |
-| SHA-256 and MD5 calculator | ✅ |
-| Portable mode | ✅ |
-| Update check, only on request | 📋 |
+| | Feature |
+|:---:|---|
+| ✅ | Local firmware library, favorites |
+| ✅ | TAR and image inspector |
+| ✅ | SHA-256 and MD5 calculator |
+| ✅ | Portable mode |
+| 📋 | Update check, only on request |
 
 </td>
 </tr>
@@ -447,11 +447,13 @@ flowchart TB
     engine --> shared
 
     classDef front fill:#8B5CF6,stroke:#0D1117,color:#F0F6FC
+    classDef group fill:none,stroke:#8B949E
     classDef core fill:#F74C00,stroke:#0D1117,color:#F0F6FC
     classDef link fill:#38BDF8,stroke:#0D1117,color:#0D1117
     classDef sim fill:#F0F6FC,stroke:#38BDF8,color:#0D1117,stroke-dasharray:4 3
     classDef base fill:#0D1117,stroke:#8B949E,color:#F0F6FC
     classDef device fill:#F0F6FC,stroke:#0D1117,color:#0D1117
+    class engine,links,shared group
 ```
 
 <details>

@@ -100,29 +100,29 @@ As capturas de tela são feitas pelo CI a partir do aplicativo real.
 
 **Essencial**
 
-| Recurso | Estado |
-|---|:---:|
-| Detecção do Download Mode | 🧪 |
-| Gravação de firmware | 🧪 |
-| BL, AP, CP, CSC, HOME_CSC, USERDATA | ✅ |
-| Progresso, velocidade e tempo restante | ✅ |
-| Visualizador de PIT | ✅ |
-| Leitura do PIT do aparelho | 🧪 |
-| Versões para Windows, Linux e macOS | ✅ |
+| | Recurso |
+|:---:|---|
+| 🧪 | Detecção do Download Mode |
+| 🧪 | Gravação de firmware |
+| ✅ | BL, AP, CP, CSC, HOME_CSC, USERDATA |
+| ✅ | Progresso, velocidade e tempo restante |
+| ✅ | Visualizador de PIT |
+| 🧪 | Leitura do PIT do aparelho |
+| ✅ | Versões para Windows, Linux e macOS |
 
 </td>
 <td width="50%" valign="top">
 
 **Análise de firmware**
 
-| Recurso | Estado |
-|---|:---:|
-| Detecção pelo conteúdo, não pelo nome | ✅ |
-| TAR, TAR.MD5, ZIP, LZ4, sparse, IMG | ✅ |
-| Verificação de integridade | ✅ |
-| Conferência de modelo e bootloader | ✅ |
-| Extração de metadados | ✅ |
-| Comparação entre aparelho e firmware | ✅ |
+| | Recurso |
+|:---:|---|
+| ✅ | Detecção pelo conteúdo, não pelo nome |
+| ✅ | TAR, TAR.MD5, ZIP, LZ4, sparse, IMG |
+| ✅ | Verificação de integridade |
+| ✅ | Conferência de modelo e bootloader |
+| ✅ | Extração de metadados |
+| ✅ | Comparação entre aparelho e firmware |
 
 </td>
 </tr>
@@ -131,28 +131,28 @@ As capturas de tela são feitas pelo CI a partir do aplicativo real.
 
 **Aparelho**
 
-| Recurso | Estado |
-|---|:---:|
-| Informações por ADB | 🧪 |
-| Reiniciar em sistema, recovery ou download | 🧪 |
-| Identificação no Download Mode | 🧪 |
-| Diagnóstico de USB e driver | 🟡 |
-| Detecção de desconexão | 🧪 |
-| Vários aparelhos ao mesmo tempo | 📋 |
+| | Recurso |
+|:---:|---|
+| 🧪 | Informações por ADB |
+| 🧪 | Reiniciar em sistema, recovery ou download |
+| 🧪 | Identificação no Download Mode |
+| 🟡 | Diagnóstico de USB e driver |
+| 🧪 | Detecção de desconexão |
+| 📋 | Vários aparelhos ao mesmo tempo |
 
 </td>
 <td valign="top">
 
 **Segurança e diagnóstico**
 
-| Recurso | Estado |
-|---|:---:|
-| Motor de compatibilidade | ✅ |
-| Simulação sem gravação (Dry Run) | ✅ |
-| Erros com código, causa e solução | ✅ |
-| Log estruturado, exportação TXT e JSON | ✅ |
-| Histórico local de operações | ✅ |
-| Relatório de suporte sem dados pessoais | ✅ |
+| | Recurso |
+|:---:|---|
+| ✅ | Motor de compatibilidade |
+| ✅ | Simulação sem gravação (Dry Run) |
+| ✅ | Erros com código, causa e solução |
+| ✅ | Log estruturado, exportação TXT e JSON |
+| ✅ | Histórico local de operações |
+| ✅ | Relatório de suporte sem dados pessoais |
 
 </td>
 </tr>
@@ -161,26 +161,26 @@ As capturas de tela são feitas pelo CI a partir do aplicativo real.
 
 **Experiência**
 
-| Recurso | Estado |
-|---|:---:|
-| Temas claro, escuro e do sistema | ✅ |
-| Arrastar e soltar | ✅ |
-| Guias sem internet, com pesquisa | ✅ |
-| Português brasileiro e inglês | ✅ |
-| Modos iniciante e avançado | ✅ |
+| | Recurso |
+|:---:|---|
+| ✅ | Temas claro, escuro e do sistema |
+| ✅ | Arrastar e soltar |
+| ✅ | Guias sem internet, com pesquisa |
+| ✅ | Português brasileiro e inglês |
+| ✅ | Modos iniciante e avançado |
 
 </td>
 <td valign="top">
 
 **Ferramentas**
 
-| Recurso | Estado |
-|---|:---:|
-| Biblioteca de firmwares e favoritos | ✅ |
-| Visualizador de TAR e imagens | ✅ |
-| Calculadora de SHA-256 e MD5 | ✅ |
-| Modo portátil | ✅ |
-| Busca de atualização, só a pedido | 📋 |
+| | Recurso |
+|:---:|---|
+| ✅ | Biblioteca de firmwares e favoritos |
+| ✅ | Visualizador de TAR e imagens |
+| ✅ | Calculadora de SHA-256 e MD5 |
+| ✅ | Modo portátil |
+| 📋 | Busca de atualização, só a pedido |
 
 </td>
 </tr>
@@ -449,11 +449,13 @@ flowchart TB
     engine --> shared
 
     classDef front fill:#8B5CF6,stroke:#0D1117,color:#F0F6FC
+    classDef group fill:none,stroke:#8B949E
     classDef core fill:#F74C00,stroke:#0D1117,color:#F0F6FC
     classDef link fill:#38BDF8,stroke:#0D1117,color:#0D1117
     classDef sim fill:#F0F6FC,stroke:#38BDF8,color:#0D1117,stroke-dasharray:4 3
     classDef base fill:#0D1117,stroke:#8B949E,color:#F0F6FC
     classDef device fill:#F0F6FC,stroke:#0D1117,color:#0D1117
+    class engine,links,shared group
 ```
 
 <details>
