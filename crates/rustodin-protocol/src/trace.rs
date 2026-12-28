@@ -3,6 +3,7 @@
 use std::fmt;
 use std::time::Duration;
 
+use crate::error::SHOWN_REPLY;
 use crate::{CONTROL_LEN, Transport, TransportError, TransportKind};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -15,7 +16,7 @@ pub enum Direction {
 pub struct TraceEvent {
     pub direction: Direction,
     pub len: usize,
-    /// The first bytes, enough to identify a command.
+    /// The first bytes, enough to identify a command. Empty for a long reply.
     pub head: Vec<u8>,
 }
 
@@ -40,7 +41,10 @@ impl<F: FnMut(TraceEvent) + Send> Traced<F> {
 
     fn report(&mut self, direction: Direction, data: &[u8]) {
         if data.len() <= CONTROL_LEN {
-            let head = data[..data.len().min(32)].to_vec();
+            let head = match direction {
+                Direction::Received if data.len() > SHOWN_REPLY => Vec::new(),
+                _ => data[..data.len().min(32)].to_vec(),
+            };
             (self.sink)(TraceEvent {
                 direction,
                 len: data.len(),

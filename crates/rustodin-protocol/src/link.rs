@@ -59,14 +59,18 @@ impl Link {
     }
 }
 
-/// What follows a description. A serial port may join two answers in one read.
+/// What follows the descriptions. A serial port may join answers in one read.
 fn without_description(reply: Vec<u8>) -> Vec<u8> {
-    let Some(body) = reply.strip_prefix(b"@#") else {
-        return reply;
-    };
-    let end = body.windows(2).position(|pair| pair == b"@#");
-    let rest = end.map_or(&[][..], |end| &body[end + 2..]);
-    rest.iter().copied().skip_while(|byte| *byte == 0).collect()
+    let mut rest = reply.as_slice();
+    loop {
+        let zeros = rest.iter().take_while(|byte| **byte == 0).count();
+        rest = &rest[zeros..];
+        let Some(body) = rest.strip_prefix(b"@#") else {
+            return rest.to_vec();
+        };
+        let end = body.windows(2).position(|pair| pair == b"@#");
+        rest = end.map_or(&[], |end| &body[end + 2..]);
+    }
 }
 
 /// Answer to the description query: `KEY=value;` pairs between `@#` and `@#`.
@@ -143,6 +147,7 @@ mod tests {
         assert!(begin(&[b"LOKE"]).is_ok());
         assert!(begin(&[b"@#MODEL=SM-A015M;@#", b"", b"LOKE"]).is_ok());
         assert!(begin(&[b"@#MODEL=SM-A015M;@#\0\0LOKE"]).is_ok());
+        assert!(begin(&[b"@#MODEL=A;@#\0\0@#MODEL=A;@#LOKE"]).is_ok());
         assert!(matches!(
             begin(&[b"NOPE", b"LOKE"]),
             Err(ProtocolError::Handshake(_))
@@ -164,5 +169,27 @@ mod tests {
         for raw in [&b""[..], b"LOKE", b"@#", b"@#@#", &[0xFF; 40]] {
             assert_eq!(DownloadInfo::parse(raw), None);
         }
+    }
+
+    /// It has identifiers of the very unit, whole or in part.
+    #[test]
+    fn a_description_never_reaches_a_message() {
+        for reply in [
+            &b"\0\0@#MODEL=SM-A015M;UN=0123456789;@#"[..],
+            b"456789;DID=0123;@#LOKE",
+        ] {
+            let error = begin(&[reply, b"", b""]).unwrap_err().to_string();
+            assert!(!error.contains("34, 35"), "{error}");
+
+            let mut events = Vec::new();
+            let script = Box::new(Script([reply.to_vec()].into()));
+            let read = crate::Traced::new(script, |event| events.push(event))
+                .read(1024, HELLO_TIMEOUT)
+                .unwrap();
+            assert_eq!(read, reply, "the reply itself does not change");
+            assert_eq!((events[0].len, events[0].head.len()), (reply.len(), 0));
+        }
+        let error = begin(&[b"NOPE"]).unwrap_err().to_string();
+        assert!(error.contains("4e, 4f, 50, 45"), "{error}");
     }
 }

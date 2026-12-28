@@ -35,13 +35,26 @@ impl fmt::Display for DeviceFailure {
     }
 }
 
+/// The longest reply that is shown byte by byte. Every answer to a command fits.
+/// Longer ones may be the description of the device, or a part of it, and that
+/// has identifiers of the very unit.
+pub(crate) const SHOWN_REPLY: usize = 8;
+
+fn shown(reply: &[u8]) -> String {
+    if reply.len() <= SHOWN_REPLY {
+        format!("{reply:02x?}")
+    } else {
+        format!("{} bytes", reply.len())
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ProtocolError {
     #[error(transparent)]
     Transport(#[from] TransportError),
-    #[error("unexpected handshake reply: {0:02x?}")]
+    #[error("unexpected handshake reply: {}", shown(.0))]
     Handshake(Vec<u8>),
-    #[error("the device answered {received:02x?} to command 0x{command:02x}")]
+    #[error("the device answered {} to command 0x{command:02x}", shown(received))]
     UnexpectedReply { command: u32, received: Vec<u8> },
     #[error("the device refused command 0x{command:02x} with code {failure}")]
     Refused {
