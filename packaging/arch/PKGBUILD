@@ -1,0 +1,71 @@
+# Maintainer: Rustodin contributors <https://github.com/RustDroid/rustodin>
+#
+# In a clone of the repository, `makepkg -si` builds the commit that is checked
+# out. Alone, as in the AUR, this file gets the version below from GitHub.
+
+_version=0.1.0-alpha.2
+pkgname=rustodin
+# pacman allows no hyphen in a version. It sorts 0.1.0alpha.2 before 0.1.0.
+pkgver=${_version/-/}
+pkgrel=1
+pkgdesc='Checks, simulates and flashes firmware on Samsung Galaxy devices'
+arch=(x86_64 aarch64)
+url='https://github.com/RustDroid/rustodin'
+license=('MIT OR Apache-2.0' OFL-1.1)
+# Most of these are loaded while running, so they are not in the programs.
+depends=(
+  gcc-libs
+  glibc
+  hicolor-icon-theme
+  libglvnd
+  libx11
+  libxcursor
+  libxi
+  libxkbcommon
+  libxkbcommon-x11
+  wayland
+)
+makedepends=(cargo git)
+optdepends=(
+  'android-tools: identify the device, restart it and install packages by ADB Sideload'
+  'xdg-desktop-portal: file dialogs, with the portal of the desktop'
+)
+# The release build is already stripped.
+options=(!debug)
+
+_clone=${startdir:-$PWD}/../..
+if [[ -f $_clone/crates/rustodin-ui/Cargo.toml ]]; then
+  source=("$pkgname::git+file://$(realpath "$_clone")#commit=$(git -C "$_clone" rev-parse HEAD)")
+else
+  source=("$pkgname::git+$url.git#tag=v$_version")
+fi
+sha256sums=(SKIP)
+
+prepare() {
+  cd "$pkgname"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked
+}
+
+build() {
+  cd "$pkgname"
+  export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
+  # Keeps the folder of whoever builds it out of the programs.
+  export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$srcdir=/build"
+  cargo build --frozen --release -p rustodin-ui -p rustodin-cli
+}
+
+package() {
+  cd "$pkgname"
+  install -Dm755 -t "$pkgdir/usr/bin" target/release/rustodin target/release/rustodin-cli
+  install -Dm644 -t "$pkgdir/usr/lib/udev/rules.d" packaging/linux/60-rustodin.rules
+  install -Dm644 -t "$pkgdir/usr/share/applications" packaging/linux/rustodin.desktop
+  local size
+  for size in 128 256 512; do
+    install -Dm644 "assets/icons/rustodin-$size.png" \
+      "$pkgdir/usr/share/icons/hicolor/${size}x$size/apps/rustodin.png"
+  done
+  install -Dm644 assets/icon.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/rustodin.svg"
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE-MIT assets/fonts/OFL.txt
+  install -Dm644 assets/fonts/README.md "$pkgdir/usr/share/doc/$pkgname/FONTS.md"
+}

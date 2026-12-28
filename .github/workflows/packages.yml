@@ -51,6 +51,7 @@ jobs:
           mkdir -p dist out
           cp target/${{ matrix.target }}/release/{rustodin,rustodin-cli}.exe LICENSE-MIT LICENSE-APACHE README.md README.pt-BR.md dist/
           cp assets/fonts/OFL.txt dist/
+          cp assets/fonts/README.md dist/FONTS.md
           echo "VERSION=$(python scripts/version.py)" >> "$GITHUB_ENV"
       - name: Installer
         shell: pwsh
@@ -114,6 +115,7 @@ jobs:
           mkdir "$folder"
           cp target/release/{rustodin,rustodin-cli} LICENSE-MIT LICENSE-APACHE README.md README.pt-BR.md assets/fonts/OFL.txt \
             packaging/linux/{60-rustodin.rules,rustodin.desktop} assets/icons/rustodin-256.png "$folder/"
+          cp assets/fonts/README.md "$folder/FONTS.md"
           tar czf "out/$folder.tar.gz" "$folder"
       - name: Install the DEB and start the program
         run: |
@@ -124,6 +126,22 @@ jobs:
         with:
           name: linux-${{ matrix.arch }}
           path: out/*
+          if-no-files-found: error
+
+  arch:
+    name: Arch Linux x86_64
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    timeout-minutes: 45
+    steps:
+      # Git first, or the checkout has no history for makepkg to clone.
+      - run: pacman -Syu --noconfirm --needed git namcap python rust
+      - uses: actions/checkout@v7
+      - run: scripts/explain.sh packaging/arch/build.sh out/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: arch-x86_64
+          path: out/*.pkg.tar.zst
           if-no-files-found: error
 
   macos:
@@ -165,7 +183,7 @@ jobs:
 
   checksums:
     name: Checksums
-    needs: [windows, linux, macos]
+    needs: [windows, linux, arch, macos]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
