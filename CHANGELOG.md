@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+
+- On Linux, the udev rule stopped working right after the device was connected, so ModemManager could talk to it.
+
 ## [0.1.0-alpha.2] - 2026-12-27
 
 ### Added

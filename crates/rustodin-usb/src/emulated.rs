@@ -233,12 +233,18 @@ fn the_udev_rule_applies_to_the_device() {
     let cable = Cable::plug(&SimulatedDevice::new(Scenario::Success));
     let file = format!("/dev/bus/usb/{}/{:03}", cable.usb.bus, cable.usb.address);
     assert!(fs::exists(&file).unwrap(), "{file}");
-    eventually("the rule is applied", || {
-        let output = Command::new("udevadm")
-            .args(["info", "--query=property", "--name", &file])
-            .output()
-            .unwrap();
-        let text = String::from_utf8_lossy(&output.stdout);
-        (text.contains("ID_MM_DEVICE_IGNORE=1") && text.contains(":uaccess:")).then_some(())
-    });
+    let udevadm = |args: &[&str]| {
+        let output = Command::new("udevadm").args(args).output().unwrap();
+        assert!(output.status.success(), "{output:?}");
+        String::from_utf8(output.stdout).unwrap()
+    };
+    // Each event replaces what the last one left, so only the end counts.
+    udevadm(&["settle", "--timeout=20"]);
+    let text = udevadm(&["info", "--query=property", "--name", &file]);
+    let has = |key: &str, value: &str| {
+        text.lines()
+            .any(|line| line.starts_with(key) && line.contains(value))
+    };
+    assert!(has("CURRENT_TAGS=", ":uaccess:"), "{text}");
+    assert!(has("ID_MM_DEVICE_IGNORE=", "1"), "{text}");
 }

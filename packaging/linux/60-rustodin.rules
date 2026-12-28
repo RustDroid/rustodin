@@ -5,8 +5,11 @@
 #   sudo cp 60-rustodin.rules /etc/udev/rules.d/
 #   sudo udevadm control --reload
 # Then disconnect and connect the cable again.
+#
+# The kernel sends one more event when a driver takes the device, and udev then
+# forgets what the rules said before. So they apply to every event but "remove".
 
-ACTION=="add|change", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04e8", ATTR{idProduct}=="6601|685d|68c3", TAG+="uaccess"
+ACTION!="remove", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04e8", ATTR{idProduct}=="6601|685d|68c3", TAG+="uaccess"
 
 # ModemManager would send commands of its own to the device.
-ACTION=="add|change", SUBSYSTEM=="usb", ATTR{idVendor}=="04e8", ATTR{idProduct}=="6601|685d|68c3", ENV{ID_MM_DEVICE_IGNORE}="1"
+ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="04e8", ATTR{idProduct}=="6601|685d|68c3", ENV{ID_MM_DEVICE_IGNORE}="1"
