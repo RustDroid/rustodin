@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Fixed
 
 - On Linux, the udev rule stopped working right after the device was connected, so ModemManager could talk to it.
+- The progress of the preparation no longer shows for a moment when a flash begins.
 
 ## [0.1.0-alpha.2] - 2026-12-27
 

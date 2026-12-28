@@ -281,7 +281,10 @@ impl Rustodin {
     fn handle(&mut self, ctx: &Context, message: Message) {
         match message {
             Message::App(Event::Changed(snapshot)) => {
-                if snapshot.state != self.snapshot.state && !snapshot.state.is_busy() {
+                // Progress belongs to one state. Only the end of a flash keeps
+                // it, so that the bar does not go back to zero for a moment.
+                let same = snapshot.state == self.snapshot.state;
+                if !same && snapshot.state != AppState::Verifying {
                     self.progress = None;
                 }
                 self.snapshot = snapshot;
@@ -590,5 +593,44 @@ impl eframe::App for Rustodin {
         self.show_dialogs(&ctx);
         self.files
             .show(&ctx, frame, self.settings.firmware_folder.as_ref());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rustodin_logging::LogHub;
+    use rustodin_storage::{Paths, Storage};
+
+    use super::*;
+
+    #[test]
+    fn a_flash_does_not_begin_with_the_progress_of_the_preparation() {
+        let ctx = Context::default();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let storage = Storage::new(Paths::at(dir.path().join("data")));
+        let worker = Worker::start(&ctx, false, |sink| {
+            App::new(storage, LogHub::default(), sink)
+        });
+        let mut gui = Rustodin::new(&ctx, worker);
+        let mut fraction = |state, done| {
+            let snapshot = Snapshot {
+                state,
+                ..Snapshot::default()
+            };
+            gui.handle(&ctx, Message::App(Event::Changed(Arc::new(snapshot))));
+            let before = gui.fraction();
+            let update = ProgressUpdate {
+                done,
+                total: 100,
+                ..ProgressUpdate::default()
+            };
+            gui.handle(&ctx, Message::App(Event::Progress(update)));
+            before
+        };
+        assert_eq!(fraction(AppState::Preparing, 90), 0.0);
+        assert_eq!(fraction(AppState::Flashing, 50), 0.0);
+        assert_eq!(fraction(AppState::Flashing, 100), 0.5);
+        assert_eq!(fraction(AppState::Verifying, 100), 1.0);
+        assert_eq!(fraction(AppState::Completed, 0), 1.0);
     }
 }
