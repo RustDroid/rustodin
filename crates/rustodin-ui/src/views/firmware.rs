@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use eframe::egui::{Button, Grid, ProgressBar, Rect, RichText, ScrollArea, TextEdit, Ui, vec2};
-use rustodin_app::Snapshot;
-use rustodin_core::{DeviceFact, FirmwareFact, Slot};
+use rustodin_app::{Relation, Snapshot};
+use rustodin_core::Slot;
 use rustodin_firmware::Compression;
 use rustodin_storage::OperationResult;
 
@@ -47,74 +47,13 @@ impl Default for FirmwarePanel {
     }
 }
 
-/// How the firmware compares with the device in one row.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Relation {
-    Same,
-    Newer,
-    Older,
-    Different,
-    Unknown,
-}
-
-impl Relation {
-    const fn look(self) -> (Tone, &'static str, &'static str) {
-        match self {
-            Self::Same => (Tone::Green, "=", "gui.compare.same"),
-            Self::Newer => (Tone::Blue, icon::UP, "gui.compare.newer"),
-            Self::Older => (Tone::Red, icon::DOWN, "gui.compare.older"),
-            Self::Different => (Tone::Amber, "≠", "gui.compare.different"),
-            Self::Unknown => (Tone::Grey, icon::UNKNOWN, "gui.compare.unknown"),
-        }
-    }
-}
-
-/// Facts that exist on both sides. The flag says whether a larger value is newer.
-const PAIRS: [(DeviceFact, FirmwareFact, bool); 8] = [
-    (DeviceFact::Model, FirmwareFact::Model, false),
-    (
-        DeviceFact::AndroidVersion,
-        FirmwareFact::AndroidVersion,
-        true,
-    ),
-    (DeviceFact::OneUi, FirmwareFact::OneUi, true),
-    (
-        DeviceFact::BootloaderRevision,
-        FirmwareFact::BootloaderRevision,
-        true,
-    ),
-    (DeviceFact::SecurityPatch, FirmwareFact::SecurityPatch, true),
-    (DeviceFact::Csc, FirmwareFact::Csc, false),
-    (DeviceFact::BuildNumber, FirmwareFact::BuildNumber, false),
-    (DeviceFact::Codename, FirmwareFact::Codename, false),
-];
-
-fn relation(device: Option<&str>, firmware: Option<&str>, ordered: bool) -> Relation {
-    let (Some(device), Some(firmware)) = (device, firmware) else {
-        return Relation::Unknown;
-    };
-    if device == firmware {
-        return Relation::Same;
-    }
-    if !ordered {
-        return Relation::Different;
-    }
-    let key = |text: &str| -> Vec<u32> {
-        // "14", "6.1" and "2025-06-01" compare by their numbers. The bootloader
-        // revision continues with letters after 9.
-        text.split(['.', '-'])
-            .map(|part| {
-                part.parse()
-                    .ok()
-                    .or_else(|| u32::from_str_radix(part, 36).ok())
-                    .unwrap_or(0)
-            })
-            .collect()
-    };
-    match key(firmware).cmp(&key(device)) {
-        std::cmp::Ordering::Greater => Relation::Newer,
-        std::cmp::Ordering::Less => Relation::Older,
-        std::cmp::Ordering::Equal => Relation::Same,
+const fn relation_look(relation: Relation) -> (Tone, &'static str) {
+    match relation {
+        Relation::Same => (Tone::Green, "="),
+        Relation::Newer => (Tone::Blue, icon::UP),
+        Relation::Older => (Tone::Red, icon::DOWN),
+        Relation::Different => (Tone::Amber, "≠"),
+        Relation::Unknown => (Tone::Grey, icon::UNKNOWN),
     }
 }
 
@@ -150,7 +89,7 @@ impl Rustodin {
             });
     }
 
-    fn compare(&self, ui: &mut Ui, snapshot: &Snapshot) {
+    fn compare(&mut self, ui: &mut Ui, snapshot: &Snapshot) {
         let lang = self.lang;
         group(ui, lang.t("gui.compare.title"), |ui| {
             let dark = is_dark(ui);
@@ -168,14 +107,9 @@ impl Rustodin {
                         ui.label(bold(lang.t(key)));
                     }
                     ui.end_row();
-                    for (on_device, in_firmware, ordered) in PAIRS {
-                        let device = snapshot
-                            .device
-                            .as_ref()
-                            .and_then(|d| d.facts.get(&on_device));
-                        let firmware = snapshot.firmware_fact(in_firmware);
-                        ui.label(lang.t(on_device.key()));
-                        for value in [device, firmware] {
+                    for row in snapshot.comparison() {
+                        ui.label(lang.t(row.fact.key()));
+                        for value in [row.device, row.firmware] {
                             ui.horizontal(|ui| match value {
                                 Some(value) => {
                                     ui.label(&value.value);
@@ -186,17 +120,18 @@ impl Rustodin {
                                 }
                             });
                         }
-                        let result = relation(
-                            device.map(|v| v.value.as_str()),
-                            firmware.map(|v| v.value.as_str()),
-                            ordered,
-                        );
-                        let (tone, mark, key) = result.look();
-                        ui.label(tinted(format!("{mark} {}", lang.t(key)), tone.ink(dark)));
+                        let (tone, mark) = relation_look(row.relation);
+                        let result = format!("{mark} {}", lang.t(row.relation.key()));
+                        ui.label(tinted(result, tone.ink(dark)));
                         ui.end_row();
                     }
                 });
             ui.weak(lang.t("gui.compare.note"));
+            ui.add_space(4.0);
+            let save = Button::new(format!("{} {}", icon::SAVE, lang.t("gui.compare.save")));
+            if ui.add_enabled(snapshot.can_compare(), save).clicked() {
+                self.files.ask(Purpose::Comparison);
+            }
         });
     }
 
@@ -480,25 +415,5 @@ impl Rustodin {
         {
             self.dialogs.push(Dialog::ClearHistory);
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn versions_compare_by_number() {
-        let compare = |d, f| relation(Some(d), Some(f), true);
-        assert_eq!(compare("9", "14"), Relation::Newer);
-        assert_eq!(compare("9", "A"), Relation::Newer);
-        assert_eq!(compare("A", "9"), Relation::Older);
-        assert_eq!(compare("6.1", "6.1.1"), Relation::Newer);
-        assert_eq!(compare("2025-06-01", "2025-01-01"), Relation::Older);
-        assert_eq!(
-            relation(Some("ZTO"), Some("OXM"), false),
-            Relation::Different
-        );
-        assert_eq!(relation(None, Some("14"), true), Relation::Unknown);
     }
 }

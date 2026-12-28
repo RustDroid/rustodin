@@ -29,7 +29,7 @@ app=$work/Rustodin.AppDir
 install -Dm755 target/release/rustodin "$app/usr/bin/rustodin"
 install -Dm755 target/release/rustodin-cli "$app/usr/bin/rustodin-cli"
 install -Dm644 packaging/linux/60-rustodin.rules "$app/usr/share/rustodin/60-rustodin.rules"
-install -Dm644 LICENSE "$app/usr/share/doc/rustodin/LICENSE"
+install -Dm644 -t "$app/usr/share/doc/rustodin" LICENSE-MIT LICENSE-APACHE
 install -Dm644 assets/fonts/OFL.txt "$app/usr/share/doc/rustodin/OFL.txt"
 install -Dm644 assets/icons/rustodin-256.png "$app/usr/share/icons/hicolor/256x256/apps/rustodin.png"
 install -m644 assets/icons/rustodin-256.png "$app/rustodin.png"

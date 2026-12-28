@@ -4,8 +4,13 @@ description = "A Samsung device in Download Mode that exists only in memory"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 repository.workspace = true
 publish.workspace = true
+
+[features]
+# Plugs the device into the USB bus of Linux. For tests.
+usbip = []
 
 [dependencies]
 lz4_flex.workspace = true

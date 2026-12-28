@@ -727,8 +727,9 @@ impl App {
         }
     }
 
-    pub fn save_text(&mut self, path: &Path, text: &str) {
-        self.save(path, text.as_bytes());
+    /// Returns whether the file was written. A failure is also shown.
+    pub fn save_text(&mut self, path: &Path, text: &str) -> bool {
+        self.save(path, text.as_bytes())
     }
 
     /// Saves the partition table exactly as received.
@@ -738,18 +739,22 @@ impl App {
         }
     }
 
-    fn save(&mut self, path: &Path, bytes: &[u8]) {
+    fn save(&mut self, path: &Path, bytes: &[u8]) -> bool {
         match std::fs::write(path, bytes) {
-            Ok(()) => self.log.write(
-                self.info(Module::Storage, "log.saved")
-                    .arg("file", path.display()),
-            ),
+            Ok(()) => {
+                self.log.write(
+                    self.info(Module::Storage, "log.saved")
+                        .arg("file", path.display()),
+                );
+                true
+            }
             Err(error) => {
                 self.problem(Diagnosis::new(
                     ErrorCode::IoWrite,
                     Stage::Tools,
                     error.to_string(),
                 ));
+                false
             }
         }
     }

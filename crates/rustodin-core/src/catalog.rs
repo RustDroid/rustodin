@@ -138,6 +138,24 @@ mod tests {
     }
 
     #[test]
+    fn knows_every_galaxy_s20_fe() {
+        for number in [
+            "SM-G780F",
+            "SM-G780G",
+            "SM-G7810",
+            "SM-G781B",
+            "SM-G781N",
+            "SM-G781U",
+            "SM-G781U1",
+            "SM-G781V",
+            "SM-G781W",
+        ] {
+            let model = find(number).unwrap();
+            assert!(model.name.starts_with("Galaxy S20 FE"), "{model:?}");
+        }
+    }
+
+    #[test]
     fn searches_by_name_and_number() {
         assert!(search("s23 ultra").any(|m| m.number == "SM-S918B"));
         assert!(search("918b").all(|m| m.number.contains("918B")));

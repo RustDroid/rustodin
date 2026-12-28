@@ -4,6 +4,7 @@ description = "Command-line interface of Rustodin"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
@@ -25,6 +26,9 @@ serde_json.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+rustodin-simulator = { workspace = true, features = ["usbip"] }
 
 [lints]
 workspace = true

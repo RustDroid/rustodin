@@ -57,6 +57,30 @@ jobs:
       - run: scripts/explain.sh cargo test --workspace --locked --no-fail-fast
       - run: scripts/explain.sh cargo build --release --locked
 
+  # A device that the kernel sees on the USB bus, instead of one in memory.
+  usb:
+    name: Emulated USB device
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup show
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - name: Drivers and udev rule
+        run: |
+          sudo modprobe -a vhci-hcd usbserial
+          echo 04e8 685d | sudo tee /sys/bus/usb-serial/drivers/generic/new_id
+          sudo cp packaging/linux/60-rustodin.rules /etc/udev/rules.d/
+          sudo udevadm control --reload
+      - run: scripts/explain.sh cargo test --locked -p rustodin-usb --lib emulated -- --ignored
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo
+      - run: scripts/explain.sh cargo test --locked -p rustodin-cli --test emulated -- --ignored
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo
+
   # The pictures of the README come from here.
   screenshots:
     name: Screenshots

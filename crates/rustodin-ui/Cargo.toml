@@ -4,6 +4,7 @@ description = "Graphical interface of Rustodin"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 repository.workspace = true
 publish.workspace = true
 default-run = "rustodin"
@@ -67,13 +68,14 @@ assets = [
     ["../../assets/icons/rustodin-256.png", "usr/share/icons/hicolor/256x256/apps/rustodin.png", "644"],
     ["../../assets/icons/rustodin-512.png", "usr/share/icons/hicolor/512x512/apps/rustodin.png", "644"],
     ["../../assets/icon.svg", "usr/share/icons/hicolor/scalable/apps/rustodin.svg", "644"],
-    ["../../LICENSE", "usr/share/doc/rustodin/", "644"],
+    ["../../LICENSE-MIT", "usr/share/doc/rustodin/", "644"],
+    ["../../LICENSE-APACHE", "usr/share/doc/rustodin/", "644"],
     ["../../assets/fonts/OFL.txt", "usr/share/doc/rustodin/", "644"],
 ]
 
 [package.metadata.generate-rpm]
 name = "rustodin"
-license = "LicenseRef-See-LICENSE"
+license = "MIT OR Apache-2.0"
 summary = "Checks, simulates and flashes firmware on Samsung Galaxy devices"
 assets = [
     { source = "target/release/rustodin", dest = "/usr/bin/", mode = "755" },
@@ -84,7 +86,8 @@ assets = [
     { source = "../../assets/icons/rustodin-256.png", dest = "/usr/share/icons/hicolor/256x256/apps/rustodin.png", mode = "644" },
     { source = "../../assets/icons/rustodin-512.png", dest = "/usr/share/icons/hicolor/512x512/apps/rustodin.png", mode = "644" },
     { source = "../../assets/icon.svg", dest = "/usr/share/icons/hicolor/scalable/apps/rustodin.svg", mode = "644" },
-    { source = "../../LICENSE", dest = "/usr/share/doc/rustodin/", mode = "644", doc = true },
+    { source = "../../LICENSE-MIT", dest = "/usr/share/doc/rustodin/", mode = "644", doc = true },
+    { source = "../../LICENSE-APACHE", dest = "/usr/share/doc/rustodin/", mode = "644", doc = true },
     { source = "../../assets/fonts/OFL.txt", dest = "/usr/share/doc/rustodin/", mode = "644", doc = true },
 ]
 

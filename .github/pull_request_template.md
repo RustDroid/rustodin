@@ -13,4 +13,4 @@
 - [ ] New text is in `locales/`, in English and Portuguese
 - [ ] New device commands cite a source in `PROTOCOL.md`
 - [ ] Nothing here writes to a physical device without the user's confirmation
-- [ ] I agree that this contribution will be published under the license the project chooses
+- [ ] I agree that this contribution is licensed under MIT and Apache-2.0

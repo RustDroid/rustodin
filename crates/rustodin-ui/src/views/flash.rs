@@ -403,6 +403,10 @@ impl Rustodin {
                     self.check_line(ui, check);
                 }
             });
+            let save = format!("{} {}", icon::SAVE, lang.t("gui.compatibility.save"));
+            if ui.button(save).clicked() {
+                self.files.ask(Purpose::Compatibility);
+            }
         });
     }
 

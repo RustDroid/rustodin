@@ -41,6 +41,24 @@ fn analysis_dry_run_and_simulated_flash() {
     assert_eq!(output.status.code(), Some(0), "{value:#}");
     assert_eq!(value["files"].as_array().unwrap().len(), 4);
 
+    let (report, comparison) = (home.path().join("a.txt"), home.path().join("b.txt"));
+    let output = cli(
+        home.path(),
+        &[
+            "analyze",
+            &folder,
+            "--simulate",
+            "--save-report",
+            report.to_str().unwrap(),
+            "--save-comparison",
+            comparison.to_str().unwrap(),
+        ],
+    );
+    assert_eq!(output.status.code(), Some(0));
+    let read = |path: &Path| std::fs::read_to_string(path).unwrap();
+    assert!(read(&report).starts_with("Compatibility report"));
+    assert!(read(&comparison).starts_with("Comparison"));
+
     let output = cli(home.path(), &["dry-run", &folder, "--simulate", "success"]);
     assert_eq!(output.status.code(), Some(0));
     assert!(text(&output).contains("PASS: "), "{}", text(&output));

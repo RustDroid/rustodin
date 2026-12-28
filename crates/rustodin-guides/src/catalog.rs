@@ -66,6 +66,7 @@ catalog! {
         "bootloader-revision",
         "backup",
         "prepare-computer",
+        "test-by-reading",
     }
     StockRom {
         "flash-stock-rom",

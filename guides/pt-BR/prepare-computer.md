@@ -18,6 +18,6 @@ Um computador e um cabo estáveis evitam a maioria das falhas. Gaste cinco minut
 | macOS | Nada para instalar |
 
 > [!NOTE]
-> O Rustodin não impede o computador de entrar em suspensão. Mude os ajustes de energia antes de começar.
+> O Rustodin pede ao sistema para não suspender durante a gravação, mas não impede que a tampa do notebook faça isso. Deixe a tampa aberta.
 
 Se o aparelho não aparecer, abra [aparelho não detectado](device-not-detected.md).

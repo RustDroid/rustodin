@@ -49,6 +49,8 @@ pub enum Command {
     Forget(PathBuf),
     ClearHistory,
     SaveReport(PathBuf),
+    SaveComparison(PathBuf),
+    SaveCompatibility(PathBuf),
 }
 
 /// One line of the library.
@@ -332,6 +334,12 @@ fn execute(app: &mut App, command: Command, send: &impl Fn(Message)) {
             let report = app.support_report();
             app.save_text(&path, &report);
             send(Message::Report(report));
+        }
+        Command::SaveComparison(path) => {
+            app.save_comparison(&path);
+        }
+        Command::SaveCompatibility(path) => {
+            app.save_compatibility(&path);
         }
     }
 }

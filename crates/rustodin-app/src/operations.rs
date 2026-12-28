@@ -12,7 +12,9 @@ use rustodin_protocol::{After, HardwareConsent, WriteAuthorization};
 use rustodin_storage::{HistoryEntry, Operation, OperationResult};
 use rustodin_validator::Verdict;
 
-use crate::{App, Event, FlashOptions, OperationReport, ProgressUpdate, StepOutcome, StepReport};
+use crate::{
+    App, Event, FlashOptions, OperationReport, ProgressUpdate, StepOutcome, StepReport, awake,
+};
 
 impl App {
     /// Does everything a flash does, except writing.
@@ -214,6 +216,8 @@ impl App {
         let start = Instant::now();
         self.log.begin_operation();
         self.begin_cancellable();
+        // Dropped at the end of the function, on this same thread.
+        let _awake = self.stay_awake();
         let operation = if self.simulator.is_some() {
             Operation::SimulatedFlash
         } else {
@@ -271,6 +275,23 @@ impl App {
         self.go(state);
         self.finish(&report);
         Some(report)
+    }
+
+    /// Not being able to do this is a reason to warn, not to refuse the flash.
+    fn stay_awake(&self) -> Option<keepawake::KeepAwake> {
+        match awake::hold(self.settings.lang().t("log.awake_reason")) {
+            Ok(awake) => {
+                self.log.write(self.info(Module::App, "log.awake"));
+                Some(awake)
+            }
+            Err(error) => {
+                self.log.write(
+                    RecordBuilder::new(Level::Warning, Module::App, "log.awake_failed")
+                        .details(error.to_string()),
+                );
+                None
+            }
+        }
     }
 
     fn flash_steps(

@@ -16,7 +16,7 @@ app=$work/image/Rustodin.app
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 install -m755 "$binaries/rustodin" "$binaries/rustodin-cli" "$app/Contents/MacOS/"
 install -m644 assets/icons/rustodin.icns "$app/Contents/Resources/rustodin.icns"
-install -m644 LICENSE assets/fonts/OFL.txt "$app/Contents/Resources/"
+install -m644 LICENSE-MIT LICENSE-APACHE assets/fonts/OFL.txt "$app/Contents/Resources/"
 # macOS accepts only numbers here.
 sed "s/@SHORT_VERSION@/${version%%-*}/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
 plutil -lint "$app/Contents/Info.plist"

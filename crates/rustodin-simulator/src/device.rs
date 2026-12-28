@@ -160,6 +160,17 @@ impl SimulatedDevice {
         self.lock().violations.clone()
     }
 
+    /// Size of the next transfer from the host, which tells where one ends when
+    /// it arrives in pieces.
+    #[must_use]
+    pub fn expected_len(&self) -> usize {
+        let state = self.lock();
+        match state.phase {
+            Phase::Sequence { .. } => state.part_len,
+            _ => CONTROL_LEN,
+        }
+    }
+
     #[must_use]
     pub fn announced_total(&self) -> Option<u64> {
         self.lock().announced

@@ -4,6 +4,7 @@ description = "Identifies, verifies and reads Samsung firmware packages and Andr
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 repository.workspace = true
 publish.workspace = true
 

@@ -9,6 +9,8 @@
 mod device;
 mod profile;
 mod samples;
+#[cfg(all(target_os = "linux", feature = "usbip"))]
+pub mod usbip;
 
 pub use device::{SimulatedDevice, SimulatedTransport, Written};
 pub use profile::{MODEL, VERSION, partition_table, profile};

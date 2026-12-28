@@ -4,6 +4,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.1.0-alpha.2] - 2026-12-27
+
+### Added
+
+- The computer no longer falls asleep by itself during a flash.
+- The comparison and the compatibility report can be saved on their own, from the window and with `analyze --save-comparison` and `--save-report`.
+- Guide to test a device by reading only.
+- Tests of the USB layer against a device that the Linux kernel sees as connected.
+
+### Changed
+
+- The license is now MIT or Apache-2.0.
+
 ## [0.1.0-alpha.1] - 2026-12-27
 
 First test version, published for Windows x86-64. Nothing was tested on a physical device.

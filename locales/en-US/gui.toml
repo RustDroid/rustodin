@@ -229,6 +229,7 @@ keeps = "No package that erases data was selected. Make a backup anyway."
 [gui.compatibility]
 title = "Compatibility report"
 pending = "Not checked. Press Analyze."
+save = "Save report"
 passed = "Passed checks: {count}"
 
 [gui.compare]
@@ -242,6 +243,7 @@ newer = "Newer"
 older = "Older"
 different = "Different"
 unknown = "Not known"
+save = "Save comparison"
 note = "The dot next to each value tells where it came from. The final decision is in the compatibility report."
 
 [gui.contents]

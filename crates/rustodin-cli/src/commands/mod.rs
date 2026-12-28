@@ -37,7 +37,21 @@ pub(crate) fn run(args: Args) -> Exit {
             show_serial,
         } => device::list(app, json, query, show_serial),
         Command::Reboot { target } => device::reboot(app, target.into()),
-        Command::Analyze { firmware, json } => firmware::analyze(app, &firmware, json),
+        Command::Analyze {
+            firmware,
+            json,
+            save_report,
+            save_comparison,
+        } => {
+            let exit = firmware::analyze(app, &firmware, json);
+            if let Some(path) = save_report {
+                app.save_compatibility(&path);
+            }
+            if let Some(path) = save_comparison {
+                app.save_comparison(&path);
+            }
+            exit
+        }
         Command::DryRun { firmware, pit } => firmware::dry_run(app, &firmware, pit),
         Command::Flash {
             firmware,

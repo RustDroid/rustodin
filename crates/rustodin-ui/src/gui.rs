@@ -344,6 +344,8 @@ impl Rustodin {
             Purpose::OpenPit => self.send(Command::Load(vec![path])),
             Purpose::SavePit => self.send(Command::SavePit(path)),
             Purpose::SupportReport => self.send(Command::SaveReport(path)),
+            Purpose::Comparison => self.send(Command::SaveComparison(path)),
+            Purpose::Compatibility => self.send(Command::SaveCompatibility(path)),
             Purpose::ScanFolder => self.send(Command::ScanFolder(path)),
             Purpose::FirmwareFolder => {
                 self.change_settings(ctx, |s| s.firmware_folder = Some(path))

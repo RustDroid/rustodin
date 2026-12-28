@@ -229,6 +229,7 @@ keeps = "Nenhum pacote que apaga dados foi selecionado. Faça um backup mesmo as
 [gui.compatibility]
 title = "Relatório de compatibilidade"
 pending = "Não conferido. Clique em Analisar."
+save = "Salvar relatório"
 passed = "Itens aprovados: {count}"
 
 [gui.compare]
@@ -242,6 +243,7 @@ newer = "Mais novo"
 older = "Mais antigo"
 different = "Diferente"
 unknown = "Não se sabe"
+save = "Salvar comparação"
 note = "O ponto ao lado de cada valor informa de onde ele veio. A decisão final está no relatório de compatibilidade."
 
 [gui.contents]

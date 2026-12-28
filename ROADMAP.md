@@ -19,8 +19,7 @@ Nothing else matters as much. Until it is done, flashing stays experimental and 
 | :--- | :--- |
 | Flashing several devices at once | Needs hardware validation of one |
 | LZ4 streams sent without decompressing | The protocol variant is not well documented. It would be faster on devices that support it |
-| Update check on request | Needs a first release. It will never run on its own |
-| Keeping the computer awake during a flash | Needs different code on each system. The guides tell the user to turn sleep off |
+| Update check on request | Useful once versions come out regularly. It will never run on its own |
 | Signed Windows program, notarized macOS app | Certificates cost money. The process is in [release.md](docs/development/release.md) |
 | Other languages | Copy `locales/en-US` and `guides/en-US` |
 

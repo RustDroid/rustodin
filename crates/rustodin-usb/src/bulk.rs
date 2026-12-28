@@ -35,7 +35,7 @@ impl BulkTransport {
     pub fn open(device: &UsbDevice) -> Result<Self, UsbError> {
         let handle = detect::find(device)?.open().wait()?;
         let layout = find_layout(&handle)?;
-        // Linux binds these interfaces to the serial driver, which has to let go.
+        // On Linux, a serial driver may own the interface and has to let go.
         let interface = handle.detach_and_claim_interface(layout.interface).wait()?;
         if layout.alternate != 0 {
             interface.set_alt_setting(layout.alternate).wait()?;

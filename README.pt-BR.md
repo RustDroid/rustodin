@@ -27,7 +27,7 @@ Uma ferramenta de firmware multiplataforma para aparelhos Samsung Galaxy, feita 
 [![Build status](https://img.shields.io/github/actions/workflow/status/RustDroid/rustodin/ci.yml?style=for-the-badge&label=Build&color=8B5CF6&labelColor=0D1117)](https://github.com/RustDroid/rustodin/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/RustDroid/rustodin?include_prereleases&style=for-the-badge&label=Release&color=8B5CF6&labelColor=0D1117)](https://github.com/RustDroid/rustodin/releases)
 [![Total downloads](https://img.shields.io/github/downloads/RustDroid/rustodin/total?style=for-the-badge&label=Downloads&color=8B5CF6&labelColor=0D1117)](https://github.com/RustDroid/rustodin/releases)
-[![License](https://img.shields.io/github/license/RustDroid/rustodin?style=for-the-badge&label=License&color=8B5CF6&labelColor=0D1117)](LICENSE)
+[![License](https://img.shields.io/badge/License-MIT_or_Apache--2.0-8B5CF6?style=for-the-badge&labelColor=0D1117)](#-licen%C3%A7a)
 
 [![Stars](https://img.shields.io/github/stars/RustDroid/rustodin?style=for-the-badge&label=Stars&color=8B949E&labelColor=0D1117)](https://github.com/RustDroid/rustodin)
 [![Forks](https://img.shields.io/github/forks/RustDroid/rustodin?style=for-the-badge&label=Forks&color=8B949E&labelColor=0D1117)](https://github.com/RustDroid/rustodin/forks)
@@ -93,8 +93,8 @@ O que muda é tudo em volta desse botão. O Rustodin lê o firmware antes de toc
 | **Firmware.** O que há dentro e a comparação com o aparelho | **Aparelho.** Informações, ferramentas e verificação da conexão |
 |:---:|:---:|
 | <img src="assets/screenshots/firmware-dark-pt.png" alt="Firmware. O que há dentro e a comparação com o aparelho"> | <img src="assets/screenshots/device-dark-pt.png" alt="Aparelho. Informações, ferramentas e verificação da conexão"> |
-| **Guias.** 36 guias sem internet, com pesquisa | **Gravação.** Partição, velocidade e tempo restante |
-| <img src="assets/screenshots/guides-dark-pt.png" alt="Guias. 36 guias sem internet, com pesquisa"> | <img src="assets/screenshots/flashing-light-pt.png" alt="Gravação. Partição, velocidade e tempo restante"> |
+| **Guias.** 37 guias sem internet, com pesquisa | **Gravação.** Partição, velocidade e tempo restante |
+| <img src="assets/screenshots/guides-dark-pt.png" alt="Guias. 37 guias sem internet, com pesquisa"> | <img src="assets/screenshots/flashing-light-pt.png" alt="Gravação. Partição, velocidade e tempo restante"> |
 
 <sub>Aplicativo real, capturado pelo CI com o aparelho simulado e um firmware de exemplo.</sub>
 <!-- screenshots:end -->
@@ -276,7 +276,7 @@ Toda análise termina em um de quatro estados:
 
 | Sistema | Arquitetura | Pacote | Download |
 |---|---|---|---|
-| Windows | x86-64 | Instalador `.exe`, portátil `.zip` | Versão de teste: [instalador](https://github.com/RustDroid/rustodin/releases/download/v0.1.0-alpha.1/Rustodin-setup-x64.exe), [portátil](https://github.com/RustDroid/rustodin/releases/download/v0.1.0-alpha.1/Rustodin-portable-windows-x64.zip) |
+| Windows | x86-64 | Instalador `.exe`, portátil `.zip` | Versão de teste: [baixar](https://github.com/RustDroid/rustodin/releases) |
 | Windows | ARM64 | Instalador `.exe`, portátil `.zip` | Não publicado |
 | Linux | x86-64, ARM64 | AppImage, `.deb`, `.rpm`, `.tar.gz` | Não publicado |
 | macOS | Apple Silicon, Intel | `.dmg` | Não publicado |
@@ -627,8 +627,9 @@ Nenhum código foi copiado desses projetos do protocolo. O [PROTOCOL.md](PROTOCO
 
 ## 📜 Licença
 
-> [!IMPORTANT]
-> **A licença ainda não foi escolhida.** Até que o mantenedor decida, valem os direitos autorais comuns: você pode ler o código, mas não há permissão para reutilizá-lo ou redistribuí-lo. Veja [LICENSE](LICENSE).
+O Rustodin é software livre, sob a [licença MIT](LICENSE-MIT) ou a [licença Apache 2.0](LICENSE-APACHE), a que você preferir. Se você não disser o contrário, suas contribuições são licenciadas da mesma forma.
+
+As fontes Noto em `assets/fonts` têm licença própria, a [SIL Open Font License 1.1](assets/fonts/OFL.txt).
 
 <div align="center">
 

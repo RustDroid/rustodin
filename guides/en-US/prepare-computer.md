@@ -18,6 +18,6 @@ A stable computer and cable avoid most failures. Take five minutes to check thes
 | macOS | Nothing to install |
 
 > [!NOTE]
-> Rustodin does not stop the computer from sleeping. Change the power settings before you begin.
+> Rustodin asks the system not to sleep during a flash, but cannot stop the lid of a laptop from doing it. Keep the lid open.
 
 If the device does not show up, open [device not detected](device-not-detected.md).

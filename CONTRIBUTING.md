@@ -54,6 +54,6 @@ python3 scripts/check_docs.py
 - Every text shown to the user is in `locales/`, in both languages, without jargon that is not explained.
 - An error needs a code, a cause and something the user can do.
 
-## Licence of contributions
+## License of contributions
 
-The project has no licence yet. See [LICENSE](LICENSE). Until one is chosen, contributions are accepted only from people who agree that theirs will be published under the chosen one. The pull request template asks for this.
+Rustodin is under the [MIT License](LICENSE-MIT) or the [Apache License 2.0](LICENSE-APACHE), at the choice of whoever uses it. Unless you explicitly state otherwise, any contribution you intentionally submit for inclusion in the project, as defined in the Apache License 2.0, is licensed under both, without any additional terms or conditions.

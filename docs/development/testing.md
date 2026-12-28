@@ -4,7 +4,7 @@
 cargo test --workspace
 ```
 
-No device is needed, and no test touches one.
+No device is needed, and no test touches a real one.
 
 ## What is tested
 
@@ -18,6 +18,7 @@ No device is needed, and no test touches one.
 | Compatibility rules | `crates/rustodin-validator/tests/engine.rs` |
 | Whole operations | `crates/rustodin-app/tests/app.rs` |
 | Command line | `crates/rustodin-cli/tests/cli.rs` |
+| USB, with an emulated device on the bus of Linux | `crates/rustodin-usb/src/emulated.rs`, `crates/rustodin-cli/tests/emulated.rs` |
 | The real window | `crates/rustodin-ui/tests/window.rs` |
 | Guides and links between them | `crates/rustodin-guides/tests/guides.rs` |
 
@@ -44,6 +45,22 @@ In the application, it is in **Options > Simulator**.
 
 > [!WARNING]
 > The simulator was written from the same notes as the engine. When both misunderstand something, the tests pass. A success here says nothing about a real device.
+
+## A device on the USB bus
+
+The simulator lives in memory, so it never reaches the drivers. On Linux, the `vhci-hcd` module can attach it to the USB bus, where the system treats it like a phone on a cable. These tests flash it through the bulk endpoints and through a serial port, pull the cable, and give up on answers.
+
+```bash
+sudo modprobe -a vhci-hcd usbserial
+echo 04e8 685d | sudo tee /sys/bus/usb-serial/drivers/generic/new_id
+export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER=sudo
+cargo test -p rustodin-usb --lib emulated -- --ignored
+cargo test -p rustodin-cli --test emulated -- --ignored
+```
+
+The second line gives the device a serial port, because the usual driver of Linux ignores Samsung devices in Download Mode.
+
+They need root, refuse to start while a Samsung device is connected, and open only the device with the serial number of the simulator.
 
 ## The window
 

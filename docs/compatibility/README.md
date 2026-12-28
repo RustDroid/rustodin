@@ -7,8 +7,10 @@ No physical device was tested yet, so every report counts. Steps 1 to 4 **only r
 
 ## Read-only steps
 
+The program has the same steps in its guides, as **Test your device by reading only**.
+
 1. **Android.** Turn on USB debugging, connect the device and open the **Device** tab. Compare the model, the version and the CSC with **Settings > About phone**.
-2. **Download Mode.** Press **Download Mode** in the device tools. The STATUS field should change to connected.
+2. **Download Mode.** Press **Restart > Download Mode** in the device tools. The STATUS field should change to connected.
 3. **Identification.** Press **Ask Download Mode**. Note what the device answers, or that it does not.
 4. **Partition table.** In the **PIT** tab, press **Read from the device**. The list should have familiar names such as BOOT and RECOVERY.
 5. Leave Download Mode by holding Volume Down and the power button.

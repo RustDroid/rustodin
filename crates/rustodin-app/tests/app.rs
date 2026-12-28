@@ -74,6 +74,9 @@ fn a_simulated_flash_from_start_to_finish() {
     assert_eq!(report.operation, Operation::SimulatedFlash);
     assert_eq!(app.state(), AppState::Completed);
     assert!(device.written().values().all(|w| w.complete));
+    // Either the computer was kept awake or the user was told that it was not.
+    let asked = |key: &str| app.log().view().records.iter().any(|r| r.key == key);
+    assert!(asked("log.awake") != asked("log.awake_failed"));
 
     let events = events.lock().unwrap();
     let seen: Vec<AppState> = events
@@ -339,4 +342,43 @@ fn settings_changes_are_saved() {
         ..Settings::default()
     });
     assert!(app.storage().settings().0.advanced);
+}
+
+#[test]
+fn both_reports_can_be_saved_on_their_own() {
+    let (dir, mut app, _, _) = loaded(Scenario::IncompatibleFirmware);
+    app.adjust(|settings| settings.language = Some(rustodin_core::Lang::EnUs));
+    let file = dir.path().join("report.txt");
+    app.analyze_with_device();
+
+    assert!(app.save_compatibility(&file));
+    let text = std::fs::read_to_string(&file).unwrap();
+    for part in [
+        "Compatibility report",
+        "SM-T000Y",
+        "[X] ",
+        "[OK] ",
+        "AP: AP_",
+    ] {
+        assert!(text.contains(part), "{part} in {text}");
+    }
+
+    assert!(app.save_comparison(&file));
+    let text = std::fs::read_to_string(&file).unwrap();
+    for part in ["Comparison", "Simulated device", "Model: Different"] {
+        assert!(text.contains(part), "{part} in {text}");
+    }
+    let serial = app
+        .snapshot()
+        .device
+        .as_ref()
+        .unwrap()
+        .text(DeviceFact::Serial)
+        .unwrap()
+        .to_owned();
+    assert!(!text.contains(&serial));
+
+    assert!(!app.save_comparison(dir.path()), "a folder is not a file");
+    app.reset();
+    assert!(!app.save_compatibility(&file), "nothing was analyzed");
 }

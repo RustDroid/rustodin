@@ -27,7 +27,7 @@ A cross-platform firmware tool for Samsung Galaxy devices, built with Rust.
 [![Build status](https://img.shields.io/github/actions/workflow/status/RustDroid/rustodin/ci.yml?style=for-the-badge&label=Build&color=8B5CF6&labelColor=0D1117)](https://github.com/RustDroid/rustodin/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/RustDroid/rustodin?include_prereleases&style=for-the-badge&label=Release&color=8B5CF6&labelColor=0D1117)](https://github.com/RustDroid/rustodin/releases)
 [![Total downloads](https://img.shields.io/github/downloads/RustDroid/rustodin/total?style=for-the-badge&label=Downloads&color=8B5CF6&labelColor=0D1117)](https://github.com/RustDroid/rustodin/releases)
-[![License](https://img.shields.io/github/license/RustDroid/rustodin?style=for-the-badge&label=License&color=8B5CF6&labelColor=0D1117)](LICENSE)
+[![License](https://img.shields.io/badge/License-MIT_or_Apache--2.0-8B5CF6?style=for-the-badge&labelColor=0D1117)](#-license)
 
 [![Stars](https://img.shields.io/github/stars/RustDroid/rustodin?style=for-the-badge&label=Stars&color=8B949E&labelColor=0D1117)](https://github.com/RustDroid/rustodin)
 [![Forks](https://img.shields.io/github/forks/RustDroid/rustodin?style=for-the-badge&label=Forks&color=8B949E&labelColor=0D1117)](https://github.com/RustDroid/rustodin/forks)
@@ -93,8 +93,8 @@ What changes is everything around that button. Rustodin reads the firmware befor
 | **Firmware.** What is inside, and how it compares with the device | **Device.** Information, tools and connection check |
 |:---:|:---:|
 | <img src="assets/screenshots/firmware-dark-en.png" alt="Firmware. What is inside, and how it compares with the device"> | <img src="assets/screenshots/device-dark-en.png" alt="Device. Information, tools and connection check"> |
-| **Guide.** 36 offline guides with search | **Errors.** Cause, next step and state of the device |
-| <img src="assets/screenshots/guides-dark-en.png" alt="Guide. 36 offline guides with search"> | <img src="assets/screenshots/error-light-en.png" alt="Errors. Cause, next step and state of the device"> |
+| **Guide.** 37 offline guides with search | **Errors.** Cause, next step and state of the device |
+| <img src="assets/screenshots/guides-dark-en.png" alt="Guide. 37 offline guides with search"> | <img src="assets/screenshots/error-light-en.png" alt="Errors. Cause, next step and state of the device"> |
 
 <sub>Real application, captured by CI with the built-in simulated device and sample firmware.</sub>
 <!-- screenshots:end -->
@@ -276,7 +276,7 @@ Every analysis ends in one of four states:
 
 | Platform | Architecture | Package | Download |
 |---|---|---|---|
-| Windows | x86-64 | Installer `.exe`, portable `.zip` | Test version: [installer](https://github.com/RustDroid/rustodin/releases/download/v0.1.0-alpha.1/Rustodin-setup-x64.exe), [portable](https://github.com/RustDroid/rustodin/releases/download/v0.1.0-alpha.1/Rustodin-portable-windows-x64.zip) |
+| Windows | x86-64 | Installer `.exe`, portable `.zip` | Test version: [download](https://github.com/RustDroid/rustodin/releases) |
 | Windows | ARM64 | Installer `.exe`, portable `.zip` | Not released |
 | Linux | x86-64, ARM64 | AppImage, `.deb`, `.rpm`, `.tar.gz` | Not released |
 | macOS | Apple Silicon, Intel | `.dmg` | Not released |
@@ -625,8 +625,9 @@ No code was copied from these protocol projects. [PROTOCOL.md](PROTOCOL.md) reco
 
 ## 📜 License
 
-> [!IMPORTANT]
-> **The license has not been chosen yet.** Until the maintainer picks one, default copyright applies: you can read the source, but no permission to reuse or redistribute it has been granted. See [LICENSE](LICENSE).
+Rustodin is free software, under the [MIT License](LICENSE-MIT) or the [Apache License 2.0](LICENSE-APACHE), whichever you prefer. Unless you say otherwise, what you contribute is licensed in the same way.
+
+The Noto fonts in `assets/fonts` have their own license, the [SIL Open Font License 1.1](assets/fonts/OFL.txt).
 
 <div align="center">
 

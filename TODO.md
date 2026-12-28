@@ -11,14 +11,12 @@ Small known gaps. Larger plans are in the [roadmap](ROADMAP.md).
 
 ## Application
 
-- [ ] Keep the computer awake during a flash.
-- [ ] Export the comparison and the compatibility report on their own.
 
 ## Tests
 
-- [ ] Test the USB layer against an emulated USB device.
+- [ ] Test the COM port of Windows against an emulated device. Today the same code runs on Linux only.
 - [ ] Run the installers of each system in a clean virtual machine, by hand, before the first release.
 
 ## Project
 
-- [ ] Choose a license. See [LICENSE](LICENSE).
+- [ ] Put the license texts of the libraries inside the packages.

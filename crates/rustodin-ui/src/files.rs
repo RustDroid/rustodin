@@ -17,6 +17,8 @@ pub(crate) enum Purpose {
     LogText,
     LogJson,
     SupportReport,
+    Comparison,
+    Compatibility,
     Hash,
     ScanFolder,
     FirmwareFolder,
@@ -85,6 +87,14 @@ impl FileDialogs {
             Purpose::LogJson => wait!(dialog.set_file_name("rustodin-log.json").save_file(), one),
             Purpose::SupportReport => {
                 wait!(dialog.set_file_name("rustodin-report.txt").save_file(), one)
+            }
+            Purpose::Comparison => {
+                let name = "rustodin-comparison.txt";
+                wait!(dialog.set_file_name(name).save_file(), one)
+            }
+            Purpose::Compatibility => {
+                let name = "rustodin-compatibility.txt";
+                wait!(dialog.set_file_name(name).save_file(), one)
             }
         };
         self.open = Some((purpose, receive));

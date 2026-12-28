@@ -2,7 +2,10 @@
 
 mod bulk;
 mod detect;
-#[cfg(windows)]
+#[cfg(all(test, target_os = "linux"))]
+#[allow(clippy::unwrap_used, clippy::panic)]
+mod emulated;
+#[cfg(any(windows, all(test, target_os = "linux")))]
 mod serial;
 mod stability;
 

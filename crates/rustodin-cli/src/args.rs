@@ -43,6 +43,12 @@ pub(crate) enum Command {
         /// Print JSON.
         #[arg(long)]
         json: bool,
+        /// Save the compatibility report as text.
+        #[arg(long, value_name = "FILE")]
+        save_report: Option<PathBuf>,
+        /// Save the comparison between the device and the firmware as text.
+        #[arg(long, value_name = "FILE")]
+        save_comparison: Option<PathBuf>,
     },
     /// Do everything a flash does, except writing.
     DryRun {

@@ -49,7 +49,7 @@ jobs:
       - name: Collect files
         run: |
           mkdir -p dist out
-          cp target/${{ matrix.target }}/release/{rustodin,rustodin-cli}.exe LICENSE README.md README.pt-BR.md dist/
+          cp target/${{ matrix.target }}/release/{rustodin,rustodin-cli}.exe LICENSE-MIT LICENSE-APACHE README.md README.pt-BR.md dist/
           cp assets/fonts/OFL.txt dist/
           echo "VERSION=$(python scripts/version.py)" >> "$GITHUB_ENV"
       - name: Installer
@@ -112,7 +112,7 @@ jobs:
         run: |
           folder=rustodin-$(python3 scripts/version.py)-linux-${{ matrix.arch }}
           mkdir "$folder"
-          cp target/release/{rustodin,rustodin-cli} LICENSE README.md README.pt-BR.md assets/fonts/OFL.txt \
+          cp target/release/{rustodin,rustodin-cli} LICENSE-MIT LICENSE-APACHE README.md README.pt-BR.md assets/fonts/OFL.txt \
             packaging/linux/{60-rustodin.rules,rustodin.desktop} assets/icons/rustodin-256.png "$folder/"
           tar czf "out/$folder.tar.gz" "$folder"
       - name: Install the DEB and start the program

@@ -48,7 +48,7 @@ Needs [Inno Setup 6](https://jrsoftware.org/isinfo.php).
 ```powershell
 cargo build --release
 mkdir dist
-copy target\release\rustodin.exe, target\release\rustodin-cli.exe, LICENSE, README.md dist
+copy target\release\rustodin.exe, target\release\rustodin-cli.exe, LICENSE-MIT, LICENSE-APACHE, README.md dist
 & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DVersion=0.1.0 /DArch=x64 /DSource=dist packaging\windows\rustodin.iss
 ```
 
