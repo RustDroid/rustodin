@@ -44,12 +44,12 @@ impl Link {
     /// session should be kept until the work is done.
     pub fn begin(mut self) -> Result<Session, ProtocolError> {
         self.transport.write(wire::HELLO, HELLO_TIMEOUT)?;
-        let mut reply = self.transport.read(1024, HELLO_TIMEOUT)?;
+        let mut reply = without_description(self.transport.read(1024, HELLO_TIMEOUT)?);
         // The answer to the description query may arrive late, or end with an
         // empty packet, and then it is still waiting here.
         for _ in 0..2 {
-            if reply.is_empty() || reply.starts_with(b"@#") {
-                reply = self.transport.read(1024, HELLO_TIMEOUT)?;
+            if reply.is_empty() {
+                reply = without_description(self.transport.read(1024, HELLO_TIMEOUT)?);
             }
         }
         if reply != wire::HELLO_REPLY {
@@ -57,6 +57,16 @@ impl Link {
         }
         Session::begin(self.transport)
     }
+}
+
+/// What follows a description. A serial port may join two answers in one read.
+fn without_description(reply: Vec<u8>) -> Vec<u8> {
+    let Some(body) = reply.strip_prefix(b"@#") else {
+        return reply;
+    };
+    let end = body.windows(2).position(|pair| pair == b"@#");
+    let rest = end.map_or(&[][..], |end| &body[end + 2..]);
+    rest.iter().copied().skip_while(|byte| *byte == 0).collect()
 }
 
 /// Answer to the description query: `KEY=value;` pairs between `@#` and `@#`.
@@ -132,6 +142,7 @@ mod tests {
     fn the_handshake_skips_what_is_left_of_the_description() {
         assert!(begin(&[b"LOKE"]).is_ok());
         assert!(begin(&[b"@#MODEL=SM-A015M;@#", b"", b"LOKE"]).is_ok());
+        assert!(begin(&[b"@#MODEL=SM-A015M;@#\0\0LOKE"]).is_ok());
         assert!(matches!(
             begin(&[b"NOPE", b"LOKE"]),
             Err(ProtocolError::Handshake(_))

@@ -1,7 +1,7 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use rustodin_app::{App, FlashOptions, scan_devices};
-use rustodin_core::{FirmwareKind, ModelNumber, Slot};
+use rustodin_core::{FirmwareKind, ModelNumber};
 use rustodin_simulator::SimulatedDevice;
 use rustodin_validator::Verdict;
 use serde_json::json;
@@ -28,23 +28,24 @@ fn prepare(app: &mut App, firmware: &Firmware, extra: Option<PathBuf>) -> bool {
     app.load(&paths)
 }
 
-/// Whether every file named in the command will be used. Writing only some of
-/// them can leave a device that does not start.
+/// Whether nothing would be left out. Writing only some of the files can leave a
+/// device that does not start.
 fn uses_every_file(app: &App, firmware: &Firmware) -> bool {
     let set = app.snapshot().firmware;
-    let keeps_data = set
-        .slots
-        .get(&Slot::Csc)
-        .is_some_and(|p| p.kind.value == FirmwareKind::HomeCsc);
-    let unused: Vec<_> = set
-        .duplicates
+    let same_file = |a: &Path, b: &Path| matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b);
+    let duplicates = set.duplicates.iter().filter(|(slot, package)| {
+        !set.slots.get(slot).is_some_and(|used| {
+            // HOME_CSC replaces CSC on purpose.
+            (used.kind.value == FirmwareKind::HomeCsc && package.kind.value == FirmwareKind::Csc)
+                || same_file(&used.path, &package.path)
+        })
+    });
+    // A folder may hold other images, but one that was named has to be used.
+    let extras = set
+        .extras
         .iter()
-        .map(|(_, package)| package)
-        // HOME_CSC replaces CSC on purpose.
-        .filter(|p| !(keeps_data && p.kind.value == FirmwareKind::Csc))
-        .chain(&set.extras)
-        .filter(|p| firmware.paths.contains(&p.path))
-        .collect();
+        .filter(|package| firmware.paths.contains(&package.path));
+    let unused: Vec<_> = duplicates.map(|(_, p)| p).chain(extras).collect();
     for package in &unused {
         eprintln!(
             "{}",

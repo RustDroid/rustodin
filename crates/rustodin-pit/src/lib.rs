@@ -176,8 +176,9 @@ impl Pit {
     /// guessing by similarity could write an image to the wrong partition. For
     /// the same reason, a name claimed by two partitions belongs to neither,
     /// unless the others are the backups of one of them, such as `ABOOT` and
-    /// `ABOOTBAK`. Then it belongs to the main one: official updates leave the
-    /// backups as they are.
+    /// `ABOOTBAK`. Then it belongs to the main one: on an SM-A015M, only the
+    /// main ones held the installed version. The device receives the identifier
+    /// and not the name, so the identifiers have to differ.
     #[must_use]
     pub fn target_for(&self, file_name: &str) -> Option<&PitEntry> {
         let plain = file_name.strip_suffix(".lz4").unwrap_or(file_name);
@@ -192,7 +193,9 @@ impl Pit {
         found.iter().copied().find(|main| {
             found.iter().all(|other| {
                 std::ptr::eq(*other, *main)
-                    || other.name.strip_suffix("BAK") == Some(main.name.as_str())
+                    || (main.binary_type == BinaryType::Ap
+                        && other.id != main.id
+                        && other.name.strip_suffix("BAK") == Some(main.name.as_str()))
             })
         })
     }
@@ -459,5 +462,10 @@ mod tests {
         pit.entries[1].name = "BOOT".into();
         pit.entries[1].file_name = "boot.img".into();
         assert!(pit.target_for("boot.img").is_none(), "the same name twice");
+
+        pit.entries[1].name = "BOOTBAK".into();
+        assert!(pit.target_for("boot.img").is_some());
+        pit.entries[1].id = pit.entries[0].id;
+        assert!(pit.target_for("boot.img").is_none(), "the same identifier");
     }
 }

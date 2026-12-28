@@ -134,7 +134,7 @@ The size of a block depends on the storage and is not in the table. That is why 
 
 An image goes to the entry whose file name matches, without the `.lz4` suffix. Rustodin never guesses a destination.
 
-Some tables give one file name to a partition and to its backup, such as `ABOOT` and `ABOOTBAK`. The image goes only to the main one. Thor takes the first entry with the name, and on an SM-A015M with its official firmware, all ten main partitions had the version of that firmware and no backup did. Any other repeated name has no destination. 🟡
+Some tables give one file name to a partition and to its backup, such as `ABOOT` and `ABOOTBAK`. The image goes only to the main one, when the name of every other is the same plus `BAK` and the identifiers differ. Thor takes the first entry with the name, and on an SM-A015M with its official firmware, all ten main partitions had the version of that firmware and no backup did. Any other repeated name has no destination. 🟡
 
 ## Packages
 

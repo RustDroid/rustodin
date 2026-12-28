@@ -116,6 +116,41 @@ fn nothing_is_written_when_a_file_would_be_left_out() {
             assert!(!text(&output).contains("PASS"), "{}", text(&output));
         }
     }
+
+    // The slot goes to the first file, so the AP inside the folder is left out.
+    let folder = Path::new(&folder);
+    let output = cli(
+        home.path(),
+        &[
+            "flash",
+            copy.to_str().unwrap(),
+            folder.to_str().unwrap(),
+            "--simulate",
+        ],
+    );
+    assert_eq!(output.status.code(), Some(1));
+
+    // The same file with another spelling is not a second file.
+    let again = folder.join("..").join("fw").join(ap.file_name().unwrap());
+    let output = cli(
+        home.path(),
+        &[
+            "flash",
+            folder.to_str().unwrap(),
+            again.to_str().unwrap(),
+            "--simulate",
+        ],
+    );
+    assert_eq!(output.status.code(), Some(0), "{}", text(&output));
+
+    // A package that lost its beginning still counts as one.
+    std::fs::write(&ap, [0; 4096]).unwrap();
+    let output = cli(
+        home.path(),
+        &["flash", folder.to_str().unwrap(), "--simulate"],
+    );
+    assert_eq!(output.status.code(), Some(1));
+    assert!(!text(&output).contains("PASS"), "{}", text(&output));
 }
 
 #[test]
