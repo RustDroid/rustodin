@@ -20,10 +20,12 @@ use crate::{App, Event, ProgressUpdate};
 impl App {
     /// Loads files and folders, putting each package in the slot its contents
     /// call for. Nothing starts by itself afterwards.
-    pub fn load(&mut self, paths: &[PathBuf]) {
+    ///
+    /// Returns whether every path could be read. The others are kept either way.
+    pub fn load(&mut self, paths: &[PathBuf]) -> bool {
         self.acknowledge();
         if !self.go(AppState::LoadingFirmware) {
-            return;
+            return false;
         }
         self.log.begin_operation();
         self.begin_cancellable();
@@ -45,6 +47,7 @@ impl App {
             self.go(AppState::Failed);
         }
         self.settle();
+        failed.is_none()
     }
 
     fn load_one(&mut self, path: &Path, set: &mut FirmwareSet) -> Result<(), FirmwareError> {

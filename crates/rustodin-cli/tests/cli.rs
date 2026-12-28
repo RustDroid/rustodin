@@ -99,6 +99,26 @@ fn exit_codes_tell_scripts_what_happened() {
 }
 
 #[test]
+fn nothing_is_written_when_a_file_would_be_left_out() {
+    let home = tempfile::tempdir().unwrap();
+    let folder = samples(home.path(), false);
+    let ap = std::fs::read_dir(&folder)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| p.file_name().unwrap().to_string_lossy().starts_with("AP_"))
+        .unwrap();
+    let copy = home.path().join("AP_copy.tar.md5");
+    std::fs::copy(&ap, &copy).unwrap();
+    for command in ["flash", "dry-run"] {
+        for other in ["/no/such/file", copy.to_str().unwrap()] {
+            let output = cli(home.path(), &[command, &folder, other, "--simulate"]);
+            assert_eq!(output.status.code(), Some(1), "{command} {other}");
+            assert!(!text(&output).contains("PASS"), "{}", text(&output));
+        }
+    }
+}
+
+#[test]
 fn a_failure_is_explained() {
     let home = tempfile::tempdir().unwrap();
     let folder = samples(home.path(), true);

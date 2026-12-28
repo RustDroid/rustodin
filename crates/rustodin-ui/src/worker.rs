@@ -296,7 +296,9 @@ fn run(
 
 fn execute(app: &mut App, command: Command, send: &impl Fn(Message)) {
     match command {
-        Command::Load(paths) => app.load(&paths),
+        Command::Load(paths) => {
+            app.load(&paths);
+        }
         Command::Assign(slot, path) => app.assign(slot, &path),
         Command::Clear(slot) => app.clear_slot(slot),
         Command::UseAlternative(slot, path) => app.use_alternative(slot, &path),

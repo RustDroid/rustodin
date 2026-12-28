@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use rustodin_app::{App, FlashOptions, scan_devices};
-use rustodin_core::ModelNumber;
+use rustodin_core::{FirmwareKind, ModelNumber, Slot};
 use rustodin_simulator::SimulatedDevice;
 use rustodin_validator::Verdict;
 use serde_json::json;
@@ -10,8 +10,8 @@ use super::Exit;
 use crate::args::Firmware;
 use crate::output;
 
-/// Prepares the device and loads the files.
-fn prepare(app: &mut App, firmware: &Firmware, extra: Option<PathBuf>) {
+/// Prepares the device and loads the files. Returns whether all of them loaded.
+fn prepare(app: &mut App, firmware: &Firmware, extra: Option<PathBuf>) -> bool {
     match firmware.simulate {
         Some(scenario) => app.enter_simulator(scenario, SimulatedDevice::new(scenario)),
         None => {
@@ -25,7 +25,35 @@ fn prepare(app: &mut App, firmware: &Firmware, extra: Option<PathBuf>) {
     let mut paths = firmware.paths.clone();
     // Loaded last, so that it replaces the table inside the firmware.
     paths.extend(extra);
-    app.load(&paths);
+    app.load(&paths)
+}
+
+/// Whether every file named in the command will be used. Writing only some of
+/// them can leave a device that does not start.
+fn uses_every_file(app: &App, firmware: &Firmware) -> bool {
+    let set = app.snapshot().firmware;
+    let keeps_data = set
+        .slots
+        .get(&Slot::Csc)
+        .is_some_and(|p| p.kind.value == FirmwareKind::HomeCsc);
+    let unused: Vec<_> = set
+        .duplicates
+        .iter()
+        .map(|(_, package)| package)
+        // HOME_CSC replaces CSC on purpose.
+        .filter(|p| !(keeps_data && p.kind.value == FirmwareKind::Csc))
+        .chain(&set.extras)
+        .filter(|p| firmware.paths.contains(&p.path))
+        .collect();
+    for package in &unused {
+        eprintln!(
+            "{}",
+            app.settings()
+                .lang()
+                .tf("cli.unused_file", &[("file", &package.file_name())])
+        );
+    }
+    unused.is_empty()
 }
 
 const fn exit_of(verdict: Verdict) -> Exit {
@@ -84,7 +112,9 @@ pub(super) fn analyze(app: &mut App, firmware: &Firmware, as_json: bool) -> Exit
 }
 
 pub(super) fn dry_run(app: &mut App, firmware: &Firmware, pit: Option<PathBuf>) -> Exit {
-    prepare(app, firmware, pit);
+    if !prepare(app, firmware, pit) || !uses_every_file(app, firmware) {
+        return Exit::Failure;
+    }
     let lang = app.settings().lang();
     let Some(report) = app.dry_run() else {
         return Exit::Failure;
@@ -108,7 +138,9 @@ pub(super) fn flash(
 ) -> Exit {
     let lang = app.settings().lang();
     app.adjust(|settings| settings.hardware_flash = hardware.is_some());
-    prepare(app, firmware, None);
+    if !prepare(app, firmware, None) || !uses_every_file(app, firmware) {
+        return Exit::Failure;
+    }
     let confirmed = match (
         &hardware,
         app.snapshot().device.as_ref().and_then(|d| d.model()),
