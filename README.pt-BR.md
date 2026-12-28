@@ -279,15 +279,15 @@ Toda análise termina em um de quatro estados:
 </div>
 
 > [!NOTE]
-> **Só há versões de teste publicadas, para Windows e Arch Linux**, na [página de versões](https://github.com/RustDroid/rustodin/releases). Os outros pacotes são feitos pelo CI para testes e ficam disponíveis, para quem entrou no GitHub, como artefatos de cada [execução do Packages](https://github.com/RustDroid/rustodin/actions/workflows/packages.yml).
+> **Só há versões de teste publicadas**, na [página de versões](https://github.com/RustDroid/rustodin/releases). Os pacotes do código mais novo são feitos pelo CI e ficam disponíveis, para quem entrou no GitHub, como artefatos de cada [execução do Packages](https://github.com/RustDroid/rustodin/actions/workflows/packages.yml).
 
 | Sistema | Arquitetura | Pacote | Download |
 |---|---|---|---|
 | Windows | x86-64 | Instalador `.exe`, portátil `.zip` | Versão de teste: [baixar](https://github.com/RustDroid/rustodin/releases) |
-| Windows | ARM64 | Instalador `.exe`, portátil `.zip` | Não publicado |
-| Linux | x86-64, ARM64 | AppImage, `.deb`, `.rpm`, `.tar.gz` | Não publicado |
+| Windows | ARM64 | Instalador `.exe`, portátil `.zip` | Versão de teste: [baixar](https://github.com/RustDroid/rustodin/releases) |
+| Linux | x86-64, ARM64 | AppImage, `.deb`, `.rpm`, `.tar.gz` | Versão de teste: [baixar](https://github.com/RustDroid/rustodin/releases) |
 | Arch Linux | x86-64 | `.pkg.tar.zst` ou [PKGBUILD](packaging/arch/PKGBUILD) | Versão de teste: [baixar](https://github.com/RustDroid/rustodin/releases) |
-| macOS | Apple Silicon, Intel | `.dmg` | Não publicado |
+| macOS | Apple Silicon, Intel | `.dmg` | Versão de teste: [baixar](https://github.com/RustDroid/rustodin/releases) |
 
 <details>
 <summary><b>Windows</b></summary>

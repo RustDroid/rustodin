@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.1.0-alpha.4] - 2026-12-28
+
+Test version, published for Windows, Linux and macOS, on x86-64 and ARM64. No flash was validated on a physical device.
+
 ### Added
 
 - Rustodin reads which device a file was made for: the codename inside recovery and vbmeta images, official firmware and packages for the sideload. A file that names another device is not loaded. An `r8q` recovery on an `r9q` device is one example.

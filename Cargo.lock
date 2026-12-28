@@ -3356,7 +3356,7 @@ dependencies = [
 
 [[package]]
 name = "rustodin-adb"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "rustodin-core",
  "rustodin-diagnostics",
@@ -3368,7 +3368,7 @@ dependencies = [
 
 [[package]]
 name = "rustodin-app"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "chrono",
  "keepawake",
@@ -3392,7 +3392,7 @@ dependencies = [
 
 [[package]]
 name = "rustodin-cli"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "clap",
  "rustodin-adb",
@@ -3414,7 +3414,7 @@ dependencies = [
 
 [[package]]
 name = "rustodin-core"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "chrono",
  "serde",
@@ -3425,7 +3425,7 @@ dependencies = [
 
 [[package]]
 name = "rustodin-diagnostics"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "chrono",
  "rustodin-core",
@@ -3438,7 +3438,7 @@ dependencies = [
 
 [[package]]
 name = "rustodin-firmware"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "flate2",
  "fs4",
@@ -3457,7 +3457,7 @@ dependencies = [
 
 [[package]]
 name = "rustodin-flash"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "rustodin-core",
  "rustodin-diagnostics",
@@ -3472,14 +3472,14 @@ dependencies = [
 
 [[package]]
 name = "rustodin-guides"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "rustodin-core",
 ]
 
 [[package]]
 name = "rustodin-logging"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "chrono",
  "rustodin-core",
@@ -3491,7 +3491,7 @@ dependencies = [
 
 [[package]]
 name = "rustodin-pit"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "rustodin-core",
  "serde",
@@ -3500,7 +3500,7 @@ dependencies = [
 
 [[package]]
 name = "rustodin-protocol"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "rustodin-pit",
  "serde",
@@ -3509,7 +3509,7 @@ dependencies = [
 
 [[package]]
 name = "rustodin-simulator"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "lz4_flex",
  "md-5",
@@ -3524,7 +3524,7 @@ dependencies = [
 
 [[package]]
 name = "rustodin-storage"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "chrono",
  "directories",
@@ -3539,7 +3539,7 @@ dependencies = [
 
 [[package]]
 name = "rustodin-ui"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "eframe",
  "egui",
@@ -3567,7 +3567,7 @@ dependencies = [
 
 [[package]]
 name = "rustodin-usb"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "nusb",
  "rustodin-core",
@@ -3584,7 +3584,7 @@ dependencies = [
 
 [[package]]
 name = "rustodin-validator"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "rustodin-core",
  "rustodin-diagnostics",
