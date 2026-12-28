@@ -4,14 +4,15 @@ use std::f32::consts::TAU;
 use std::time::Duration;
 
 use eframe::egui::{
-    self, Align, Align2, Button, Color32, CornerRadius, FontId, Frame, Label, Layout, Margin,
+    self, Align, Align2, Button, Color32, CornerRadius, FontId, Frame, Id, Label, Layout, Margin,
     Painter, Pos2, Rect, Response, RichText, Role, Sense, Stroke, StrokeKind, TextEdit, TextStyle,
     Ui, Vec2, WidgetInfo, pos2, vec2,
 };
 use rustodin_core::{Confidence, Lang, Sourced};
 
 pub(crate) use crate::icon;
-use crate::theme::{PILL, Tone, bold, bold_font, colors, paint};
+use crate::motion::{self, Spring};
+use crate::theme::{PILL, Scheme, Tone, bold, bold_font, colors, paint};
 
 /// How much a button asks for attention.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,21 +27,55 @@ pub(crate) enum Look {
     Solid(Tone),
 }
 
-/// Draws controls with another look, without a new area, so that they still
-/// wrap with their neighbors.
-fn looking<R>(ui: &mut Ui, look: Look, content: impl FnOnce(&mut Ui) -> R) -> R {
-    let scheme = colors(ui);
-    let (back, front) = match look {
-        Look::Tonal => return content(ui),
-        Look::Filled => (scheme.primary, scheme.on_primary),
-        Look::Text => (Color32::TRANSPARENT, scheme.primary),
-        Look::Solid(tone) => tone.solid(scheme),
-    };
+impl Look {
+    /// The background and what is on it.
+    fn colors(self, scheme: &Scheme) -> (Color32, Color32) {
+        match self {
+            Self::Filled => (scheme.primary, scheme.on_primary),
+            Self::Tonal => (scheme.secondary_container, scheme.on_secondary_container),
+            Self::Text => (Color32::TRANSPARENT, scheme.primary),
+            Self::Solid(tone) => tone.solid(scheme),
+        }
+    }
+}
+
+/// Adds a button with another look, without a new area, so that it still wraps
+/// with its neighbors.
+fn looking(ui: &mut Ui, look: Look, enabled: bool, button: Button<'_>) -> Response {
+    let (back, front) = look.colors(colors(ui));
+    let (fill, shape) = touched(ui, back, front);
+    let button = button.fill(fill).corner_radius(shape);
+    if look == Look::Tonal {
+        return ui.add_enabled(enabled, button);
+    }
     let before = ui.visuals().widgets.clone();
     paint(&mut ui.visuals_mut().widgets, back, front);
-    let result = content(ui);
+    let response = ui.add_enabled(enabled, button);
     ui.visuals_mut().widgets = before;
-    result
+    response
+}
+
+/// The color and the shape of the button that is added next. They follow the
+/// pointer: a pill gets squarer while it is pressed, and springs back.
+fn touched(ui: &Ui, back: Color32, front: Color32) -> (Color32, CornerRadius) {
+    const SQUARE: f32 = 9.0;
+    let id = ui.next_auto_id();
+    let Some(last) = ui.ctx().read_response(id) else {
+        return (back, PILL);
+    };
+    let down = last.is_pointer_button_down_on() || last.has_focus() || last.clicked();
+    let over = down || last.hovered();
+    let press = motion::switched(ui.ctx(), id.with("press"), down, Spring::FAST);
+    let hover = motion::switched(ui.ctx(), id.with("hover"), over, Spring::EFFECTS);
+    let front_part = 0.08 * hover + 0.06 * press.clamp(0.0, 1.0);
+    let shape = if press == 0.0 {
+        PILL
+    } else {
+        let half = last.rect.height() / 2.0;
+        let radius = egui::lerp(half..=SQUARE.min(half), press);
+        CornerRadius::same(radius.clamp(4.0, half.max(4.0)) as u8)
+    };
+    (back.lerp_to_gamma(front, front_part), shape)
 }
 
 /// Button with an icon. Screen readers only get the text.
@@ -72,17 +107,14 @@ pub(crate) fn sized_button(
         Look::Tonal if !large => RichText::new(text),
         _ => bold(text),
     };
-    looking(ui, look, |ui| {
-        let button = if mark.is_empty() {
-            Button::new(label)
-        } else if large {
-            Button::new((RichText::new(mark).size(17.0), label.size(15.0)))
-        } else {
-            Button::new((mark, label))
-        };
-        ui.add_enabled(enabled, button.min_size(size))
-    })
-    .accessible_name(text)
+    let button = if mark.is_empty() {
+        Button::new(label)
+    } else if large {
+        Button::new((RichText::new(mark).size(17.0), label.size(15.0)))
+    } else {
+        Button::new((mark, label))
+    };
+    looking(ui, look, enabled, button.min_size(size)).accessible_name(text)
 }
 
 /// Button that says why it is disabled.
@@ -112,10 +144,8 @@ pub(crate) fn action(
 pub(crate) fn icon_button(ui: &mut Ui, mark: &str, name: &str) -> Response {
     let padding = ui.spacing().button_padding;
     ui.spacing_mut().button_padding = vec2(5.0, 4.0);
-    let response = looking(ui, Look::Text, |ui| {
-        let mark = RichText::new(mark).size(15.0);
-        ui.add(Button::new(mark).min_size(vec2(30.0, 30.0)))
-    });
+    let button = Button::new(RichText::new(mark).size(15.0)).min_size(vec2(30.0, 30.0));
+    let response = looking(ui, Look::Text, true, button);
     ui.spacing_mut().button_padding = padding;
     response.on_hover_text(name).accessible_name(name)
 }
@@ -133,16 +163,19 @@ pub(crate) fn group<R>(ui: &mut Ui, title: &str, content: impl FnOnce(&mut Ui) -
 }
 
 pub(crate) fn card<R>(ui: &mut Ui, fill: Color32, content: impl FnOnce(&mut Ui) -> R) -> R {
-    Frame::new()
+    let frame = Frame::new()
         .fill(fill)
         .corner_radius(CornerRadius::same(22))
-        .inner_margin(Margin::symmetric(16, 13))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            // Inside columns, egui would stretch the spaces of each line.
-            ui.with_layout(Layout::top_down(Align::Min), content).inner
-        })
-        .inner
+        .inner_margin(Margin::symmetric(16, 13));
+    motion::group(ui, None, |ui| {
+        frame
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                // Inside columns, egui would stretch the spaces of each line.
+                ui.with_layout(Layout::top_down(Align::Min), content).inner
+            })
+            .inner
+    })
 }
 
 /// A state in one pill: `label` is only for screen readers and for the tooltip.
@@ -158,11 +191,14 @@ pub(crate) fn chip(ui: &mut Ui, label: &str, tone: Tone, mark: &str, text: &str)
     let galley = ui.painter().layout_job(job);
     let size = vec2(galley.size().x + 24.0, 32.0);
     let (rect, response) = ui.allocate_exact_size(size, Sense::hover());
+    let from = motion::mark(ui);
     ui.painter().rect_filled(rect, PILL, tone.fill(scheme));
     let at = Align2::CENTER_CENTER
         .align_size_within_rect(galley.size(), rect)
         .min;
     ui.painter().galley(at, galley, ink);
+    let jump = motion::pop(ui.ctx(), Id::unique("chip").with(label), text);
+    motion::zoom_since(ui, from, rect.center(), jump);
     let name = format!("{label}: {text}");
     response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &name));
     response.on_hover_text(name)
@@ -230,9 +266,8 @@ pub(crate) fn switch(ui: &mut Ui, on: &mut bool, text: &str) -> Response {
     let galley = option_text(ui, text, width - TRACK.x - 14.0);
     let size = vec2(width, galley.size().y.max(TRACK.y) + 6.0);
     let (rect, response) = option_response(ui, size, Role::Switch, on, text);
-    let how = ui
-        .ctx()
-        .animate_bool_responsive(response.id.with("switch"), *on);
+    let how = motion::switched(ui.ctx(), response.id, *on, Spring::FAST);
+    let color_part = how.clamp(0.0, 1.0);
     let at = pos2(rect.left(), rect.center().y - galley.size().y / 2.0);
     let painter = ui.painter();
     painter.galley(at, galley, scheme.on_surface);
@@ -241,25 +276,32 @@ pub(crate) fn switch(ui: &mut Ui, on: &mut bool, text: &str) -> Response {
     painter.rect_filled(
         track,
         PILL,
-        scheme.field().lerp_to_gamma(scheme.primary, how),
+        scheme.field().lerp_to_gamma(scheme.primary, color_part),
     );
-    let border = scheme.outline.lerp_to_gamma(scheme.primary, how);
+    let border = scheme.outline.lerp_to_gamma(scheme.primary, color_part);
     painter.rect_stroke(track, PILL, Stroke::new(2.0, border), StrokeKind::Inside);
     let handle = pos2(
         egui::lerp((track.left() + 13.0)..=(track.right() - 13.0), how),
         track.center().y,
     );
-    let color = scheme.outline.lerp_to_gamma(scheme.on_primary, how);
-    // The handle grows when it is on or being touched.
-    let touched = f32::from(u8::from(response.hovered()));
-    painter.circle_filled(handle, egui::lerp(6.5..=9.0, how.max(touched * 0.5)), color);
+    let color = scheme.outline.lerp_to_gamma(scheme.on_primary, color_part);
+    // The handle grows when it is on, and more while it is pressed.
+    let id = response.id.with("touch");
+    let held = if response.is_pointer_button_down_on() {
+        1.0
+    } else {
+        f32::from(u8::from(response.hovered())) * 0.4
+    };
+    let held = motion::follow(ui.ctx(), id, held, Spring::FAST);
+    let radius = egui::lerp(6.5..=9.0, how) + egui::lerp(1.5..=1.0, color_part) * held;
+    painter.circle_filled(handle, radius, color);
     if *on {
         painter.text(
             handle,
             Align2::CENTER_CENTER,
             icon::CHECK,
             FontId::proportional(10.0),
-            scheme.primary.gamma_multiply(how),
+            scheme.primary.gamma_multiply(color_part),
         );
     }
     focus_ring(ui, &response, track);
@@ -273,17 +315,20 @@ pub(crate) fn tick(ui: &mut Ui, on: &mut bool, text: &str) -> Response {
     let galley = option_text(ui, text, ui.available_width() - BOX - 10.0);
     let size = vec2(BOX + 10.0 + galley.size().x, galley.size().y.max(BOX) + 6.0);
     let (rect, response) = option_response(ui, size, Role::CheckBox, on, text);
-    let how = ui
-        .ctx()
-        .animate_bool_responsive(response.id.with("tick"), *on);
+    let how = motion::switched(ui.ctx(), response.id, *on, Spring::FAST);
     let mark = Rect::from_center_size(
         pos2(rect.left() + BOX / 2.0, rect.center().y),
         vec2(BOX, BOX),
     );
     let painter = ui.painter();
     let radius = CornerRadius::same(6);
-    if *on {
-        painter.rect_filled(mark, radius, scheme.primary.gamma_multiply(how));
+    if how < 1.0 {
+        let line = Stroke::new(2.0, scheme.on_surface_variant);
+        painter.rect_stroke(mark, radius, line, StrokeKind::Inside);
+    }
+    if how > 0.0 {
+        let from = motion::mark(ui);
+        painter.rect_filled(mark, radius, scheme.primary);
         let font = FontId::proportional(14.0);
         painter.text(
             mark.center(),
@@ -292,9 +337,7 @@ pub(crate) fn tick(ui: &mut Ui, on: &mut bool, text: &str) -> Response {
             font,
             scheme.on_primary,
         );
-    } else {
-        let line = Stroke::new(2.0, scheme.on_surface_variant);
-        painter.rect_stroke(mark, radius, line, StrokeKind::Inside);
+        motion::zoom_since(ui, from, mark.center(), how);
     }
     let at = pos2(mark.right() + 10.0, rect.center().y - galley.size().y / 2.0);
     painter.galley(at, galley, scheme.on_surface);
@@ -362,7 +405,25 @@ pub(crate) fn segmented<T: Copy + PartialEq>(
         for (index, (value, mark, text)) in all.iter().enumerate() {
             let active = *selected == *value;
             // The chosen one is a pill. The others touch each other.
-            let end = |outer: bool| if outer || active { 255 } else { 8 };
+            let id = ui.next_auto_id();
+            let how = motion::switched(ui.ctx(), id.with("chosen"), active, Spring::FAST);
+            let color_part = how.clamp(0.0, 1.0);
+            let half = ui
+                .ctx()
+                .read_response(id)
+                .map_or(15.0, |last| last.rect.height() / 2.0)
+                .max(4.0);
+            let end = |outer: bool| {
+                if outer || how >= 1.0 {
+                    255
+                } else {
+                    egui::lerp(8.0..=half, how).clamp(4.0, half) as u8
+                }
+            };
+            let mix = |off: Color32, on| off.lerp_to_gamma(on, color_part);
+            let back = mix(scheme.secondary_container, scheme.primary);
+            let front = mix(scheme.on_secondary_container, scheme.on_primary);
+            let (fill, _) = touched(ui, back, front);
             let (left, right) = (end(index == 0), end(index + 1 == all.len()));
             let radius = CornerRadius {
                 nw: left,
@@ -380,7 +441,7 @@ pub(crate) fn segmented<T: Copy + PartialEq>(
             } else {
                 Button::new((*mark, label))
             };
-            let button = button.selected(active).corner_radius(radius);
+            let button = button.selected(active).corner_radius(radius).fill(fill);
             if ui.add(button).accessible_name(*text).clicked() {
                 *selected = *value;
             }
@@ -519,9 +580,7 @@ pub(crate) fn wavy_progress(ui: &mut Ui, fraction: f32, running: bool, color: Co
     const WAVE: f32 = 32.0;
     const THICK: f32 = 4.0;
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 16.0), Sense::hover());
-    let how = ui
-        .ctx()
-        .animate_bool_responsive(response.id.with("wave"), running);
+    let how = motion::switched(ui.ctx(), response.id, running, Spring::SLOW_EFFECTS);
     let scheme = colors(ui);
     let painter = ui.painter_at(rect);
     let (left, right, y) = (rect.left() + 2.0, rect.right() - 2.0, rect.center().y);
@@ -568,8 +627,16 @@ fn rod(painter: &Painter, from: Pos2, to: Pos2, thick: f32, color: Color32) {
     painter.circle_filled(to, thick / 2.0, color);
 }
 
+/// Something is going on, and nobody knows for how long.
+pub(crate) fn turning(ui: &mut Ui, size: f32) {
+    let (rect, _) = ui.allocate_exact_size(vec2(size, size), Sense::hover());
+    ui.ctx().request_repaint_after(Duration::from_millis(33));
+    let turn = (ui.input(|i| i.time) % 4.0) as f32 / 4.0 * TAU;
+    cookie_turned(ui.painter(), rect, colors(ui).primary, turn);
+}
+
 /// One of the shapes of Material 3 Expressive, with an icon inside.
-pub(crate) fn cookie(ui: &mut Ui, size: f32, mark: &str, back: Color32, front: Color32) {
+pub(crate) fn cookie(ui: &mut Ui, size: f32, mark: &str, back: Color32, front: Color32) -> Rect {
     let (rect, _) = ui.allocate_exact_size(vec2(size, size), Sense::hover());
     cookie_at(ui.painter(), rect, back);
     ui.painter().text(
@@ -579,15 +646,20 @@ pub(crate) fn cookie(ui: &mut Ui, size: f32, mark: &str, back: Color32, front: C
         FontId::proportional(size * 0.44),
         front,
     );
+    rect
+}
+
+pub(crate) fn cookie_at(painter: &Painter, rect: Rect, color: Color32) {
+    cookie_turned(painter, rect, color, 0.0);
 }
 
 /// The scalloped shape, made of circles so that its edge is smooth.
-pub(crate) fn cookie_at(painter: &Painter, rect: Rect, color: Color32) {
+pub(crate) fn cookie_turned(painter: &Painter, rect: Rect, color: Color32, turn: f32) {
     const BUMPS: usize = 9;
     let radius = rect.width() / 2.0;
     painter.circle_filled(rect.center(), radius * 0.86, color);
     for bump in 0..BUMPS {
-        let angle = bump as f32 / BUMPS as f32 * TAU - TAU / 4.0;
+        let angle = bump as f32 / BUMPS as f32 * TAU - TAU / 4.0 + turn;
         let center = rect.center() + Vec2::angled(angle) * radius * 0.7;
         painter.circle_filled(center, radius * 0.3, color);
     }

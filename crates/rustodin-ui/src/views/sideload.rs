@@ -5,7 +5,7 @@ use std::sync::Arc;
 use eframe::egui::{Grid, ScrollArea, Ui, vec2};
 use rustodin_app::{SideloadBlocker, Snapshot};
 use rustodin_core::{AppState, ConnectionMode, Lang};
-use rustodin_firmware::{Fit, OtaPackage};
+use rustodin_firmware::{Fit, OtaPackage, Target};
 
 use crate::files::Purpose;
 use crate::gui::Rustodin;
@@ -21,6 +21,7 @@ pub(crate) const fn fit_look(fit: Fit) -> (Tone, &'static str) {
         Fit::Matches => (Tone::Green, icon::OK),
         Fit::Named => (Tone::Blue, icon::INFO),
         Fit::Unknown => (Tone::Grey, icon::UNKNOWN),
+        Fit::OtherVariant => (Tone::Amber, icon::WARNING),
         Fit::Doubtful => (Tone::Amber, icon::WARNING),
         Fit::OtherDevice => (Tone::Red, icon::FAIL),
     }
@@ -108,12 +109,13 @@ impl Rustodin {
                 let path = package.path.display().to_string();
                 truncated(ui, bold(package.file_name()), &path);
             });
-            package_facts(ui, lang, package);
+            let target = snapshot.target();
+            package_facts(ui, lang, package, target.as_ref());
             // Without a device there is nothing to compare yet.
             if let Some(fit) = snapshot.sideload_fit()
                 && snapshot.device.is_some()
             {
-                fit_line(ui, lang, package, fit);
+                fit_line(ui, lang, package, target.as_ref(), fit);
             }
         });
     }
@@ -212,14 +214,19 @@ impl Rustodin {
 }
 
 /// What the package says about itself.
-pub(crate) fn package_facts(ui: &mut Ui, lang: Lang, package: &OtaPackage) {
+pub(crate) fn package_facts(
+    ui: &mut Ui,
+    lang: Lang,
+    package: &OtaPackage,
+    target: Option<&Target>,
+) {
     let unknown = lang.t("gui.unavailable");
     Grid::new("package")
         .num_columns(2)
         .spacing([12.0, 3.0])
         .show(ui, |ui| {
             row(ui, lang.t("gui.firmware.size"), lang.bytes(package.len));
-            let devices = package.devices_text();
+            let devices = package.origin.made_for(target);
             let devices = if devices.is_empty() {
                 unknown.to_owned()
             } else {
@@ -241,9 +248,15 @@ pub(crate) fn package_facts(ui: &mut Ui, lang: Lang, package: &OtaPackage) {
     }
 }
 
-pub(crate) fn fit_line(ui: &mut Ui, lang: Lang, package: &OtaPackage, fit: Fit) {
+pub(crate) fn fit_line(
+    ui: &mut Ui,
+    lang: Lang,
+    package: &OtaPackage,
+    target: Option<&Target>,
+    fit: Fit,
+) {
     let (tone, mark) = fit_look(fit);
-    let devices = package.devices_text();
+    let devices = package.origin.made_for(target);
     toned(
         ui,
         tone,

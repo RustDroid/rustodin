@@ -58,7 +58,7 @@ pub fn properties(vbmeta: &[u8]) -> Option<BTreeMap<String, String>> {
         let body_len = usize::try_from(be64(rest, 8)?).ok()?;
         let body = rest.get(16..16usize.checked_add(body_len)?)?;
         if tag == PROPERTY
-            && let Some((key, value)) = property(body)
+            && let Some((key, value)) = pair(body)
         {
             found.insert(key, value);
         }
@@ -67,7 +67,21 @@ pub fn properties(vbmeta: &[u8]) -> Option<BTreeMap<String, String>> {
     Some(found)
 }
 
-fn property(body: &[u8]) -> Option<(String, String)> {
+/// A property of the build, such as `security_patch`. `system` describes the
+/// build as a whole, so it is asked first.
+#[must_use]
+pub fn property<'a>(properties: &'a BTreeMap<String, String>, suffix: &str) -> Option<&'a String> {
+    ["system", "boot", "init_boot", "recovery", "vendor"]
+        .iter()
+        .find_map(|part| properties.get(&format!("com.android.build.{part}.{suffix}")))
+}
+
+#[must_use]
+pub fn fingerprint(properties: &BTreeMap<String, String>) -> Option<Fingerprint> {
+    Fingerprint::parse(property(properties, "fingerprint")?)
+}
+
+fn pair(body: &[u8]) -> Option<(String, String)> {
     let key_len = usize::try_from(be64(body, 0)?).ok()?;
     let value_len = usize::try_from(be64(body, 8)?).ok()?;
     let key_end = 16usize.checked_add(key_len)?;

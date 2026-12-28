@@ -18,6 +18,8 @@ The recovery is the one that checks the signature. Rustodin does not change or b
 3. Open the **Sideload** page and choose the file.
 4. Check the file and the device, and confirm once.
 
+If the package says inside that it is for [another device](model-mismatch.md), Rustodin does not accept it.
+
 The rest is automatic: Rustodin restarts the device into the sideload, sends the package and saves the logs.
 
 If the recovery shows a menu, use the volume buttons to choose **Apply update from ADB** and the power button to confirm. Rustodin waits for five minutes.

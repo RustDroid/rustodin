@@ -9,45 +9,164 @@ use rustodin_core::{AppState, Slot};
 use rustodin_diagnostics::{Diagnosis, ErrorCode, Stage};
 use rustodin_firmware::set::Placed;
 use rustodin_firmware::{
-    FirmwareError, FirmwareSet, Format, Integrity, Job, Package, scan, zipped,
+    FirmwareError, FirmwareSet, Fit, Format, Integrity, Job, Origin, Package, Target, scan, zipped,
 };
 use rustodin_logging::{Level, Module, RecordBuilder};
 use rustodin_storage::LibraryEntry;
 use rustodin_validator::Verdict;
 
-use crate::{App, Event, ProgressUpdate};
+use crate::{App, Doubtful, DoubtfulFile, Event, ProgressUpdate};
+
+/// The files of one request, sorted by what may be done with them.
+struct Import {
+    set: FirmwareSet,
+    /// `None` when there is no device to compare with.
+    target: Option<Target>,
+    /// The user already knows what the names say.
+    trusted: bool,
+    /// Made for another device.
+    refused: Vec<Package>,
+    /// Only their names are about another device.
+    doubtful: Vec<Package>,
+}
 
 impl App {
     /// Loads files and folders, putting each package in the slot its contents
     /// call for. Nothing starts by itself afterwards.
-    pub fn load(&mut self, paths: &[PathBuf]) {
+    ///
+    /// A file that was made for another device is refused. When only its name
+    /// says so, it waits in [`crate::Snapshot::doubtful`] for an answer.
+    ///
+    /// Returns the last reason why something was left out.
+    pub fn load(&mut self, paths: &[PathBuf]) -> Option<ErrorCode> {
+        self.load_as(paths, false)
+    }
+
+    fn load_as(&mut self, paths: &[PathBuf], trusted: bool) -> Option<ErrorCode> {
         self.acknowledge();
         if !self.go(AppState::LoadingFirmware) {
-            return;
+            return None;
         }
         self.log.begin_operation();
         self.begin_cancellable();
-        let mut set = (*self.firmware).clone();
+        self.doubtful = None;
+        let mut import = Import {
+            set: (*self.firmware).clone(),
+            target: self.target(),
+            trusted,
+            refused: Vec::new(),
+            doubtful: Vec::new(),
+        };
         let mut failed = None;
         for path in paths {
-            if let Err(error) = self.load_one(path, &mut set) {
+            if let Err(error) = self.load_one(path, &mut import) {
                 let stop = matches!(error, FirmwareError::Cancelled);
-                self.problem(Diagnosis::of(&error, Stage::Loading));
-                failed = Some(error);
+                let diagnosis = Diagnosis::of(&error, Stage::Loading);
+                failed = Some(diagnosis.code);
+                self.problem(diagnosis);
                 if stop {
                     break;
                 }
             }
         }
+        let Import {
+            set,
+            mut refused,
+            doubtful,
+            ..
+        } = import;
+        // The parts of one firmware go together, even if one of them only says
+        // whose it is in its name.
+        let (parts, doubtful): (Vec<_>, Vec<_>) = doubtful
+            .into_iter()
+            .partition(|p| refused.iter().any(|r| p.origin.relates_to(&r.origin)));
+        refused.extend(parts);
+        if !refused.is_empty() {
+            failed = Some(ErrorCode::FwOtherDevice);
+            let files: Vec<_> = refused.iter().map(|p| (p.file_name(), &p.origin)).collect();
+            self.refuse(&files);
+        }
+        self.doubt(&doubtful, None);
         self.replace_firmware(set);
         self.log.end_operation();
         if self.firmware.is_empty() && failed.is_some() {
             self.go(AppState::Failed);
         }
         self.settle();
+        failed
     }
 
-    fn load_one(&mut self, path: &Path, set: &mut FirmwareSet) -> Result<(), FirmwareError> {
+    /// The device that files are compared with. The simulated one refuses
+    /// nothing, so that any firmware can be tried on it.
+    pub(crate) fn target(&self) -> Option<Target> {
+        let device = self.device.as_deref().filter(|_| !self.is_simulating());
+        device.and_then(Target::of)
+    }
+
+    /// Explains why files were not loaded.
+    pub(crate) fn refuse(&mut self, files: &[(String, &Origin)]) {
+        let target = self.target();
+        let Some((_, first)) = files.first() else {
+            return;
+        };
+        let names: Vec<&str> = files.iter().map(|(name, _)| name.as_str()).collect();
+        let made_for = first.made_for(target.as_ref());
+        let place = first.place(target.as_ref());
+        let mut diagnosis = Diagnosis::new(
+            ErrorCode::FwOtherDevice,
+            Stage::Loading,
+            format!("{place}: {made_for}"),
+        )
+        .with("context.file", names.join(", "))
+        .with("context.made_for", made_for);
+        if let Some(target) = target {
+            diagnosis = diagnosis.with("context.device", target.text());
+        }
+        self.problem(diagnosis);
+    }
+
+    fn doubt(&mut self, packages: &[Package], slot: Option<Slot>) {
+        if packages.is_empty() {
+            return;
+        }
+        let target = self.target();
+        let files = packages.iter().map(|package| DoubtfulFile {
+            path: package.path.clone(),
+            name: package.file_name(),
+            made_for: package.origin.made_for(target.as_ref()),
+        });
+        let doubtful = Doubtful {
+            files: files.collect(),
+            slot,
+        };
+        for file in &doubtful.files {
+            self.log.write(
+                RecordBuilder::new(Level::Warning, Module::Firmware, "log.doubtful")
+                    .arg("file", &file.name)
+                    .arg("devices", &file.made_for),
+            );
+        }
+        self.doubtful = Some(Arc::new(doubtful));
+    }
+
+    /// Loads the files in [`crate::Snapshot::doubtful`], or forgets them.
+    pub fn answer_doubtful(&mut self, load: bool) {
+        let Some(doubtful) = self.doubtful.take() else {
+            return;
+        };
+        if load {
+            match (doubtful.slot, doubtful.files.as_slice()) {
+                (Some(slot), [file]) => self.assign_as(slot, &file.path, true),
+                (_, files) => {
+                    let paths: Vec<PathBuf> = files.iter().map(|f| f.path.clone()).collect();
+                    self.load_as(&paths, true);
+                }
+            }
+        }
+        self.publish();
+    }
+
+    fn load_one(&mut self, path: &Path, import: &mut Import) -> Result<(), FirmwareError> {
         if path.is_dir() {
             let cancel = Arc::clone(&self.cancel);
             let files = scan::find(path, Job::new(&|_, _| {}, &cancel))?;
@@ -60,7 +179,7 @@ impl App {
                 return Err(FirmwareError::Unrecognized(path.to_owned()));
             }
             for file in files {
-                self.load_one(&file, set)?;
+                self.load_one(&file, import)?;
             }
             return Ok(());
         }
@@ -76,14 +195,25 @@ impl App {
                 return Err(FirmwareError::Unrecognized(path.to_owned()));
             }
             for file in files {
-                self.load_one(&file, set)?;
+                self.load_one(&file, import)?;
             }
             return Ok(());
         }
         let package = Package::inspect(path)?;
+        match import.target.as_ref().map(|target| package.fit(target)) {
+            Some(Fit::OtherDevice) => {
+                import.refused.push(package);
+                return Ok(());
+            }
+            Some(Fit::Doubtful) if !import.trusted => {
+                import.doubtful.push(package);
+                return Ok(());
+            }
+            _ => {}
+        }
         let (name, kind) = (package.file_name(), package.kind.value);
         self.remember(&package);
-        let (level, key) = match set.place(package) {
+        let (level, key) = match import.set.place(package) {
             Placed::Slot(_) => (Level::Info, "log.placed"),
             Placed::Pit => (Level::Info, "log.pit_file"),
             Placed::Duplicate(_) => (Level::Warning, "log.duplicate"),
@@ -98,13 +228,27 @@ impl App {
     }
 
     /// Loads one file into a slot chosen by the user. The compatibility report
-    /// still says so when the contents belong elsewhere.
+    /// still says so when the contents belong elsewhere. Files for another
+    /// device are treated as in [`App::load`].
     pub fn assign(&mut self, slot: Slot, path: &Path) {
+        self.assign_as(slot, path, false);
+    }
+
+    fn assign_as(&mut self, slot: Slot, path: &Path, trusted: bool) {
         self.acknowledge();
         if !self.go(AppState::LoadingFirmware) {
             return;
         }
+        self.doubtful = None;
+        let target = self.target();
+        let fit = |package: &Package| target.as_ref().map(|target| package.fit(target));
         match Package::inspect(path) {
+            Ok(package) if fit(&package) == Some(Fit::OtherDevice) => {
+                self.refuse(&[(package.file_name(), &package.origin)]);
+            }
+            Ok(package) if !trusted && fit(&package) == Some(Fit::Doubtful) => {
+                self.doubt(&[package], Some(slot));
+            }
             Ok(package) => {
                 self.log.write(
                     self.info(Module::Firmware, "log.placed")
@@ -158,6 +302,7 @@ impl App {
             return;
         }
         self.firmware = Arc::default();
+        self.doubtful = None;
         self.report = None;
         self.rehearsed = false;
         self.settle();

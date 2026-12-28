@@ -145,6 +145,12 @@ what = "The file is not a package that a recovery can install."
 causes = ["It is an Odin firmware, which goes in the slots of the Flash page", "It is a ZIP with the package inside", "The download was not finished"]
 fixes = ["Choose the .zip meant for ADB Sideload or for the recovery", "Download the file again"]
 
+["FW-014"]
+name = "File for another device"
+what = "The file says inside that it was made for another device, so it was not loaded. Writing it could leave your device unable to start."
+causes = ["The download was for another phone with a similar name", "The files of two devices are in the same folder", "Another device is connected"]
+fixes = ["Download the file made for the codename of your device", "Compare the two names above with the ones in Device"]
+
 ["FW-MODEL-001"]
 name = "Firmware for another model"
 what = "The firmware was made for a different model than the connected device. Equal commercial names do not guarantee compatibility."

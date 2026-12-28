@@ -133,6 +133,7 @@ What changes is everything around that button. Rustodin reads the firmware befor
 | ✅ | TAR, TAR.MD5, ZIP, LZ4, sparse, IMG |
 | ✅ | Integrity verification |
 | ✅ | Model and bootloader checks |
+| ✅ | Files made for another device are blocked |
 | ✅ | Metadata extraction |
 | ✅ | Device / firmware comparison |
 | ✅ | List of 3,275 Samsung models, by number, name or codename |
@@ -179,6 +180,7 @@ What changes is everything around that button. Rustodin reads the firmware befor
 | | Feature |
 |:---:|---|
 | ✅ | Material 3 Expressive, light and dark, six colors |
+| ✅ | Animations and motion blur, which can be turned off |
 | ✅ | Welcome and short tutorial |
 | ✅ | Drag and drop |
 | ✅ | Offline guides with search |
@@ -225,6 +227,8 @@ Every analysis ends in one of four states:
 | ⚪ **Not verified** | An essential fact is unknown. | Blocked for physical devices |
 
 **The only exception.** Firmware with the marks of an official one, intact and with a matching MD5, that just was not recognized as being for this device, can be allowed after several risk warnings. A damaged file or an older bootloader stays blocked.
+
+**A file for another device.** If the file says inside that it is for another codename, it is not even loaded. If only its name says so, Rustodin asks. Not every file has this information.
 
 **Custom recovery and vbmeta.** Rustodin warns before the flash, and you can hide that warning. The image only works with the bootloader unlocked in the official way.
 
@@ -394,6 +398,7 @@ Drop a file or a folder and Rustodin works out what it is from its bytes: TAR an
 | Slot (BL, AP, CP, CSC) | Archive contents | High |
 | Android version, security patch, build | AVB properties, boot header | High |
 | Model, bootloader revision, build month | Firmware version string | Medium: community-documented format |
+| Device the file was made for | Codename inside the image or the package | High. The name of the file is only a hint |
 | CSC vs HOME_CSC | Archive contents plus name | Medium: treated as data-erasing when in doubt |
 
 Archives are read as hostile input: path traversal, links, decompression bombs, truncated images and oversized headers are rejected with a specific error.

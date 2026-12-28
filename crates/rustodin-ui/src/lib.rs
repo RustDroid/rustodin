@@ -9,6 +9,7 @@ mod dialogs;
 mod files;
 mod gui;
 mod icon;
+mod motion;
 mod palette;
 mod screen;
 mod tasks;

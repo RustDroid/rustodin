@@ -5,22 +5,23 @@ use std::sync::Arc;
 
 use eframe::egui::{
     self, CentralPanel, Context, Frame, Key, KeyboardShortcut, Margin, Modifiers, Panel,
-    ViewportCommand,
+    ViewportCommand, vec2,
 };
-use rustodin_app::{App, Event, OperationReport, ProgressUpdate, Snapshot};
+use rustodin_app::{App, Doubtful, Event, OperationReport, ProgressUpdate, Snapshot};
 use rustodin_core::{AppState, ConnectionMode, Lang};
 use rustodin_diagnostics::{Diagnosis, ErrorCode, Severity, Stage};
 use rustodin_firmware::Integrity;
 use rustodin_logging::{Level, Module, RecordBuilder};
-use rustodin_storage::{HistoryEntry, Operation, Settings};
+use rustodin_storage::{Accent, HistoryEntry, Operation, Settings};
 use rustodin_validator::Verdict;
 
 use crate::desktop::{EntryState, MenuEntry};
 use crate::dialogs::Dialog;
 use crate::files::{FileDialogs, Purpose};
+use crate::motion::{self, Crossfade, Curtain, Scene};
 use crate::screen;
 use crate::tasks::{AdbTask, HashTask, notify};
-use crate::theme;
+use crate::theme::{self, colors};
 use crate::views::{DevicePanel, FirmwarePanel, GuidePanel, LogPanel};
 use crate::worker::{Command, Message, Shelved, Worker};
 
@@ -92,6 +93,14 @@ pub struct Rustodin {
     /// Only for the AppImage, which nobody installs.
     pub(crate) menu: Option<(MenuEntry, EntryState)>,
     pub(crate) logo: Option<egui::TextureHandle>,
+    /// The pages, and what changes together with them.
+    pub(crate) pages: Scene,
+    pub(crate) side_tabs: Scene,
+    pub(crate) tour_steps: Scene,
+    /// Seconds since the welcome was opened.
+    pub(crate) tour_time: f32,
+    pub(crate) curtain: Curtain<std::mem::Discriminant<Dialog>>,
+    look: Crossfade<(Accent, bool)>,
     worker_stopped: bool,
     /// The window was checked against the size of the screen.
     placed: bool,
@@ -218,6 +227,12 @@ impl Rustodin {
             adb_program: None,
             menu: None,
             logo,
+            pages: Scene::default(),
+            side_tabs: Scene::default(),
+            tour_steps: Scene::default(),
+            tour_time: 0.0,
+            curtain: Curtain::default(),
+            look: Crossfade::default(),
             worker_stopped: false,
             placed: false,
         };
@@ -256,6 +271,8 @@ impl Rustodin {
     /// Shows the welcome and the tutorial, from the beginning.
     pub fn open_tour(&mut self) {
         self.tour = Some(0);
+        self.tour_time = 0.0;
+        self.tour_steps = Scene::default();
     }
 
     /// Looks at a package and, if it can be installed, asks for the one
@@ -367,6 +384,7 @@ impl Rustodin {
                 if !same && snapshot.state != AppState::Verifying {
                     self.progress = None;
                 }
+                self.ask_about(snapshot.doubtful.as_ref());
                 self.snapshot = snapshot;
                 self.package_read();
             }
@@ -378,6 +396,18 @@ impl Rustodin {
             Message::Connection(found) => self.device.connection = Some(found),
             Message::ModelRefused => self.device.model_refused = true,
             Message::Report(text) => self.dialogs.push(Dialog::Report(text)),
+        }
+    }
+
+    /// Asks once about files that wait for an answer.
+    fn ask_about(&mut self, doubtful: Option<&Arc<Doubtful>>) {
+        let before = self.snapshot.doubtful.as_ref();
+        if doubtful.map(Arc::as_ptr) == before.map(Arc::as_ptr) {
+            return;
+        }
+        self.dialogs.retain(|d| !matches!(d, Dialog::Doubtful(_)));
+        if let Some(doubtful) = doubtful {
+            self.dialogs.push(Dialog::Doubtful(Arc::clone(doubtful)));
         }
     }
 
@@ -651,6 +681,9 @@ impl Rustodin {
             .show_separator_line(false)
             .exact_size(92.0)
             .show(ui, |ui| self.navigation(ui));
+        // A click in what comes next counts from the next frame on.
+        let page = self.page as usize;
+        self.pages.begin(ui.ctx(), page, vec2(0.0, 1.0));
         Panel::top("status")
             .frame(bar)
             .resizable(false)
@@ -661,7 +694,12 @@ impl Rustodin {
                 .frame(bar)
                 .resizable(false)
                 .show_separator_line(false)
-                .show(ui, |ui| self.action_bar(ui));
+                .show(ui, |ui| {
+                    let from = motion::mark(ui);
+                    self.action_bar(ui);
+                    let area = ui.clip_rect();
+                    self.pages.drew(ui, part::ACTIONS, page, area, from);
+                });
         }
         if self.page.has_side() {
             let width = ui.available_width();
@@ -671,12 +709,30 @@ impl Rustodin {
                 .show_separator_line(false)
                 .default_size(width * 0.4)
                 .size_range(290.0..=(width - 430.0).max(310.0))
-                .show(ui, |ui| self.side_panel(ui));
+                .show(ui, |ui| {
+                    let from = motion::mark(ui);
+                    self.side_panel(ui);
+                    // The same on every page that has it.
+                    let area = ui.clip_rect();
+                    self.pages.drew(ui, part::SIDE, 0, area, from);
+                });
         }
-        CentralPanel::default()
-            .frame(bar)
-            .show(ui, |ui| self.page_view(ui));
+        CentralPanel::default().frame(bar).show(ui, |ui| {
+            let from = motion::mark(ui);
+            self.page_view(ui);
+            let area = ui.clip_rect();
+            self.pages.drew(ui, part::PAGE, page, area, from);
+        });
+        self.pages.finish(ui, colors(ui).page());
     }
+}
+
+/// What changes with the page.
+pub(crate) mod part {
+    pub(crate) const TITLE: usize = 0;
+    pub(crate) const ACTIONS: usize = 1;
+    pub(crate) const SIDE: usize = 2;
+    pub(crate) const PAGE: usize = 3;
 }
 
 /// The result in one word. A recovery does not always say how it went.
@@ -717,11 +773,15 @@ impl eframe::App for Rustodin {
             self.dropped_files(&ctx);
         }
 
+        motion::begin_frame(&ctx);
         if self.tour.is_some() {
             self.welcome(ui);
+            // So that the window comes in after it.
+            self.pages = Scene::default();
         } else {
             self.layout(ui);
         }
+        self.look.finish(ui, theme::look(ui));
 
         self.drop_target(&ctx);
         self.show_dialogs(&ctx);

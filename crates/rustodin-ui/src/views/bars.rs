@@ -3,11 +3,12 @@
 use std::time::Duration;
 
 use eframe::egui::{
-    Align, Align2, FontId, Label, Layout, Rect, Role, Sense, Ui, WidgetInfo, pos2, vec2,
+    Align, Align2, FontId, Id, Label, Layout, Rect, Role, Sense, Ui, WidgetInfo, pos2, vec2,
 };
 use rustodin_core::{AppState, DeviceFact, format};
 
-use crate::gui::{Page, Rustodin};
+use crate::gui::{Page, Rustodin, part};
+use crate::motion::{self, Spring};
 use crate::theme::{PILL, Tone, bold, bold_font, colors};
 use crate::widgets::{
     Look, button, button_if, card, chip, cookie_at, icon, icon_button, notice, sized_button,
@@ -66,16 +67,16 @@ impl Rustodin {
             let active = self.page == page;
             let (rect, response) = ui.allocate_exact_size(vec2(width, 56.0), Sense::click());
             response.widget_info(|| WidgetInfo::selected(Role::Tab, true, active, text));
-            let how = ui
-                .ctx()
-                .animate_bool_responsive(response.id.with("pill"), active);
+            let how = motion::switched(ui.ctx(), response.id, active, Spring::SPATIAL);
+            let jump = motion::pop(ui.ctx(), response.id, active);
             let painter = ui.painter();
             let place =
                 Rect::from_center_size(pos2(rect.center().x, rect.top() + 18.0), PILL_SIZE.into());
             if how > 0.0 {
                 let grown = eframe::egui::lerp(32.0..=PILL_SIZE[0], how);
                 let pill = Rect::from_center_size(place.center(), vec2(grown, PILL_SIZE[1]));
-                painter.rect_filled(pill, PILL, scheme.secondary_container.gamma_multiply(how));
+                let color = scheme.secondary_container.gamma_multiply(how.min(1.0));
+                painter.rect_filled(pill, PILL, color);
             } else if response.hovered() || response.has_focus() {
                 painter.rect_filled(place, PILL, scheme.on_surface.gamma_multiply(0.08));
             }
@@ -87,6 +88,7 @@ impl Rustodin {
                 (icon::outlined(mark), scheme.on_surface_variant, font)
             };
             let middle = Align2::CENTER_CENTER;
+            let from = motion::mark(ui);
             painter.text(
                 place.center(),
                 middle,
@@ -94,6 +96,9 @@ impl Rustodin {
                 FontId::proportional(19.0),
                 ink,
             );
+            if active {
+                motion::zoom_since(ui, from, place.center(), jump);
+            }
             let below = pos2(rect.center().x, rect.top() + 44.0);
             let ink = if active { scheme.on_surface } else { ink };
             painter.text(below, middle, text, font, ink);
@@ -116,7 +121,10 @@ impl Rustodin {
         let state = snapshot.state;
         ui.horizontal(|ui| {
             ui.set_height(38.0);
-            ui.label(bold(lang.t(page_look(self.page).1)).size(26.0));
+            let from = motion::mark(ui);
+            let title = ui.label(bold(lang.t(page_look(self.page).1)).size(26.0));
+            let (page, area) = (self.page as usize, title.rect.expand2(vec2(4.0, 6.0)));
+            self.pages.drew(ui, part::TITLE, page, area, from);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let (tone, mark) = state_look(state);
                 let text = match (state, &self.last_report) {
@@ -222,7 +230,9 @@ impl Rustodin {
                 AppState::Failed | AppState::RecoveryRequired => Tone::Red.solid(scheme).0,
                 _ => scheme.primary,
             };
-            wavy_progress(ui, fraction, state.is_busy(), color);
+            let id = Id::unique("progress");
+            let smooth = motion::follow(ui.ctx(), id, fraction, Spring::SLOW_EFFECTS);
+            wavy_progress(ui, smooth, state.is_busy(), color);
             cancel
         });
         if cancel {

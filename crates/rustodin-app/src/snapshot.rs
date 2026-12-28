@@ -4,7 +4,7 @@ use rustodin_core::{
     AppState, ConnectionMode, DeviceProfile, FirmwareFact, FirmwareKind, Slot, Sourced,
 };
 use rustodin_diagnostics::{Diagnosis, ErrorCode};
-use rustodin_firmware::{FirmwareSet, Integrity, OtaPackage, Package};
+use rustodin_firmware::{FirmwareSet, Fit, Integrity, OtaPackage, Package, Target};
 use rustodin_pit::Pit;
 use rustodin_simulator::Scenario;
 use rustodin_validator::{DeviceIdentity, Report, Verdict};
@@ -32,10 +32,29 @@ pub struct Snapshot {
     pub other_brand: Option<String>,
     /// Whether the last dry run covered exactly the current selection.
     pub rehearsed: bool,
+    /// Files that were not loaded, because their names are about another
+    /// device, until the user says what to do with them.
+    pub doubtful: Option<Arc<Doubtful>>,
     /// Package chosen for a sideload.
     pub sideload: Option<Arc<OtaPackage>>,
     /// Folder of the installation logs copied last.
     pub install_logs: Option<PathBuf>,
+}
+
+/// Files that say nothing inside and whose names are about another device.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Doubtful {
+    pub files: Vec<DoubtfulFile>,
+    /// The field that the user chose for them, if any.
+    pub slot: Option<Slot>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DoubtfulFile {
+    pub path: PathBuf,
+    pub name: String,
+    /// `Galaxy S20 FE (r8q)`
+    pub made_for: String,
 }
 
 /// What one of the five rows of the main window shows.
@@ -48,12 +67,23 @@ pub struct SlotView {
     pub len: u64,
     pub version: Option<String>,
     pub integrity: Integrity,
+    /// The devices it was made for. Empty when it does not say.
+    pub made_for: String,
+    /// `None` without a device to compare with.
+    pub fit: Option<Fit>,
 }
 
 impl Snapshot {
+    /// The device that files are compared with.
+    #[must_use]
+    pub fn target(&self) -> Option<Target> {
+        self.device.as_deref().and_then(Target::of)
+    }
+
     #[must_use]
     pub fn slot(&self, slot: Slot) -> Option<SlotView> {
         let package = self.firmware.slots.get(&slot)?;
+        let target = self.target();
         Some(SlotView {
             slot,
             path: package.path.clone(),
@@ -62,6 +92,8 @@ impl Snapshot {
             len: package.len,
             version: package.version.as_ref().map(|v| v.value.raw.clone()),
             integrity: package.integrity.clone(),
+            made_for: package.origin.made_for(target.as_ref()),
+            fit: target.map(|target| package.fit(&target)),
         })
     }
 

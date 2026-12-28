@@ -3,21 +3,23 @@
 use std::sync::Arc;
 
 use eframe::egui::{
-    Align, Button, CornerRadius, Frame, Grid, Label, Layout, Margin, RichText, ScrollArea, Sense,
-    Stroke, Ui, vec2,
+    Align, Button, CornerRadius, Frame, Grid, Id, Label, Layout, Margin, RichText, ScrollArea,
+    Sense, Stroke, Ui, vec2,
 };
 use rustodin_app::{SlotView, Snapshot, StepOutcome};
 use rustodin_core::{DeviceFact, DeviceProfile, FirmwareFact, FirmwareKind, Slot, format};
 use rustodin_firmware::Integrity;
 use rustodin_validator::{Check, CheckId, Outcome, Report, Verdict};
 
+use super::sideload::fit_look;
 use crate::dialogs::Dialog;
 use crate::files::Purpose;
 use crate::gui::{Page, Rustodin};
+use crate::motion::{self, Spring};
 use crate::theme::{Tone, bold, colors};
 use crate::widgets::{
     Look, button, button_if, card, cookie, fact_label, group, icon, icon_button, notice, origin,
-    row, speed_graph, tinted, toned, truncated, two_lines,
+    row, speed_graph, tinted, toned, truncated, turning, two_lines,
 };
 use crate::worker::Command;
 
@@ -99,9 +101,12 @@ impl Rustodin {
                 }
                 let size = vec2(ui.available_width(), HEIGHT);
                 ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
-                    cookie(ui, HEIGHT, icon::PHONE, scheme.primary, scheme.on_primary);
-                    ui.add_space(4.0);
                     let (title, below) = names(lang, device);
+                    let from = motion::mark(ui);
+                    let shape = cookie(ui, HEIGHT, icon::PHONE, scheme.primary, scheme.on_primary);
+                    let jump = motion::pop(ui.ctx(), Id::unique("hero"), &title);
+                    motion::zoom_since(ui, from, shape.center(), jump);
+                    ui.add_space(4.0);
                     two_lines(ui, &title, 20.0, &below, ink);
                 });
             });
@@ -134,7 +139,7 @@ impl Rustodin {
         group(ui, self.operation_title(), |ui| {
             let Some(progress) = &self.progress else {
                 ui.horizontal(|ui| {
-                    ui.spinner();
+                    turning(ui, 20.0);
                     ui.label(lang.t(snapshot.state.key()));
                 });
                 return;
@@ -218,6 +223,7 @@ impl Rustodin {
                     ui.weak(lang.t("gui.slots.drop"));
                 });
             });
+            made_for(ui, lang, snapshot);
             for package in &snapshot.firmware.extras {
                 let text = lang.tf("gui.slots.extra", &[("file", &package.file_name())]);
                 toned(ui, Tone::Amber, icon::WARNING, &text);
@@ -479,13 +485,16 @@ impl Rustodin {
 
     /// Shown while files are being dragged over the window.
     pub(crate) fn drop_target(&self, ctx: &eframe::egui::Context) {
-        use eframe::egui::{Align2, Color32, FontId, Id, LayerId, Order};
-        if ctx.input(|i| i.raw.hovered_files.is_empty()) {
+        use eframe::egui::{Align2, Color32, FontId, LayerId, Order};
+        let over = ctx.input(|i| !i.raw.hovered_files.is_empty());
+        let id = Id::unique("drop");
+        let how = motion::switched(ctx, id, over, Spring::EFFECTS).clamp(0.0, 1.0);
+        if how == 0.0 {
             return;
         }
-        let painter = ctx.layer_painter(LayerId::new(Order::Foreground, Id::unique("drop")));
+        let painter = ctx.layer_painter(LayerId::new(Order::Foreground, id));
         let rect = ctx.content_rect();
-        painter.rect_filled(rect, 0.0, Color32::from_black_alpha(170));
+        painter.rect_filled(rect, 0.0, Color32::from_black_alpha((170.0 * how) as u8));
         let text = if self.state().is_busy() {
             "gui.why.busy"
         } else if self.page == Page::Sideload {
@@ -498,8 +507,43 @@ impl Rustodin {
             Align2::CENTER_CENTER,
             self.lang.t(text),
             FontId::proportional(24.0),
-            Color32::WHITE,
+            Color32::WHITE.gamma_multiply(how),
         );
+    }
+}
+
+/// The device that the files are for. Slots that say the same share a line.
+fn made_for(ui: &mut Ui, lang: rustodin_core::Lang, snapshot: &Snapshot) {
+    let mut lines: Vec<(SlotView, Vec<&str>)> = Vec::new();
+    for view in Slot::ALL.into_iter().filter_map(|s| snapshot.slot(s)) {
+        let label = view.slot.label();
+        let same = |(other, _): &&mut (SlotView, Vec<&str>)| {
+            other.fit == view.fit && other.made_for == view.made_for
+        };
+        match lines.iter_mut().find(same) {
+            Some((_, slots)) => slots.push(label),
+            None => lines.push((view, vec![label])),
+        }
+    }
+    for (view, slots) in &lines {
+        let key = if view.made_for.is_empty() {
+            "gui.slots.made_for_unknown"
+        } else {
+            "gui.slots.made_for"
+        };
+        let args = [
+            ("slots", slots.join(", ")),
+            ("devices", view.made_for.clone()),
+        ];
+        let text = lang.tf(
+            key,
+            &args.each_ref().map(|(name, value)| (*name, value.as_str())),
+        );
+        let (tone, mark) = match view.fit {
+            Some(fit) => fit_look(fit),
+            None => (Tone::Blue, icon::INFO),
+        };
+        toned(ui, tone, mark, &text);
     }
 }
 

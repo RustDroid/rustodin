@@ -19,4 +19,6 @@ Cada arquivo tem o seu campo. O Rustodin olha dentro do arquivo para achar o cam
 > [!TIP]
 > Use os quatro arquivos do mesmo pacote. Misturar versões é um motivo comum para o aparelho não iniciar.
 
+Abaixo dos campos aparece para qual aparelho cada arquivo foi feito. Se ele for de [outro aparelho](model-mismatch.md), não é carregado.
+
 O Rustodin avisa quando as versões são diferentes, quando um arquivo está no campo errado e quando falta algum.

@@ -7,12 +7,17 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use rustodin_core::{
-    Confidence, FirmwareFact, FirmwareKind, FirmwareVersion, Source, Sourced, model_in_old_version,
+    Confidence, FirmwareFact, FirmwareKind, FirmwareVersion, ModelNumber, Source, Sourced,
+    model_in_old_version,
 };
 use rustodin_pit::{Pit, SignerInfo};
 
 use crate::detect::HEAD_LEN;
-use crate::{FirmwareError, Format, ImageReader, Job, avb, boot, classify, footer, limits, lz4};
+use crate::origin::{Evidence, is_known};
+use crate::{
+    FirmwareError, Fit, Format, ImageReader, Job, Origin, Ramdisk, Target, avb, boot, classify,
+    footer, limits, lz4,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Compression {
@@ -75,6 +80,8 @@ pub struct Package {
     /// block. `None` when the package has none of them. The block is not
     /// verified here: only the bootloader can do that.
     pub signed: Option<bool>,
+    /// What it says about the devices it was made for.
+    pub origin: Origin,
     pub notices: Vec<Notice>,
 }
 
@@ -106,11 +113,13 @@ impl Package {
             facts: BTreeMap::new(),
             pit: None,
             signed: None,
+            origin: Origin::named(path),
             notices: Vec::new(),
         };
         package.identify_images()?;
+        let ramdisk = package.recognize();
         package.classify();
-        package.read_metadata();
+        package.read_metadata(ramdisk);
         package.derive_from_version();
         Ok(package)
     }
@@ -152,6 +161,20 @@ impl Package {
         } else {
             Err(FirmwareError::Changed(self.path.clone()))
         }
+    }
+
+    /// Compares the package with the device. Stock firmware is made for one
+    /// model number, and a custom image for every one of the same design.
+    #[must_use]
+    pub fn fit(&self, target: &Target) -> Fit {
+        // A partition table is only looked at, never written.
+        if self.kind.value == FirmwareKind::Pit {
+            return Fit::Unknown;
+        }
+        let kind = self.kind.value;
+        let custom =
+            self.signed != Some(true) && (kind.is_single_partition() || kind.slot().is_none());
+        self.origin.fit(target, custom)
     }
 
     pub fn fact(&self, fact: FirmwareFact) -> Option<&Sourced<String>> {
@@ -210,6 +233,46 @@ impl Package {
         Ok(Some(Pit::parse(&data)?))
     }
 
+    /// Gives a loose image the name of its partition when the contents tell
+    /// which one it is, because people download `OrangeFox-r8q.img` and
+    /// `vbmeta (1).img`. Without that name nothing would know where it goes.
+    fn recognize(&mut self) -> Option<Ramdisk> {
+        let file_name = self.file_name().to_ascii_lowercase();
+        let [image] = self.images.as_mut_slice() else {
+            return None;
+        };
+        if self.format == Format::Tar {
+            return None;
+        }
+        let ramdisk = match image.content {
+            Format::Boot | Format::VendorBoot
+                if image.image_len.unwrap_or(limits::MAX_PROBE) <= limits::MAX_PROBE =>
+            {
+                ImageReader::open(&self.path, image)
+                    .ok()
+                    .and_then(Ramdisk::read)
+            }
+            _ => None,
+        };
+        let says = |words: &[&str]| words.iter().any(|word| file_name.contains(word));
+        // Some devices start the recovery from the boot partition, so a name
+        // that says `boot` is believed.
+        let recovery = image.content == Format::Boot
+            && !says(&["boot"])
+            && (ramdisk.as_ref().is_some_and(|r| r.has_recovery)
+                || says(&["recovery", "twrp", "orangefox"]));
+        let partition = match image.content {
+            Format::Vbmeta if says(&["vbmeta_system"]) => Some("vbmeta_system.img"),
+            Format::Vbmeta if !says(&["vbmeta_vendor"]) => Some("vbmeta.img"),
+            _ if recovery => Some("recovery.img"),
+            _ => None,
+        };
+        if let Some(partition) = partition.filter(|p| classify::plain_name(&image.name) != *p) {
+            partition.clone_into(&mut image.name);
+        }
+        ramdisk
+    }
+
     fn classify(&mut self) {
         let file_name = self.file_name();
         if self.format == Format::Pit {
@@ -239,9 +302,10 @@ impl Package {
         }
     }
 
-    /// Reads AVB, boot header and signer metadata from the images likely to
-    /// have it. Failures are ignored: missing metadata is shown as unavailable.
-    fn read_metadata(&mut self) {
+    /// Reads AVB, boot header, signer and ramdisk metadata from the images
+    /// likely to have it. Failures are ignored: missing metadata is shown as
+    /// unavailable. `ramdisk` is the one of a loose image, already read.
+    fn read_metadata(&mut self, mut ramdisk: Option<Ramdisk>) {
         const SOURCES: [&str; 6] = [
             "vbmeta.img",
             "boot.img",
@@ -251,12 +315,8 @@ impl Package {
             "abl.elf",
         ];
         for wanted in SOURCES {
-            let Some(image) = self
-                .images
-                .iter()
-                .find(|i| classify::plain_name(&i.name) == wanted)
-                .cloned()
-            else {
+            let plain = |image: &Image| classify::plain_name(&image.name).to_owned();
+            let Some(image) = self.images.iter().find(|i| plain(i) == wanted).cloned() else {
                 continue;
             };
             if image.image_len.unwrap_or(limits::MAX_PROBE) > limits::MAX_PROBE {
@@ -271,6 +331,60 @@ impl Package {
                 self.signed = Some(probe.signer.is_some() && self.signed != Some(false));
             }
             self.apply_probe(&probe);
+            let mut evidence = probe.evidence(wanted);
+            // Samsung's own images say it in the signed metadata. The others
+            // may have a borrowed fingerprint there, or nothing.
+            let told = probe.signer.is_some() && evidence.codenames.iter().any(|c| is_known(c));
+            if matches!(image.content, Format::Boot | Format::VendorBoot) && !told {
+                let ramdisk = ramdisk.take().or_else(|| {
+                    let reader = ImageReader::open(&self.path, &image).ok()?;
+                    Ramdisk::read(reader)
+                });
+                let inside = ramdisk.map(|r| r.codenames()).unwrap_or_default();
+                if inside.iter().any(|c| is_known(c)) {
+                    evidence.models.clear();
+                    evidence.codenames.clear();
+                }
+                if evidence.codenames.is_empty() {
+                    evidence.codenames = inside;
+                }
+            }
+            self.origin.learn(evidence);
+        }
+        if let Some(ramdisk) = ramdisk {
+            // A loose image that is none of the above, such as `vendor_boot`.
+            let place = self.file_name();
+            self.origin.learn(Evidence {
+                codenames: ramdisk.codenames(),
+                ..Evidence::new(&place)
+            });
+        }
+        self.read_table_name();
+        if let Some(codename) = self.origin.codename().map(str::to_owned) {
+            let (source, confidence) = (Source::FileContent, Confidence::Medium);
+            self.set(FirmwareFact::Codename, codename, source, confidence);
+        }
+    }
+
+    /// A stock CSC package holds a table named after the device, such as
+    /// `R8Q_EUR_OPENX.pit`, and nothing else that says whose it is.
+    fn read_table_name(&mut self) {
+        if self.format != Format::Tar {
+            return;
+        }
+        let names = self.images.iter().map(|i| classify::plain_name(&i.name));
+        let tables = names.filter(|name| name.to_ascii_lowercase().ends_with(".pit"));
+        let evidence: Vec<Evidence> = tables
+            .filter_map(|name| {
+                let codename = name.split(['_', '.']).next()?.to_ascii_lowercase();
+                is_known(&codename).then(|| Evidence {
+                    codenames: vec![codename],
+                    ..Evidence::new(name)
+                })
+            })
+            .collect();
+        for evidence in evidence {
+            self.origin.learn(evidence);
         }
     }
 
@@ -328,12 +442,7 @@ impl Package {
     }
 
     fn apply_avb(&mut self, properties: &BTreeMap<String, String>) {
-        // `system` describes the build as a whole, so it is asked first.
-        let find = |suffix: &str| {
-            ["system", "boot", "init_boot", "recovery", "vendor"]
-                .iter()
-                .find_map(|part| properties.get(&format!("com.android.build.{part}.{suffix}")))
-        };
+        let find = |suffix: &str| avb::property(properties, suffix);
         if let Some(version) = find("os_version") {
             self.set(
                 FirmwareFact::AndroidVersion,
@@ -350,7 +459,7 @@ impl Package {
                 Confidence::High,
             );
         }
-        if let Some(print) = find("fingerprint").and_then(|text| avb::Fingerprint::parse(text)) {
+        if let Some(print) = avb::fingerprint(properties) {
             self.offer_version(&print.incremental, Source::Avb, Confidence::High);
             self.set(
                 FirmwareFact::AndroidVersion,
@@ -450,6 +559,30 @@ struct Probe {
 
 impl Probe {
     const TAIL: usize = 64 * 1024;
+
+    /// The device that the metadata names.
+    fn evidence(&self, place: &str) -> Evidence {
+        let mut found = Evidence::new(place);
+        let print = self
+            .vbmeta
+            .as_deref()
+            .and_then(avb::properties)
+            .and_then(|properties| avb::fingerprint(&properties));
+        if let Some(print) = print {
+            found
+                .models
+                .extend(FirmwareVersion::parse(&print.incremental).map(|v| v.model));
+            found.codenames.push(print.device);
+        }
+        let model = self
+            .signer
+            .as_ref()
+            .and_then(|signer| ModelNumber::parse(&signer.model));
+        if let Some(model) = model.filter(|model| !found.models.contains(model)) {
+            found.models.push(model);
+        }
+        found
+    }
 
     fn read(path: &Path, image: &Image) -> Result<Self, FirmwareError> {
         let mut reader = ImageReader::open(path, image)?;

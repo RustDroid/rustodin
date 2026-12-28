@@ -18,6 +18,8 @@ Quem confere a assinatura é o recovery. O Rustodin não muda nem contorna isso.
 3. Abra a página **Sideload** e escolha o arquivo.
 4. Confira o arquivo e o aparelho, e confirme uma vez.
 
+Se o pacote disser por dentro que é de [outro aparelho](model-mismatch.md), o Rustodin não o aceita.
+
 O resto é automático: o Rustodin reinicia o aparelho no sideload, envia o pacote e salva os logs.
 
 Se o recovery mostrar um menu, use os botões de volume para escolher **Apply update from ADB** e o botão de energia para confirmar. O Rustodin espera por cinco minutos.

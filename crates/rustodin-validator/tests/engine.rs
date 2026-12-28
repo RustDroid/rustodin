@@ -2,7 +2,7 @@
 
 use rustodin_core::{Confidence, DeviceFact, DeviceProfile, Lang, Slot, Source};
 use rustodin_diagnostics::ErrorCode;
-use rustodin_firmware::{FirmwareSet, Job, Package};
+use rustodin_firmware::{FirmwareSet, Job, Package, ramdisk};
 use rustodin_pit::Pit;
 use rustodin_simulator::{Scenario, partition_table, profile, write_samples};
 use rustodin_validator::{
@@ -143,6 +143,34 @@ fn a_custom_image_asks_for_attention_and_is_not_blocked() {
         let locked = single_image(name).with(DeviceFact::BootloaderLock, "locked");
         assert_eq!(locked.report().verdict, Verdict::Incompatible);
     }
+}
+
+/// A recovery with the codename of its device, on a Galaxy S20 FE.
+fn recovery_for(codename: &str, model: &str) -> Fixture {
+    let mut fixture = Fixture::new().with(DeviceFact::Model, "SM-G780G");
+    let path = fixture.dir.path().join("recovery.img");
+    let image = ramdisk::build_for_tests(&format!("ro.product.device={codename}\n"), true);
+    std::fs::write(&path, image).unwrap();
+    fixture.firmware = FirmwareSet::new();
+    let package = Package::analyze(&path, Job::quiet()).unwrap();
+    fixture.firmware.place(package);
+    fixture.with(DeviceFact::Model, model)
+}
+
+#[test]
+fn an_image_for_another_phone_is_refused_for_good() {
+    let report = recovery_for("r9q", "SM-G780G").report();
+    let check = report.get(CheckId::Model).unwrap();
+    assert_eq!(check.outcome, Outcome::Fail);
+    assert_eq!(check.code, Some(ErrorCode::FwOtherDevice));
+    assert!(!report.unrecognized);
+    let right = recovery_for("r8q", "SM-G780G");
+    assert_eq!(right.outcome(CheckId::Model), Outcome::Pass);
+    let typed = Fixture {
+        identity: DeviceIdentity::Manual,
+        ..right
+    };
+    assert_eq!(typed.outcome(CheckId::Model), Outcome::Attention);
 }
 
 #[test]
@@ -338,6 +366,18 @@ fn every_explanation_exists_and_is_complete() {
         .report(),
     );
     reports.push(Fixture::new().with(DeviceFact::Model, "SM-T000Y").report());
+    for name in ["vbmeta-r8q.img", "vbmeta-r9q.img", "vbmeta.img"] {
+        reports.push(
+            single_image(name)
+                .with(DeviceFact::Model, "SM-G780G")
+                .report(),
+        );
+    }
+    for codename in ["r8q", "r9q"] {
+        reports.push(recovery_for(codename, "SM-G780G").report());
+    }
+    // One of the names of the Galaxy S7, on another one.
+    reports.push(recovery_for("heroqltetmo", "SM-G930A").report());
     let mut image = single_image("vbmeta.img");
     reports.push(image.report());
     image.device.facts.clear();
@@ -356,4 +396,14 @@ fn every_explanation_exists_and_is_complete() {
             assert!(!text.contains('{'), "unfilled placeholder: {text}");
         }
     }
+    let used = |key: &str| reports.iter().flat_map(|r| &r.checks).any(|c| c.key == key);
+    for variant in [
+        "other_device",
+        "image_matches",
+        "image_named",
+        "image_variant",
+    ] {
+        assert!(used(&format!("check.model.{variant}")), "{variant}");
+    }
+    assert!(used("check.model.image_doubtful") && used("check.model.image"));
 }

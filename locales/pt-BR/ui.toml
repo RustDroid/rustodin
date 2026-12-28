@@ -143,6 +143,8 @@ firmware_revision = "Revisão do firmware"
 device_model = "Modelo do aparelho"
 firmware_model = "Modelo do firmware"
 brand = "Marca"
+device = "Aparelho"
+made_for = "Feito para"
 
 [report]
 device = "Aparelho"
@@ -180,6 +182,11 @@ unknown_device = "O aparelho não informou o modelo."
 unknown_firmware = "Não foi possível determinar o modelo do firmware."
 image = "Esta imagem não informa para qual modelo foi feita. O aparelho é {device}: confira se ela é para esse modelo exato."
 image_unknown_device = "Esta imagem não informa para qual modelo foi feita, e o aparelho não informou o dele. Confira os dois antes de continuar."
+other_device = "{file} foi feito para {firmware}, mas o aparelho é {device}."
+image_matches = "A imagem foi feita para este aparelho: {device}."
+image_named = "O nome do arquivo cita este aparelho, {device}. A imagem em si não diz."
+image_variant = "A imagem foi feita para {firmware} e o aparelho é {device}. Eles têm o mesmo projeto e números de modelo diferentes. Confira se esta imagem serve nos dois."
+image_doubtful = "O nome do arquivo cita {firmware}, mas o aparelho é {device}. A imagem em si não diz. Confira antes de continuar."
 
 [check.packages]
 title = "Pacotes"
@@ -293,6 +300,7 @@ placed = "{file} reconhecido como {kind}"
 pit_file = "{file} carregado como tabela de partições, só para consulta"
 duplicate = "{file} ({kind}) guardado como alternativa: o campo já estava ocupado"
 no_slot = "{file} ({kind}) não pertence a nenhum campo"
+doubtful = "{file} ainda não foi carregado: o nome cita {devices}"
 verifying = "Verificando {file}"
 verified = "{slot}: soma de verificação confere"
 verdict = "Compatibilidade: {verdict}"
@@ -348,12 +356,13 @@ other_mode = "O aparelho está em um modo que não recebe pacotes."
 no_package = "Escolha o pacote primeiro."
 other_device = "Este pacote diz que é para outro aparelho."
 
-[sideload.fit]
-matches = "O pacote cita este aparelho."
-named = "O nome do arquivo cita este aparelho. O pacote em si não diz."
-unknown = "O pacote ou o aparelho não diz o bastante para comparar. Confira antes de continuar."
+[fit]
+matches = "O arquivo foi feito para este aparelho."
+named = "O nome do arquivo cita este aparelho. O arquivo em si não diz."
+unknown = "O arquivo ou o aparelho não diz o bastante para comparar. Confira antes de continuar."
+other_variant = "O arquivo é para {devices}, com o mesmo projeto e outro número de modelo."
 doubtful = "O nome do arquivo cita outro aparelho ({devices}). Confira antes de continuar."
-other_device = "O pacote é para {devices}, não para este aparelho."
+other_device = "O arquivo é para {devices}, não para este aparelho."
 
 [accent]
 blue = "Azul"

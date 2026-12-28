@@ -7,10 +7,12 @@ use std::sync::Arc;
 
 use eframe::egui::{
     self, Color32, Context, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Id,
-    RichText, Shadow, Stroke, TextStyle, Theme, ThemePreference, Visuals, vec2,
+    RichText, Shadow, Stroke, TextStyle, Theme, ThemePreference, Visuals, style::ScrollAnimation,
+    vec2,
 };
 use rustodin_storage::{Accent, Settings, Theme as Preference};
 
+use crate::motion;
 pub(crate) use crate::palette::{Scheme, Tone, scheme, swatch};
 
 /// Half of the height of any control.
@@ -34,6 +36,18 @@ pub(crate) fn install(ctx: &Context) {
 
 /// Applies what the user chose.
 pub(crate) fn select(ctx: &Context, settings: &Settings) {
+    motion::select(ctx, settings.animations, settings.motion_blur);
+    let time = if settings.animations { 0.15 } else { 0.0 };
+    if ctx.global_style().animation_time != time {
+        ctx.all_styles_mut(|style| {
+            style.animation_time = time;
+            style.scroll_animation = if settings.animations {
+                ScrollAnimation::default()
+            } else {
+                ScrollAnimation::none()
+            };
+        });
+    }
     ctx.set_theme(match settings.theme {
         Preference::System => ThemePreference::System,
         Preference::Light => ThemePreference::Light,
@@ -56,8 +70,14 @@ pub(crate) fn select(ctx: &Context, settings: &Settings) {
 
 /// The colors in use.
 pub(crate) fn colors(ui: &egui::Ui) -> &'static Scheme {
+    let (accent, dark) = look(ui);
+    scheme(accent, dark)
+}
+
+/// What the colors are made from.
+pub(crate) fn look(ui: &egui::Ui) -> (Accent, bool) {
     let accent = ui.data(|d| d.get_temp::<Accent>(Id::unique("accent")));
-    scheme(accent.unwrap_or_default(), ui.visuals().dark_mode)
+    (accent.unwrap_or_default(), ui.visuals().dark_mode)
 }
 
 fn fonts() -> FontDefinitions {
@@ -122,7 +142,6 @@ fn spacing(style: &mut egui::Style) {
     style.spacing.tooltip_width = 360.0;
     style.spacing.menu_margin = egui::Margin::same(8);
     style.spacing.scroll = egui::style::ScrollStyle::thin();
-    style.animation_time = 0.15;
 }
 
 fn visuals(scheme: &Scheme) -> Visuals {

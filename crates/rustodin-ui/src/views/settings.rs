@@ -12,6 +12,7 @@ use super::bars::shortcut;
 use crate::desktop::EntryState;
 use crate::files::Purpose;
 use crate::gui::Rustodin;
+use crate::motion::{self, Spring};
 use crate::theme::{bold, colors, swatch};
 use crate::widgets::{Look, button, group, icon, mono, row, segmented, switch, tabs};
 use crate::worker::Command;
@@ -94,6 +95,14 @@ impl Rustodin {
                 "gui.settings.beginner_hint"
             };
             ui.weak(lang.t(hint));
+            ui.add_space(4.0);
+            let text = lang.t("gui.settings.animations");
+            switch(ui, &mut settings.animations, text);
+            let text = lang.t("gui.settings.motion_blur");
+            ui.add_enabled_ui(settings.animations, |ui| {
+                switch(ui, &mut settings.motion_blur, text)
+                    .on_hover_text(lang.t("gui.settings.motion_blur_hint"));
+            });
         });
     }
 
@@ -301,9 +310,7 @@ fn accent_button(ui: &mut Ui, lang: Lang, chosen: &mut Accent, accent: Accent) {
     let (rect, response) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::click());
     let (name, active) = (lang.t(accent.key()), *chosen == accent);
     response.widget_info(|| WidgetInfo::selected(Role::RadioButton, true, active, name));
-    let how = ui
-        .ctx()
-        .animate_bool_responsive(response.id.with("chosen"), active);
+    let how = motion::switched(ui.ctx(), response.id, active, Spring::FAST);
     let painter = ui.painter();
     let radius = eframe::egui::lerp(14.0..=11.0, how);
     painter.circle_filled(rect.center(), radius, swatch(accent));

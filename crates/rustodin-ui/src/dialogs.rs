@@ -1,8 +1,10 @@
 //! Dialogs. Only the newest one is shown, and none of them starts anything on
 //! its own.
 
+use std::sync::Arc;
+
 use eframe::egui::{self, Context, Grid, Id, Modal, ScrollArea, Ui};
-use rustodin_app::{FlashOptions, OperationReport};
+use rustodin_app::{Doubtful, FlashOptions, OperationReport};
 use rustodin_core::{ConnectionMode, DeviceFact, FirmwareFact, Sanitizer, format};
 use rustodin_diagnostics::{DeviceCondition, Diagnosis, ErrorCode, Severity};
 use rustodin_firmware::Fit;
@@ -35,6 +37,8 @@ pub(crate) enum Dialog {
         ticks: [bool; 3],
         typed: String,
     },
+    /// Files that were not loaded, because their names are about another device.
+    Doubtful(Arc<Doubtful>),
     /// The one question before a package goes to the recovery.
     Install {
         /// Only asked when the file seems to be for another device.
@@ -69,7 +73,7 @@ enum Answer {
 impl Rustodin {
     pub(crate) fn show_dialogs(&mut self, ctx: &Context) {
         let Some(mut dialog) = self.dialogs.pop() else {
-            return;
+            return self.curtain.draw(ctx, None);
         };
         let position = self.dialogs.len();
         // A failure that needs action must not vanish with a stray click.
@@ -80,7 +84,10 @@ impl Rustodin {
         };
         let height = ctx.content_rect().height();
         let frame = egui::Frame::window(&ctx.global_style()).inner_margin(24.0);
-        let modal = Modal::new(Id::unique("dialog")).frame(frame);
+        let id = Id::unique("dialog");
+        // The curtain has its own way to show it.
+        let area = Modal::default_area(id).fade_in(false);
+        let modal = Modal::new(id).area(area).frame(frame);
         let response = modal.show(ctx, |ui| {
             ui.set_width(ctx.content_rect().width().min(620.0) - 90.0);
             ui.set_max_height(height - 110.0);
@@ -92,6 +99,7 @@ impl Rustodin {
                     accept,
                 } => self.confirm_dialog(ui, understood, typed, *accept),
                 Dialog::Unrecognized { ticks, typed } => self.unrecognized_dialog(ui, ticks, typed),
+                Dialog::Doubtful(doubtful) => self.doubtful_dialog(ui, doubtful),
                 Dialog::Install { checked } => self.install_dialog(ui, checked),
                 Dialog::CustomImage { hide } => self.custom_image_dialog(ui, hide),
                 Dialog::DownloadAdb => self.download_adb_dialog(ui),
@@ -103,11 +111,16 @@ impl Rustodin {
                 Dialog::CannotClose => self.cannot_close_dialog(ui),
             }
         });
+        let kind = std::mem::discriminant(&dialog);
+        self.curtain
+            .draw(ctx, Some((kind, response.response.layer_id)));
         let dismissed = !sticky && response.should_close();
         if response.inner == Answer::Stay && !dismissed {
             // Below anything that was opened meanwhile.
             self.dialogs
                 .insert(position.min(self.dialogs.len()), dialog);
+        } else if dismissed && matches!(dialog, Dialog::Doubtful(_)) {
+            self.send(Command::AnswerDoubtful(false));
         }
     }
 
@@ -443,6 +456,41 @@ impl Rustodin {
         })
     }
 
+    /// The files say nothing inside, so only the user can tell.
+    fn doubtful_dialog(&mut self, ui: &mut Ui, doubtful: &Doubtful) -> Answer {
+        let lang = self.lang;
+        Self::title(ui, Tone::Amber, icon::WARNING, lang.t("gui.doubtful.title"));
+        let room = (ui.available_height() - 60.0).max(140.0);
+        ScrollArea::vertical().max_height(room).show(ui, |ui| {
+            Grid::new("doubtful")
+                .num_columns(2)
+                .spacing([12.0, 3.0])
+                .show(ui, |ui| {
+                    for file in &doubtful.files {
+                        row(ui, lang.t("context.file"), bold(&file.name));
+                        row(ui, lang.t("gui.doubtful.about"), bold(&file.made_for));
+                    }
+                    if let Some(target) = self.snapshot.target() {
+                        row(ui, lang.t("gui.doubtful.device"), bold(target.text()));
+                    }
+                });
+            ui.add_space(4.0);
+            notice(ui, Tone::Amber, icon::WARNING, |ui| {
+                ui.label(lang.t("gui.doubtful.why"))
+            });
+        });
+        footer(ui, |ui| {
+            let leave = button(ui, Look::Filled, "", lang.t("gui.doubtful.leave")).clicked();
+            let load = button(ui, Look::Text, "", lang.t("gui.doubtful.load")).clicked();
+            if load || leave {
+                self.send(Command::AnswerDoubtful(load));
+                Answer::Close
+            } else {
+                Answer::Stay
+            }
+        })
+    }
+
     /// Choosing the file and saying yes here is all that the user has to do.
     fn install_dialog(&mut self, ui: &mut Ui, checked: &mut bool) -> Answer {
         let lang = self.lang;
@@ -454,7 +502,7 @@ impl Rustodin {
         let device = snapshot.device.as_deref();
         let mode = device.map(|d| d.mode).unwrap_or_default();
         Self::title(ui, Tone::Blue, icon::SEND, lang.t("gui.sideload.confirm"));
-        let doubtful = fit == Fit::Doubtful;
+        let doubtful = matches!(fit, Fit::Doubtful | Fit::OtherVariant);
         let room = (ui.available_height() - 60.0).max(140.0);
         ScrollArea::vertical().max_height(room).show(ui, |ui| {
             Grid::new("install")
@@ -478,8 +526,8 @@ impl Rustodin {
                     row(ui, lang.t("gui.compare.device"), bold(name));
                     row(ui, lang.t("gui.contents.image"), bold(package.file_name()));
                 });
-            package_facts(ui, lang, package);
-            fit_line(ui, lang, package, fit);
+            package_facts(ui, lang, package, snapshot.target().as_ref());
+            fit_line(ui, lang, package, snapshot.target().as_ref(), fit);
             ui.add_space(6.0);
             let next = if mode == ConnectionMode::Sideload {
                 "gui.sideload.confirm_now"

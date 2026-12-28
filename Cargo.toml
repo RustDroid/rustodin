@@ -35,7 +35,10 @@ eframe = { version = "0.38", default-features = false, features = ["accesskit", 
 egui = { version = "0.38", default-features = false, features = ["monochrome_emoji_fonts"] }
 egui_kittest = { version = "0.38", features = ["eframe", "snapshot", "wgpu"] }
 lz4_flex = { version = "1", default-features = false, features = ["std", "frame"] }
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 fs4 = "1"
+# Without its fast paths it has no unsafe code. It reads ramdisks from strangers.
+lzma-rust2 = { version = "0.27", default-features = false, features = ["std", "xz"] }
 keepawake = { version = "0.6.1", default-features = false }
 md-5 = "0.11"
 notify-rust = "4"

@@ -143,6 +143,8 @@ firmware_revision = "Firmware revision"
 device_model = "Device model"
 firmware_model = "Firmware model"
 brand = "Brand"
+device = "Device"
+made_for = "Made for"
 
 [report]
 device = "Device"
@@ -180,6 +182,11 @@ unknown_device = "The device did not report its model."
 unknown_firmware = "The firmware model could not be determined."
 image = "This image does not say which model it was made for. The device is {device}: make sure the image is for that exact model."
 image_unknown_device = "This image does not say which model it was made for, and the device did not report its own. Check both before continuing."
+other_device = "{file} was made for {firmware}, but the device is {device}."
+image_matches = "The image was made for this device: {device}."
+image_named = "The name of the file is about this device, {device}. The image itself does not say."
+image_variant = "The image was made for {firmware} and the device is {device}. They have the same design and different model numbers. Make sure that this image works on both."
+image_doubtful = "The name of the file is about {firmware}, but the device is {device}. The image itself does not say. Check it before you continue."
 
 [check.packages]
 title = "Packages"
@@ -293,6 +300,7 @@ placed = "{file} recognized as {kind}"
 pit_file = "{file} loaded as a partition table, for reference only"
 duplicate = "{file} ({kind}) kept as an alternative: the slot was already taken"
 no_slot = "{file} ({kind}) does not belong to any slot"
+doubtful = "{file} was not loaded yet: its name is about {devices}"
 verifying = "Checking {file}"
 verified = "{slot}: checksum verified"
 verdict = "Compatibility: {verdict}"
@@ -348,12 +356,13 @@ other_mode = "The device is in a mode that does not receive packages."
 no_package = "Choose the package first."
 other_device = "This package says that it is for another device."
 
-[sideload.fit]
-matches = "The package names this device."
-named = "The file name is about this device. The package itself does not say."
-unknown = "Neither the package nor the device says enough to compare. Check it before you continue."
-doubtful = "The file name is about another device ({devices}). Check it before you continue."
-other_device = "The package is for {devices}, not for this device."
+[fit]
+matches = "The file was made for this device."
+named = "The name of the file is about this device. The file itself does not say."
+unknown = "The file or the device does not say enough to compare. Check it before you continue."
+other_variant = "The file is for {devices}, with the same design and another model number."
+doubtful = "The name of the file is about another device ({devices}). Check it before you continue."
+other_device = "The file is for {devices}, not for this device."
 
 [accent]
 blue = "Blue"

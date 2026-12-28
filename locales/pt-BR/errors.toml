@@ -145,6 +145,12 @@ what = "O arquivo não é um pacote que um recovery consiga instalar."
 causes = ["É um firmware do Odin, que vai nos campos da página Flash", "É um ZIP com o pacote dentro", "O download não terminou"]
 fixes = ["Escolha o .zip feito para ADB Sideload ou para o recovery", "Baixe o arquivo de novo"]
 
+["FW-014"]
+name = "Arquivo de outro aparelho"
+what = "O arquivo diz por dentro que foi feito para outro aparelho, por isso não foi carregado. Gravá-lo poderia deixar o seu aparelho sem iniciar."
+causes = ["O download era de outro celular com nome parecido", "Os arquivos de dois aparelhos estão na mesma pasta", "Outro aparelho está conectado"]
+fixes = ["Baixe o arquivo feito para o codinome do seu aparelho", "Compare os dois nomes acima com os da página Aparelho"]
+
 ["FW-MODEL-001"]
 name = "Firmware de outro modelo"
 what = "O firmware foi feito para um modelo diferente do aparelho conectado. Nomes comerciais iguais não garantem compatibilidade."

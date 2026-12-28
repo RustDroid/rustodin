@@ -10,7 +10,7 @@ In a terminal, `rustodin-cli explain CODE` prints one entry, in English or in Po
 | :--- | :--- | ---: |
 | [USB](#usb-usb-connection) | USB connection | 7 |
 | [DRV](#drv-drivers-and-permissions) | Drivers and permissions | 4 |
-| [FW](#fw-firmware-files) | Firmware files | 18 |
+| [FW](#fw-firmware-files) | Firmware files | 19 |
 | [PIT](#pit-partition-table) | Partition table | 7 |
 | [IO](#io-reading-and-writing-files) | Reading and writing files | 4 |
 | [DEV](#dev-device) | Device | 8 |
@@ -410,6 +410,23 @@ What to do:
 2. Download the file again
 
 Severity: error. Trying again: after fixing the cause. Guide: [Install a package with ADB Sideload](guides/en-US/adb-sideload.md).
+
+### FW-014
+
+**File for another device.** The file says inside that it was made for another device, so it was not loaded. Writing it could leave your device unable to start.
+
+Possible causes:
+
+- The download was for another phone with a similar name
+- The files of two devices are in the same folder
+- Another device is connected
+
+What to do:
+
+1. Download the file made for the codename of your device
+2. Compare the two names above with the ones in Device
+
+Severity: error. Trying again: not with this file. Guide: [The model does not match](guides/en-US/model-mismatch.md).
 
 ### FW-MODEL-001
 

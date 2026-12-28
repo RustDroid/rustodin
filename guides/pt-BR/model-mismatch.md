@@ -6,6 +6,16 @@ O firmware foi feito para outro aparelho. O Rustodin bloqueia, porque o bootload
 - Consiga o pacote do modelo do seu aparelho.
 - Se a informação do aparelho parecer errada, confira o [modelo](check-model.md) na etiqueta.
 
+## Quando o arquivo nem é carregado
+
+O Rustodin procura dentro do arquivo o codinome do aparelho para o qual ele foi feito, como `r8q` ou `r9q`. Isso vale para recovery, vbmeta, firmware oficial e pacotes do ADB Sideload.
+
+- **Dentro do arquivo está outro aparelho:** ele não é carregado, e não há como forçar. Baixe o arquivo do codinome do seu aparelho.
+- **Só o nome do arquivo cita outro aparelho:** o Rustodin pergunta antes de carregar. O nome é uma pista, não uma prova.
+- **Nada diz para qual aparelho ele é:** o arquivo é carregado com um aviso. Muitos arquivos de vbmeta são assim. Confira a página de onde ele veio.
+
+A comparação só acontece com um aparelho conectado que informe o modelo ou o codinome. Se ele for conectado depois, a análise faz a comparação e bloqueia a gravação.
+
 ## Quando o aparelho informa outro modelo
 
 - A placa pode ter sido trocada.

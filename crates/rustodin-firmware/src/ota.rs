@@ -7,25 +7,29 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
-use rustodin_core::catalog;
+use zip::ZipArchive;
 use zip::result::ZipError;
 
-use crate::{FirmwareError, zipped};
+use crate::origin::{Evidence, split_codenames};
+use crate::{FirmwareError, Fit, Origin, Ramdisk, Target, limits, zipped};
 
 const METADATA: &str = "META-INF/com/android/metadata";
 /// What runs in the recovery. The second one is of devices with two systems.
 const PROGRAMS: [&str; 2] = ["META-INF/com/google/android/update-binary", "payload.bin"];
 const MAX_METADATA: u64 = 256 * 1024;
+/// Scripts that name the devices, for packages without a description.
+const SCRIPT: &str = "META-INF/com/google/android/updater-script";
+const ANY_KERNEL: &str = "anykernel.sh";
+/// What the package of a custom recovery installs.
+const RECOVERY: &str = "recovery.img";
 
 /// What a package says about itself.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct OtaPackage {
     pub path: PathBuf,
     pub len: u64,
-    /// Codenames of the devices it was made for. Empty when it does not say.
-    pub devices: Vec<String>,
-    /// Known codenames in the file name. People rename files, so this is a hint.
-    pub hinted: Vec<String>,
+    /// What it says about the devices it was made for.
+    pub origin: Origin,
     /// Fingerprint of the system it installs.
     pub build: Option<String>,
     pub security_patch: Option<String>,
@@ -49,18 +53,7 @@ impl OtaPackage {
         if !PROGRAMS.iter().any(|p| archive.index_for_name(p).is_some()) {
             return Err(not_a_package());
         }
-        let metadata = match archive.by_name(METADATA) {
-            Ok(entry) => {
-                let mut text = String::new();
-                entry
-                    .take(MAX_METADATA)
-                    .read_to_string(&mut text)
-                    .map_err(|e| FirmwareError::archive(path, e))?;
-                text
-            }
-            Err(ZipError::FileNotFound) => String::new(),
-            Err(error) => return Err(FirmwareError::archive(path, error)),
-        };
+        let metadata = text_of(&mut archive, path, METADATA)?;
         let field = |name: &str| {
             metadata
                 .lines()
@@ -69,17 +62,13 @@ impl OtaPackage {
                 .map(|(_, value)| value.trim())
                 .filter(|value| !value.is_empty())
         };
-        let devices = field("pre-device")
-            .into_iter()
-            .flat_map(|names| names.split(['|', ',']))
-            .map(|name| name.trim().to_owned())
-            .filter(|name| !name.is_empty())
-            .collect();
+        let mut declared = Vec::new();
+        split_codenames(field("pre-device").unwrap_or_default(), &mut declared);
+        let origin = origin(&mut archive, path, declared)?;
         Ok(Self {
             path: path.to_owned(),
             len,
-            devices,
-            hinted: hinted(path),
+            origin,
             build: field("post-build").map(str::to_owned),
             security_patch: field("post-security-patch-level").map(str::to_owned),
             wipes: field("ota-wipe") == Some("yes"),
@@ -96,98 +85,107 @@ impl OtaPackage {
             .into_owned()
     }
 
-    /// The devices it is for, with their commercial names when they are known.
+    /// Compares the package with the device. These packages are made for a
+    /// codename, not for a model number.
     #[must_use]
-    pub fn devices_text(&self) -> String {
-        let names = if self.devices.is_empty() {
-            &self.hinted
-        } else {
-            &self.devices
-        };
-        let names: Vec<String> = names
-            .iter()
-            .map(|codename| match catalog::name_of_codename(codename) {
-                Some(name) => format!("{name} ({codename})"),
-                None => codename.clone(),
-            })
-            .collect();
-        names.join(", ")
+    pub fn fit(&self, target: Option<&Target>) -> Fit {
+        target.map_or(Fit::Unknown, |target| self.origin.fit(target, true))
     }
+}
 
-    /// Compares the package with the codename of the device, which can be a
-    /// list of codenames separated by commas.
-    #[must_use]
-    pub fn fit(&self, codename: Option<&str>) -> Fit {
-        let own: Vec<&str> = codename
-            .into_iter()
-            .flat_map(|names| names.split(','))
-            .map(str::trim)
-            .filter(|name| !name.is_empty())
-            .collect();
-        let shares = |names: &[String]| {
-            names
-                .iter()
-                .any(|name| own.iter().any(|o| o.eq_ignore_ascii_case(name)))
-        };
-        if own.is_empty() {
-            Fit::Unknown
-        } else if shares(&self.devices) {
-            Fit::Matches
-        } else if !self.devices.is_empty() {
-            Fit::OtherDevice
-        } else if self.hinted.is_empty() {
-            Fit::Unknown
-        } else if shares(&self.hinted) {
-            Fit::Named
-        } else {
-            Fit::Doubtful
+/// Reads a small text inside the ZIP. Empty when it is not there.
+fn text_of(
+    archive: &mut ZipArchive<impl Read + Seek>,
+    path: &Path,
+    name: &str,
+) -> Result<String, FirmwareError> {
+    let entry = match archive.by_name(name) {
+        Ok(entry) => entry,
+        Err(ZipError::FileNotFound) => return Ok(String::new()),
+        Err(error) => return Err(FirmwareError::archive(path, error)),
+    };
+    let mut raw = Vec::new();
+    entry
+        .take(MAX_METADATA)
+        .read_to_end(&mut raw)
+        .map_err(|e| FirmwareError::archive(path, e))?;
+    Ok(String::from_utf8_lossy(&raw).into_owned())
+}
+
+/// Takes the devices out of a script.
+type Reader = fn(&str) -> Vec<String>;
+
+/// Finds the devices in the first place that names them: the description, the
+/// scripts, or the recovery that the package installs.
+fn origin(
+    archive: &mut ZipArchive<impl Read + Seek>,
+    path: &Path,
+    declared: Vec<String>,
+) -> Result<Origin, FirmwareError> {
+    let mut origin = Origin::named(path);
+    let mut place = METADATA;
+    let mut codenames = declared;
+    let scripts: [(&str, Reader); 2] = [(SCRIPT, asserted), (ANY_KERNEL, any_kernel)];
+    for (name, read) in scripts {
+        if codenames.is_empty() {
+            place = name;
+            codenames = read(&text_of(archive, path, name)?);
         }
     }
-}
-
-/// Whether a package is for a device.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Fit {
-    /// The package names this device.
-    Matches,
-    /// Only the file name does.
-    Named,
-    /// Neither the package nor the device says enough.
-    Unknown,
-    /// The file name is about another device.
-    Doubtful,
-    /// The package names other devices and not this one.
-    OtherDevice,
-}
-
-impl Fit {
-    /// Translation key of a sentence. It takes `devices`.
-    #[must_use]
-    pub const fn key(self) -> &'static str {
-        match self {
-            Self::Matches => "sideload.fit.matches",
-            Self::Named => "sideload.fit.named",
-            Self::Unknown => "sideload.fit.unknown",
-            Self::Doubtful => "sideload.fit.doubtful",
-            Self::OtherDevice => "sideload.fit.other_device",
-        }
+    if codenames.is_empty() {
+        // Damage here is found by the recovery, which checks the whole ZIP.
+        let ramdisk = archive
+            .by_name(RECOVERY)
+            .ok()
+            .filter(|entry| entry.size() <= limits::MAX_PROBE)
+            .and_then(Ramdisk::read);
+        origin.learn(Evidence {
+            codenames: ramdisk.map(|r| r.codenames()).unwrap_or_default(),
+            ..Evidence::new(RECOVERY)
+        });
+    } else {
+        origin.learn(Evidence {
+            codenames,
+            exhaustive: true,
+            ..Evidence::new(place)
+        });
     }
+    Ok(origin)
 }
 
-/// Codenames of Samsung devices in the name of the file.
-fn hinted(path: &Path) -> Vec<String> {
-    let name = path.file_stem().unwrap_or_default().to_string_lossy();
+/// Devices named by the checks of the installation script, which look like
+/// `getprop("ro.product.device") == "r8q"`.
+fn asserted(script: &str) -> Vec<String> {
     let mut found = Vec::new();
-    for word in name.split(|c: char| !c.is_ascii_alphanumeric()) {
-        let word = word.to_ascii_lowercase();
-        // `a14` is a codename and also how people write Android 14.
-        if word.len() >= 3
-            && word.ends_with(|c: char| c.is_ascii_alphabetic())
-            && word.contains(|c: char| c.is_ascii_digit())
-            && catalog::by_codename(&word).next().is_some()
-            && !found.contains(&word)
-        {
-            found.push(word);
+    for property in ["ro.product.device", "ro.build.product"] {
+        for rest in script.split(property).skip(1) {
+            // `") == "`, with or without spaces.
+            let rest: &str = rest.trim_start_matches(['"', ')', ' ']);
+            let Some(rest) = rest.strip_prefix("==") else {
+                continue;
+            };
+            let name = rest.trim_start().strip_prefix('"');
+            if let Some((name, _)) = name.and_then(|text| text.split_once('"')) {
+                split_codenames(name, &mut found);
+            }
+        }
+    }
+    found
+}
+
+/// Devices in the script of AnyKernel, which only checks them when it is told
+/// to.
+fn any_kernel(script: &str) -> Vec<String> {
+    let value = |line: &str| -> Option<(String, String)> {
+        let (key, value) = line.split_once('=')?;
+        let value = value.trim().trim_matches(['"', '\'', ';']);
+        Some((key.trim().to_owned(), value.to_owned()))
+    };
+    let lines: Vec<_> = script.lines().filter_map(value).collect();
+    let mut found = Vec::new();
+    if lines.iter().any(|(k, v)| k == "do.devicecheck" && v == "1") {
+        for (_, name) in lines.iter().filter(|(k, _)| k.starts_with("device.name")) {
+            split_codenames(name, &mut found);
         }
     }
     found
@@ -225,12 +223,23 @@ mod tests {
     use zip::ZipWriter;
     use zip::write::SimpleFileOptions;
 
+    fn fit(package: &OtaPackage, codenames: &str) -> Fit {
+        let mut target = Target::default();
+        split_codenames(codenames, &mut target.codenames);
+        package.fit(Some(&target))
+    }
+
     fn package(dir: &Path, name: &str, files: &[(&str, &str)]) -> PathBuf {
+        let files: Vec<_> = files.iter().map(|(n, t)| (*n, t.as_bytes())).collect();
+        package_of(dir, name, &files)
+    }
+
+    fn package_of(dir: &Path, name: &str, files: &[(&str, &[u8])]) -> PathBuf {
         let path = dir.join(name);
         let mut zip = ZipWriter::new(File::create(&path).unwrap());
-        for (name, text) in files {
+        for (name, data) in files {
             zip.start_file(*name, SimpleFileOptions::default()).unwrap();
-            zip.write_all(text.as_bytes()).unwrap();
+            zip.write_all(data).unwrap();
         }
         zip.finish().unwrap();
         path
@@ -246,14 +255,14 @@ mod tests {
                     post-security-patch-level=2024-01-01\n";
         let path = package(dir.path(), "update.zip", &[PROGRAM, (METADATA, text)]);
         let package = OtaPackage::read(&path).unwrap();
-        assert_eq!(package.devices, ["r8q", "r8qxx"]);
+        assert_eq!(package.origin.inside[0].codenames, ["r8q", "r8qxx"]);
         assert_eq!(package.security_patch.as_deref(), Some("2024-01-01"));
         assert!(package.wipes && !package.signed);
-        assert_eq!(package.fit(Some("R8Q")), Fit::Matches);
-        assert_eq!(package.fit(Some("a72q,r8q")), Fit::Matches);
-        assert_eq!(package.fit(Some("a72q")), Fit::OtherDevice);
+        assert_eq!(fit(&package, "R8Q"), Fit::Matches);
+        assert_eq!(fit(&package, "a72q,r8q"), Fit::Matches);
+        assert_eq!(fit(&package, "a72q"), Fit::OtherDevice);
         assert_eq!(package.fit(None), Fit::Unknown);
-        assert_eq!(package.devices_text(), "Galaxy S20 FE (r8q), r8qxx");
+        assert_eq!(package.origin.made_for(None), "Galaxy S20 FE (r8q)");
     }
 
     #[test]
@@ -261,9 +270,37 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = package(dir.path(), "lineage-23.0-a14-r8q-signed.zip", &[PROGRAM]);
         let package = OtaPackage::read(&path).unwrap();
-        assert_eq!(package.hinted, ["r8q"]);
-        assert_eq!(package.fit(Some("r8q")), Fit::Named);
-        assert_eq!(package.fit(Some("a72q")), Fit::Doubtful);
+        assert_eq!(package.origin.named.codenames, ["r8q"]);
+        assert_eq!(fit(&package, "r8q"), Fit::Named);
+        assert_eq!(fit(&package, "a72q"), Fit::Doubtful);
+    }
+
+    #[test]
+    fn the_scripts_and_the_recovery_name_the_device_too() {
+        let dir = tempfile::tempdir().unwrap();
+        let script = r#"assert(getprop("ro.product.device") == "r8q" ||
+            getprop("ro.build.product") == "r8q" ||
+            abort("E3004: This package is for device: r8q; this device is " +
+            getprop("ro.product.device") + "."););"#;
+        let kernel = "properties() { '\ndo.devicecheck=1\ndevice.name1=r8q\n\
+                      device.name2=r8qxx\ndevice.name3=\n'; }\n";
+        let image = crate::ramdisk::build_for_tests("ro.product.device=r8q\n", true);
+        let image = image.as_slice();
+        for (name, data) in [
+            (SCRIPT, script.as_bytes()),
+            (ANY_KERNEL, kernel.as_bytes()),
+            (RECOVERY, image),
+        ] {
+            let program = (PROGRAM.0, PROGRAM.1.as_bytes());
+            let path = package_of(dir.path(), "x.zip", &[program, (name, data)]);
+            let package = OtaPackage::read(&path).unwrap();
+            assert_eq!(fit(&package, "r8q"), Fit::Matches, "{name}");
+            assert_eq!(fit(&package, "r9q"), Fit::OtherDevice, "{name}");
+            assert_eq!(package.origin.place(None), name);
+        }
+        // It lists devices and says not to look at them.
+        let kernel = kernel.replace("check=1", "check=0");
+        assert!(any_kernel(&kernel).is_empty());
     }
 
     #[test]

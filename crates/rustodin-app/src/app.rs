@@ -22,7 +22,7 @@ use rustodin_usb::Stability;
 use rustodin_validator::{Context, DeviceIdentity, Report, Verdict, evaluate};
 
 use crate::device::Presence;
-use crate::{Event, Found, Snapshot};
+use crate::{Doubtful, Event, Found, Snapshot};
 
 /// Receives everything the application announces.
 pub type Sink = Box<dyn FnMut(Event) + Send>;
@@ -54,6 +54,7 @@ pub struct App {
     other_brand: Option<String>,
     /// The running flash was started in spite of an unrecognized firmware.
     pub(crate) accepting: bool,
+    pub(crate) doubtful: Option<Arc<Doubtful>>,
     pub(crate) sideload: Option<Arc<OtaPackage>>,
     pub(crate) last_install_logs: Option<PathBuf>,
     pub(crate) adb: Client,
@@ -119,6 +120,7 @@ impl App {
             expecting_restart: false,
             other_brand: None,
             accepting: false,
+            doubtful: None,
             sideload: None,
             last_install_logs: None,
             adb: Client::default(),
@@ -217,6 +219,7 @@ impl App {
             unstable_usb: stability.is_unstable(Instant::now()),
             rehearsed: self.rehearsed,
             other_brand: self.other_brand.clone(),
+            doubtful: self.doubtful.clone(),
             sideload: self.sideload.clone(),
             install_logs: self.last_install_logs.clone(),
         }

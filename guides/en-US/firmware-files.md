@@ -19,4 +19,6 @@ Each file has its own slot. Rustodin looks inside the file to find the right one
 > [!TIP]
 > Use the four files of the same package. Mixing versions is a common reason for a device that does not start.
 
+Below the slots you see which device each file was made for. If it is for [another device](model-mismatch.md), it is not loaded.
+
 Rustodin warns you when the versions differ, when a file is in the wrong slot and when something is missing.

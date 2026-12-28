@@ -209,6 +209,8 @@ drop_here = "Solte o firmware aqui"
 extra = "{file} não pertence a nenhum campo."
 alternatives = "Outros arquivos para este campo, como CSC ou HOME_CSC"
 clear = "Limpar {slot}"
+made_for = "{slots}: feito para {devices}"
+made_for_unknown = "{slots}: não diz para qual aparelho foi feito"
 
 [gui.integrity]
 not_checked = "Ainda não conferido"
@@ -349,6 +351,14 @@ type_model = "Digite o modelo do firmware, {model}, para continuar:"
 go_on = "Continuar"
 reminder = "O firmware não foi reconhecido como deste aparelho. Você assumiu o risco."
 
+[gui.doubtful]
+title = "Este arquivo é para este aparelho?"
+about = "O nome diz"
+device = "Aparelho conectado"
+why = "O nome cita outro aparelho, e o arquivo em si não diz para qual é. Ele não foi carregado. Gravar um arquivo de outro aparelho pode deixar o seu sem iniciar."
+leave = "Não carregar"
+load = "Carregar mesmo assim"
+
 [gui.custom_image]
 title = "Recovery ou vbmeta personalizado"
 unlocked = "A imagem não tem a assinatura da Samsung. Ela só funciona com o bootloader desbloqueado de forma oficial. Com ele bloqueado, o aparelho recusa a gravação."
@@ -399,6 +409,9 @@ beginner = "Iniciante"
 beginner_hint = "Mostra o próximo passo ao lado dos botões e como o sideload funciona."
 advanced = "Avançado"
 advanced_hint = "Mostra mais colunas na tabela de partições e oculta as dicas."
+animations = "Animações"
+motion_blur = "Motion blur"
+motion_blur_hint = "Borra as páginas enquanto elas se movem, como uma câmera. Desligue se o computador for lento ou se incomodar você."
 simulator = "Simulador"
 simulator_hint = "Para treinar sem um aparelho e ensaiar uma gravação sem gravar nada. As escolhas dele aparecem nas opções da página Flash."
 ask_download_mode = "Perguntar o modelo no Download Mode"

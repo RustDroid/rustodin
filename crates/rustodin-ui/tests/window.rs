@@ -15,7 +15,7 @@ use egui_kittest::kittest::Queryable;
 use rustodin_adb::Client;
 use rustodin_app::App;
 use rustodin_core::{AppState, Lang};
-use rustodin_firmware::{Integrity, Package};
+use rustodin_firmware::{Integrity, Package, avb, ramdisk};
 use rustodin_logging::LogHub;
 use rustodin_simulator::Scenario;
 use rustodin_storage::{Paths, Settings, Storage, Theme as Preference};
@@ -34,6 +34,12 @@ impl Window {
 
     /// Looks for devices, and finds the ones of this ADB server.
     fn build(settings: Settings, size: [f32; 2], adb: Option<Client>) -> Self {
+        // With four frames a second, every animation ends in `settle`.
+        Self::filmed(settings, size, adb, 0.25)
+    }
+
+    /// `frame` is the time between two frames, in seconds.
+    fn filmed(settings: Settings, size: [f32; 2], adb: Option<Client>, frame: f32) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let storage = Storage::new(Paths::at(dir.path().join("data")));
         storage.save_settings(&settings).unwrap();
@@ -43,6 +49,7 @@ impl Window {
             .with_theme(if dark { Theme::Dark } else { Theme::Light })
             .with_render_cursor(false)
             .with_max_steps(12)
+            .with_step_dt(frame)
             .build_eframe(move |cc| {
                 let worker = Worker::start(&cc.egui_ctx, adb.is_some(), |sink| {
                     let app = App::new(storage, LogHub::default(), sink);
@@ -146,12 +153,35 @@ impl Window {
     }
 
     fn screenshot(&mut self, name: &str) {
+        self.settle();
+        self.photo(name);
+    }
+
+    /// Draws some frames, and keeps a picture of each one in `kept`.
+    fn film(&mut self, name: &str, frames: usize, kept: &[usize]) -> usize {
+        let mut most = 0;
+        for frame in 1..=frames {
+            self.harness.step();
+            most = most.max(self.shapes());
+            if kept.contains(&frame) {
+                self.photo(&format!("motion-{name}-{frame:02}"));
+            }
+        }
+        most
+    }
+
+    /// How much was drawn in the last frame.
+    fn shapes(&self) -> usize {
+        self.harness.output().shapes.len()
+    }
+
+    /// A picture of what is seen now, even in the middle of a movement.
+    fn photo(&mut self, name: &str) {
         let Some(folder) = std::env::var_os("RUSTODIN_SCREENSHOTS") else {
             return;
         };
         let folder = PathBuf::from(folder);
         std::fs::create_dir_all(&folder).unwrap();
-        self.settle();
         let image = self.harness.render().unwrap();
         image.save(folder.join(format!("{name}.png"))).unwrap();
     }
@@ -635,6 +665,114 @@ fn a_package_goes_from_the_file_to_the_logs_with_one_confirmation() {
     let sent = std::fs::read(&path).unwrap();
     assert_eq!(phone::lock(&phone).received, sent);
     assert!(window.harness.state().snapshot().install_logs.is_some());
+}
+
+#[test]
+fn a_file_for_another_phone_does_not_get_in() {
+    let (client, _) = phone::connect(phone::Phone {
+        state: "device",
+        ..phone::Phone::default()
+    });
+    let settings = settings(Lang::PtBr, Preference::Light);
+    let mut window = Window::build(settings, [1180.0, 780.0], Some(client));
+    window.until("the phone", |w| w.snapshot().device.is_some());
+    let save = |window: &Window, name: &str, data: &[u8]| {
+        let path = window.dir.path().join(name);
+        std::fs::write(&path, data).unwrap();
+        path
+    };
+
+    let recovery = ramdisk::build_for_tests("ro.product.device=r9q\n", true);
+    let path = save(&window, "OrangeFox.img", &recovery);
+    window.send(Command::Load(vec![path]));
+    window.until_shown("Arquivo de outro aparelho");
+    window.screenshot("other-device-light-pt");
+    window.click("Fechar");
+    assert!(window.harness.state().snapshot().firmware.is_empty());
+
+    // Only the name says so.
+    let path = save(&window, "vbmeta-r9q.img", &avb::build_for_tests(&[]));
+    window.send(Command::Load(vec![path.clone()]));
+    window.until_shown("Este arquivo é para este aparelho?");
+    window.screenshot("doubtful-light-pt");
+    window.click("Não carregar");
+    window.until("the answer", |w| w.snapshot().doubtful.is_none());
+    assert!(window.harness.state().snapshot().firmware.is_empty());
+    window.send(Command::Load(vec![path.clone()]));
+    window.until_shown("Este arquivo é para este aparelho?");
+    window.harness.key_press(Key::Escape);
+    window.until("the escape", |w| w.snapshot().doubtful.is_none());
+    assert!(window.harness.state().snapshot().firmware.is_empty());
+    window.send(Command::Load(vec![path]));
+    window.until_shown("Este arquivo é para este aparelho?");
+    window.click("Carregar mesmo assim");
+    window.until("the file", |w| !w.snapshot().firmware.is_empty());
+    window
+        .harness
+        .get_by_label("AP: feito para Galaxy S21 FE 5G (r9q)");
+    window.screenshot("made-for-light-pt");
+}
+
+/// Sixty frames a second, to see what happens between them.
+fn film(settings: Settings) -> Window {
+    let mut window = Window::filmed(settings, [1180.0, 780.0], None, 1.0 / 60.0);
+    window.film("", 100, &[]);
+    window
+}
+
+#[test]
+fn pages_slide_with_a_blur_that_can_be_turned_off() {
+    let mut drawn = Vec::new();
+    for (animations, motion_blur) in [(true, true), (true, false), (false, true)] {
+        let mut window = film(Settings {
+            animations,
+            motion_blur,
+            ..settings(Lang::PtBr, Preference::Light)
+        });
+        let name = match (animations, motion_blur) {
+            (true, true) => "page",
+            (true, false) => "sharp",
+            _ => "still",
+        };
+        window.harness.state_mut().open_page(Page::Sideload);
+        let moving = window.film(name, 30, &[2, 4, 6, 8, 11, 15]);
+        window.film(name, 70, &[]);
+        drawn.push(moving as f32 / window.shapes() as f32);
+    }
+    let [blurred, sharp, still] = drawn[..] else {
+        panic!("{drawn:?}");
+    };
+    assert!(blurred > 2.0 * sharp, "{drawn:?}");
+    assert!(sharp > 1.0, "{drawn:?}");
+    assert!((still - 1.0).abs() < 0.1, "{drawn:?}");
+}
+
+#[test]
+fn everything_else_moves_too_and_comes_to_rest() {
+    let mut window = film(Settings {
+        welcomed: false,
+        ..settings(Lang::PtBr, Preference::Dark)
+    });
+    window.harness.state_mut().open_tour();
+    window.film("welcome", 60, &[4, 8, 14, 20, 28, 40]);
+    window.harness.get_by_label("Próximo").click();
+    window.film("step", 40, &[4, 6, 8, 12, 20]);
+    window.harness.get_by_label("Pular").click();
+    window.film("start", 100, &[4, 8, 12]);
+    window.harness.state_mut().open_side(SideTab::Options);
+    window.film("tab", 40, &[3, 5, 8]);
+    window.harness.state_mut().offer_menu_entry();
+    window.film("dialog", 60, &[3, 6, 10]);
+    window.harness.get_by_label("Agora não").click();
+    window.film("close", 60, &[3, 5, 8]);
+    window.harness.state_mut().open_page(Page::Settings);
+    window.film("", 60, &[]);
+    window.harness.get_by_label("Claro").click();
+    window.film("theme", 60, &[3, 6, 10]);
+    // Nothing keeps the computer busy after that.
+    let viewports = &window.harness.output().viewport_output;
+    let delay = viewports[&eframe::egui::ViewportId::ROOT].repaint_delay;
+    assert!(delay > Duration::from_millis(100), "{delay:?}");
 }
 
 #[test]

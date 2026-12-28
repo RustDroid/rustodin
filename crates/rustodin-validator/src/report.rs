@@ -128,10 +128,11 @@ impl Report {
     pub(crate) fn with_origin(mut self, official: bool) -> Self {
         let blocks =
             |c: &Check| c.outcome == Outcome::Fail || (c.outcome == Outcome::Unknown && c.critical);
-        // A damaged file, an older bootloader or an image without a partition
-        // is never a matter of opinion.
+        // A damaged file, an older bootloader, an image without a partition or
+        // a firmware that names another device is never a matter of opinion.
         let forgivable = |c: &Check| {
-            c.id == CheckId::Model || (c.id == CheckId::Bootloader && c.outcome == Outcome::Unknown)
+            (c.id == CheckId::Model && c.code != Some(ErrorCode::FwOtherDevice))
+                || (c.id == CheckId::Bootloader && c.outcome == Outcome::Unknown)
         };
         self.unrecognized = official
             && !self.checks.is_empty()

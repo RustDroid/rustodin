@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use rustodin_core::{ConnectionMode, DeviceFact, DeviceProfile, FirmwareFact, ModelNumber, Slot};
 use rustodin_diagnostics::ErrorCode;
-use rustodin_firmware::{FirmwareSet, Integrity, Notice};
+use rustodin_firmware::{FirmwareSet, Fit, Integrity, Notice, Package, Target};
 use rustodin_pit::Pit;
 use serde::Serialize;
 
@@ -165,15 +165,23 @@ impl Context<'_> {
 fn model(context: &Context<'_>) -> Option<Check> {
     let models = context.firmware_models();
     let device = context.device.and_then(DeviceProfile::model);
-    if models.is_empty() && context.firmware.is_single_partition() {
-        // Custom images never name a model, so only the user can check it.
-        return match device {
-            Some(device) => {
-                answer(CheckId::Model, Outcome::Attention, "image").arg("device", device)
-            }
-            None => answer(CheckId::Model, Outcome::Attention, "image_unknown_device"),
+    let target = context.device.and_then(Target::of);
+    if let Some(target) = &target {
+        let packages = context.firmware.packages().map(|(_, package)| package);
+        let mut other = packages.filter(|package| package.fit(target) == Fit::OtherDevice);
+        if let Some(package) = other.next() {
+            return answer(CheckId::Model, Outcome::Fail, "other_device")
+                .arg("file", package.file_name())
+                .arg("firmware", package.origin.made_for(Some(target)))
+                .arg("device", target.text())
+                .code(ErrorCode::FwOtherDevice)
+                .some();
         }
-        .some();
+    }
+    let custom = context.firmware.is_custom_image()
+        || (models.is_empty() && context.firmware.is_single_partition());
+    if custom && let Some((_, package)) = context.firmware.packages().next() {
+        return image_model(context.identity, package, target.as_ref()).some();
     }
     let (Some(device), Some(firmware)) = (device, models.first()) else {
         let missing = if models.is_empty() {
@@ -202,6 +210,29 @@ fn model(context: &Context<'_>) -> Option<Check> {
         DeviceIdentity::Manual => answer(CheckId::Model, Outcome::Attention, "manual"),
     })
     .some()
+}
+
+/// A recovery or a vbmeta that did not come from Samsung. It is made for a
+/// codename, and it does not always say which one.
+fn image_model(identity: DeviceIdentity, image: &Package, target: Option<&Target>) -> Answer {
+    let Some(target) = target else {
+        return answer(CheckId::Model, Outcome::Attention, "image_unknown_device");
+    };
+    let (outcome, variant) = match image.fit(target) {
+        Fit::Matches => match identity {
+            DeviceIdentity::Reported => (Outcome::Pass, "image_matches"),
+            DeviceIdentity::CarriedOver => (Outcome::Attention, "carried_over"),
+            DeviceIdentity::Manual => (Outcome::Attention, "manual"),
+        },
+        Fit::Named => (Outcome::Attention, "image_named"),
+        Fit::OtherVariant => (Outcome::Attention, "image_variant"),
+        Fit::Doubtful => (Outcome::Attention, "image_doubtful"),
+        // The last one was already refused.
+        Fit::Unknown | Fit::OtherDevice => (Outcome::Attention, "image"),
+    };
+    answer(CheckId::Model, outcome, variant)
+        .arg("device", target.text())
+        .arg("firmware", image.origin.made_for(Some(target)))
 }
 
 fn packages(context: &Context<'_>) -> Option<Check> {

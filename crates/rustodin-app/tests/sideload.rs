@@ -11,7 +11,7 @@ use std::thread;
 use std::time::Duration;
 
 use phone::{Phone, SERIAL, Shared, connect, lock, package};
-use rustodin_app::{App, Event, SideloadBlocker, StepOutcome, scan_devices};
+use rustodin_app::{App, Event, Found, SideloadBlocker, StepOutcome, scan_devices};
 use rustodin_core::{AppState, ConnectionMode, DeviceFact};
 use rustodin_diagnostics::{DeviceCondition, ErrorCode};
 use rustodin_logging::LogHub;
@@ -207,11 +207,21 @@ fn an_interrupted_package_asks_for_recovery() {
 
 #[test]
 fn a_package_for_another_device_is_refused() {
-    let (dir, mut app, phone, _) = app(Phone {
+    let (dir, mut app, phone, events) = app(Phone {
         state: "sideload",
         ..Phone::default()
     });
-    app.choose_sideload(&package(dir.path(), "a72q"));
+    let path = package(dir.path(), "a72q");
+    app.choose_sideload(&path);
+    assert!(app.snapshot().sideload.is_none(), "not even kept");
+    let said = |e: &Event| matches!(e, Event::Problem(d) if d.code == ErrorCode::FwOtherDevice);
+    assert!(events.lock().unwrap().iter().any(said));
+
+    // Chosen before the device was connected.
+    app.observe(&Found::default());
+    app.choose_sideload(&path);
+    assert!(app.snapshot().sideload.is_some());
+    look(&mut app);
     let blocker = app.snapshot().sideload_blocker();
     assert_eq!(blocker, Some(SideloadBlocker::OtherDevice));
     lock(&phone).requests.clear();

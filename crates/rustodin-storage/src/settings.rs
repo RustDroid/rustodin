@@ -86,6 +86,9 @@ pub struct Settings {
     /// The welcome and the tutorial were seen.
     pub welcomed: bool,
     pub accent: Accent,
+    pub animations: bool,
+    /// Blurs what moves fast, like a camera.
+    pub motion_blur: bool,
 }
 
 impl Default for Settings {
@@ -109,6 +112,8 @@ impl Default for Settings {
             simulator: false,
             welcomed: false,
             accent: Accent::default(),
+            animations: true,
+            motion_blur: true,
         }
     }
 }

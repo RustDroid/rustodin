@@ -11,7 +11,7 @@ use chrono::Local;
 use rustodin_adb::{
     AdbDevice, AdbError, AdbState, InstallLog, RebootTarget, SideloadEnd, Sideloaded, installed,
 };
-use rustodin_core::{AppState, ConnectionMode, DeviceFact, format};
+use rustodin_core::{AppState, ConnectionMode, format};
 use rustodin_diagnostics::{DeviceCondition, Diagnosis, ErrorCode, Stage};
 use rustodin_firmware::{Fit, OtaPackage};
 use rustodin_flash::RateMeter;
@@ -78,7 +78,7 @@ impl SideloadBlocker {
             Self::NoDevice => ErrorCode::UsbNotFound,
             Self::Unauthorized => ErrorCode::AdbUnauthorized,
             Self::NoPackage => ErrorCode::FwNotPackage,
-            Self::OtherDevice => ErrorCode::FwModel,
+            Self::OtherDevice => ErrorCode::FwOtherDevice,
             Self::Simulator | Self::DownloadMode | Self::NoDebugging | Self::OtherMode => {
                 ErrorCode::SideloadMode
             }
@@ -121,11 +121,7 @@ impl Snapshot {
     /// How the chosen package relates to the device.
     #[must_use]
     pub fn sideload_fit(&self) -> Option<Fit> {
-        let codename = self
-            .device
-            .as_ref()
-            .and_then(|d| d.text(DeviceFact::Codename));
-        Some(self.sideload.as_ref()?.fit(codename))
+        Some(self.sideload.as_ref()?.fit(self.target().as_ref()))
     }
 }
 
@@ -139,13 +135,22 @@ struct Sent {
 }
 
 impl App {
-    /// Looks at a package. Nothing is sent before the user confirms.
-    pub fn choose_sideload(&mut self, path: &Path) {
+    /// Looks at a package. Nothing is sent before the user confirms, and one
+    /// that says it is for another device is not even kept.
+    ///
+    /// Returns why it was not accepted.
+    pub fn choose_sideload(&mut self, path: &Path) -> Option<ErrorCode> {
         if self.state().is_busy() {
-            return;
+            return None;
         }
         self.acknowledge();
+        let mut refused = None;
         match OtaPackage::read(path) {
+            Ok(package) if package.fit(self.target().as_ref()) == Fit::OtherDevice => {
+                self.sideload = None;
+                refused = Some(ErrorCode::FwOtherDevice);
+                self.refuse(&[(package.file_name(), &package.origin)]);
+            }
             Ok(package) => {
                 self.log.write(
                     self.info(Module::Adb, "log.sideload_chosen")
@@ -156,10 +161,13 @@ impl App {
             }
             Err(error) => {
                 self.sideload = None;
-                self.problem(Diagnosis::of(&error, Stage::Loading));
+                let diagnosis = Diagnosis::of(&error, Stage::Loading);
+                refused = Some(diagnosis.code);
+                self.problem(diagnosis);
             }
         }
         self.publish();
+        refused
     }
 
     pub fn clear_sideload(&mut self) {

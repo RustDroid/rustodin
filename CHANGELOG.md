@@ -4,6 +4,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Rustodin reads which device a file was made for: the codename inside recovery and vbmeta images, official firmware and packages for the sideload. A file that names another device is not loaded. An `r8q` recovery on an `r9q` device is one example.
+- When only the name of the file is about another device, Rustodin asks before it is loaded.
+- The Flash page shows which device each file was made for.
+- Loose recovery and vbmeta images are recognized by their contents, whatever their name is.
+- Animations with the springs of Material 3 Expressive in the pages, dialogs, buttons, switches and colors, and in the welcome.
+- Motion blur when the page changes. It has its own switch in Settings, and so do all the animations.
+
 ## [0.1.0-alpha.3] - 2026-12-28
 
 Test version, published for Windows x86-64 and Arch Linux x86-64. Nothing was tested on a physical device.

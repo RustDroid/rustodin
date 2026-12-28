@@ -19,7 +19,7 @@ pub use comparison::{ComparisonRow, Relation};
 pub use device::{Found, scan_devices, scan_usb};
 pub use events::{Event, FlashOptions, OperationReport, ProgressUpdate, StepOutcome, StepReport};
 pub use sideload::SideloadBlocker;
-pub use snapshot::{SlotView, Snapshot};
+pub use snapshot::{Doubtful, DoubtfulFile, SlotView, Snapshot};
 
 /// Version of the program, as shown in reports.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

@@ -109,6 +109,7 @@ catalog! {
     FwNoChecksum = "FW-011", Warning, Safe, "firmware-files";
     FwEmpty = "FW-012", Error, AfterFix, "firmware-files";
     FwNotPackage = "FW-013", Error, AfterFix, "adb-sideload";
+    FwOtherDevice = "FW-014", Error, Never, "model-mismatch";
     FwModel = "FW-MODEL-001", Critical, Never, "model-mismatch";
     FwBootUnknown = "FW-BOOT-001", Warning, AfterFix, "bootloader-incompatible";
     FwBootOlder = "FW-BOOT-002", Critical, Never, "bootloader-incompatible";

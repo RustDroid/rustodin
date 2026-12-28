@@ -4,7 +4,7 @@
 use libfuzzer_sys::fuzz_target;
 use rustodin_firmware::boot::BootInfo;
 use rustodin_firmware::sparse::{self, SparseHeader};
-use rustodin_firmware::{Format, avb, classify, lz4};
+use rustodin_firmware::{Format, Origin, Ramdisk, avb, classify, lz4};
 
 fuzz_target!(|data: &[u8]| {
     let _ = Format::of(data);
@@ -14,8 +14,10 @@ fuzz_target!(|data: &[u8]| {
     let _ = lz4::content_size(data);
     let _ = avb::footer(data);
     let _ = avb::properties(data);
+    let _ = Ramdisk::read(data).map(|r| r.codenames());
     if let Ok(name) = std::str::from_utf8(data) {
         let _ = classify::classify(name, &[name]);
         let _ = classify::csc_code(name);
+        let _ = Origin::named(name.as_ref()).made_for(None);
     }
 });

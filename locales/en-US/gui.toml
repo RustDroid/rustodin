@@ -209,6 +209,8 @@ drop_here = "Drop the firmware here"
 extra = "{file} does not belong to any slot."
 alternatives = "Other files for this slot, such as CSC or HOME_CSC"
 clear = "Clear {slot}"
+made_for = "{slots}: made for {devices}"
+made_for_unknown = "{slots}: does not say which device it was made for"
 
 [gui.integrity]
 not_checked = "Not checked yet"
@@ -349,6 +351,14 @@ type_model = "Type the model of the firmware, {model}, to continue:"
 go_on = "Continue"
 reminder = "The firmware was not recognized as being for this device. You took the risk."
 
+[gui.doubtful]
+title = "Is this file for this device?"
+about = "The name says"
+device = "Connected device"
+why = "The name is about another device, and the file itself does not say which one it is for. It was not loaded. Writing a file for another device can leave yours unable to start."
+leave = "Do not load"
+load = "Load anyway"
+
 [gui.custom_image]
 title = "Custom recovery or vbmeta"
 unlocked = "The image does not have Samsung's signature. It only works with the bootloader unlocked in the official way. With a locked one, the device refuses the flash."
@@ -399,6 +409,9 @@ beginner = "Beginner"
 beginner_hint = "Shows the next step next to the buttons, and how the sideload works."
 advanced = "Advanced"
 advanced_hint = "Shows more columns in the partition table and hides the hints."
+animations = "Animations"
+motion_blur = "Motion blur"
+motion_blur_hint = "Blurs the pages while they move, like a camera. Turn it off if the computer is slow or if it bothers you."
 simulator = "Simulator"
 simulator_hint = "To practice without a device, and to rehearse a flash without writing. Its choices appear in the options of the Flash page."
 ask_download_mode = "Ask for the model in Download Mode"

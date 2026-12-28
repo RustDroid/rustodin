@@ -24,6 +24,8 @@ pub enum Command {
     Assign(Slot, PathBuf),
     Clear(Slot),
     UseAlternative(Slot, PathBuf),
+    /// Whether to load the files whose names are about another device.
+    AnswerDoubtful(bool),
     Reset,
     Analyze,
     DryRun,
@@ -263,6 +265,7 @@ fn run(
             command,
             Command::Load(_)
                 | Command::Assign(..)
+                | Command::AnswerDoubtful(_)
                 | Command::Analyze
                 | Command::DryRun
                 | Command::ListLibrary
@@ -296,10 +299,13 @@ fn run(
 
 fn execute(app: &mut App, command: Command, send: &impl Fn(Message)) {
     match command {
-        Command::Load(paths) => app.load(&paths),
+        Command::Load(paths) => {
+            app.load(&paths);
+        }
         Command::Assign(slot, path) => app.assign(slot, &path),
         Command::Clear(slot) => app.clear_slot(slot),
         Command::UseAlternative(slot, path) => app.use_alternative(slot, &path),
+        Command::AnswerDoubtful(load) => app.answer_doubtful(load),
         Command::Reset => app.reset(),
         Command::Analyze => {
             app.analyze_with_device();
@@ -310,7 +316,9 @@ fn execute(app: &mut App, command: Command, send: &impl Fn(Message)) {
         Command::Flash(options) => {
             app.flash(options);
         }
-        Command::ChoosePackage(path) => app.choose_sideload(&path),
+        Command::ChoosePackage(path) => {
+            app.choose_sideload(&path);
+        }
         Command::ForgetPackage => app.clear_sideload(),
         Command::Sideload => {
             app.sideload(true);

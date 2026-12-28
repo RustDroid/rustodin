@@ -84,16 +84,32 @@ While the state is `Flashing` or `Verifying`, the window refuses to close, there
 
 ## A sideload, step by step
 
-1. The package is read: signature, codenames and version in its metadata. A codename that does not match the device needs one more confirmation.
+1. The package is read: signature, codenames and version. A package for another device is refused. When only its name is about another device, it needs one more confirmation.
 2. The user confirms once. Without that, nothing restarts.
 3. Rustodin restarts the device into the sideload and waits. While the device is in Download Mode or the simulator is on, this is refused.
 4. The recovery asks for blocks of the package, and checks the signature itself.
 5. The end of the transfer proves nothing, so the result comes from the log of the recovery. Without a log, the operation ends as **sent**, never as a success.
 6. The logs are saved without the serial number.
 
+## Which device a file is for
+
+`origin.rs` in `rustodin-firmware` collects what a file says about its device, and `Origin::fit` compares that with the connected one. The evidence, from the best to the weakest:
+
+| Where | What |
+| :--- | :--- |
+| Sideload package | `pre-device` in the metadata, the checks of the updater script, `anykernel.sh`, or the recovery inside |
+| vbmeta and boot images | The build fingerprint in the AVB properties, and the model in Samsung's signer block |
+| Recovery | `ro.product.device` and similar properties in the ramdisk |
+| CSC package | The codename in the name of the partition table |
+| Name of the file | Only a hint. It never refuses a file |
+
+`App::load` and `App::choose_sideload` drop a file whose contents name another device, with `FW-014`. A file with only a suspicious name waits in `Snapshot::doubtful` for an answer. The validator repeats the comparison, because the device may be connected after the file is chosen, and no button lifts that block. Custom images are compared by design, since one image often serves several model numbers. Official firmware is compared by the exact model.
+
 ## The window
 
 The look follows Material 3 Expressive, drawn with egui. `palette.rs` makes every color from one accent, by lightness, and tests check the contrast of each pair in each theme. `theme.rs` applies them, `widgets.rs` has the controls, and each page is a file in `views`. The icons are a font with only the ones in use, made by `scripts/icons.py`.
+
+`motion.rs` has the animations. The controls go straight to their final place, and what moves is a copy of what was drawn, so a click never waits. The movement is a spring with the numbers of Material 3. The motion blur is what a camera would see with its shutter open. Cards and buttons get their exact blur in one mesh. Letters and icons are drawn as several faint copies, and a computer that cannot keep up gets fewer of them. Nothing is redrawn after a movement ends.
 
 ## The one exception to a blocked flash
 

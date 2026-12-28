@@ -2,6 +2,7 @@ use std::path::PathBuf;
 
 use rustodin_app::{App, FlashOptions, scan_devices};
 use rustodin_core::ModelNumber;
+use rustodin_diagnostics::ErrorCode;
 use rustodin_simulator::SimulatedDevice;
 use rustodin_validator::Verdict;
 use serde_json::json;
@@ -10,8 +11,8 @@ use super::Exit;
 use crate::args::Firmware;
 use crate::output;
 
-/// Prepares the device and loads the files.
-fn prepare(app: &mut App, firmware: &Firmware, extra: Option<PathBuf>) {
+/// Prepares the device and loads the files. Returns why something was left out.
+fn prepare(app: &mut App, firmware: &Firmware, extra: Option<PathBuf>) -> Option<ErrorCode> {
     match firmware.simulate {
         Some(scenario) => app.enter_simulator(scenario, SimulatedDevice::new(scenario)),
         None => {
@@ -25,7 +26,21 @@ fn prepare(app: &mut App, firmware: &Firmware, extra: Option<PathBuf>) {
     let mut paths = firmware.paths.clone();
     // Loaded last, so that it replaces the table inside the firmware.
     paths.extend(extra);
-    app.load(&paths);
+    app.load(&paths)
+}
+
+/// Says which files have the name of another device. They are not loaded until
+/// [`App::answer_doubtful`].
+fn doubts(app: &App) -> bool {
+    let (lang, doubtful) = (app.settings().lang(), app.snapshot().doubtful);
+    for file in doubtful.iter().flat_map(|d| &d.files) {
+        let args = [
+            ("file", file.name.as_str()),
+            ("devices", file.made_for.as_str()),
+        ];
+        eprintln!("{}", lang.tf("cli.doubtful", &args));
+    }
+    doubtful.is_some()
 }
 
 const fn exit_of(verdict: Verdict) -> Exit {
@@ -37,7 +52,12 @@ const fn exit_of(verdict: Verdict) -> Exit {
 }
 
 pub(super) fn analyze(app: &mut App, firmware: &Firmware, as_json: bool) -> Exit {
-    prepare(app, firmware, None);
+    if prepare(app, firmware, None) == Some(ErrorCode::FwOtherDevice) {
+        return Exit::NotCompatible;
+    }
+    // Looking at a file is harmless, and the report repeats the warning.
+    let trusted = doubts(app);
+    app.answer_doubtful(trusted);
     let verdict = app.analyze_with_device();
     let lang = app.settings().lang();
     let snapshot = app.snapshot();
@@ -84,7 +104,11 @@ pub(super) fn analyze(app: &mut App, firmware: &Firmware, as_json: bool) -> Exit
 }
 
 pub(super) fn dry_run(app: &mut App, firmware: &Firmware, pit: Option<PathBuf>) -> Exit {
-    prepare(app, firmware, pit);
+    if prepare(app, firmware, pit) == Some(ErrorCode::FwOtherDevice) {
+        return Exit::NotCompatible;
+    }
+    let trusted = doubts(app);
+    app.answer_doubtful(trusted);
     let lang = app.settings().lang();
     let Some(report) = app.dry_run() else {
         return Exit::Failure;
@@ -108,7 +132,16 @@ pub(super) fn flash(
 ) -> Exit {
     let lang = app.settings().lang();
     app.adjust(|settings| settings.hardware_flash = hardware.is_some());
-    prepare(app, firmware, None);
+    // Never only a part of what was asked for.
+    match prepare(app, firmware, None) {
+        Some(ErrorCode::FwOtherDevice) => return Exit::NotCompatible,
+        Some(_) => return Exit::Failure,
+        None => {}
+    }
+    if doubts(app) {
+        eprintln!("{}", lang.t("cli.doubtful_flash"));
+        return Exit::NotCompatible;
+    }
     let confirmed = match (
         &hardware,
         app.snapshot().device.as_ref().and_then(|d| d.model()),

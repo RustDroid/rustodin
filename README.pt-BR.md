@@ -133,6 +133,7 @@ O que muda é tudo em volta desse botão. O Rustodin lê o firmware antes de toc
 | ✅ | TAR, TAR.MD5, ZIP, LZ4, sparse, IMG |
 | ✅ | Verificação de integridade |
 | ✅ | Conferência de modelo e bootloader |
+| ✅ | Bloqueio de arquivos feitos para outro aparelho |
 | ✅ | Extração de metadados |
 | ✅ | Comparação entre aparelho e firmware |
 | ✅ | Lista com 3.275 modelos Samsung, por número, nome ou codinome |
@@ -179,6 +180,7 @@ O que muda é tudo em volta desse botão. O Rustodin lê o firmware antes de toc
 | | Recurso |
 |:---:|---|
 | ✅ | Material 3 Expressive, claro e escuro, seis cores |
+| ✅ | Animações e motion blur, que podem ser desligados |
 | ✅ | Boas-vindas e tutorial rápido |
 | ✅ | Arrastar e soltar |
 | ✅ | Guias sem internet, com pesquisa |
@@ -225,6 +227,8 @@ Toda análise termina em um de quatro estados:
 | ⚪ **Não verificado** | Falta uma informação essencial. | Bloqueado em aparelhos físicos |
 
 **A única exceção.** Um firmware com as marcas de um oficial, íntegro e com o MD5 conferido, que só não foi reconhecido como deste aparelho, pode ser liberado depois de vários avisos de risco. Arquivo danificado e bootloader mais antigo continuam bloqueados.
+
+**Arquivo de outro aparelho.** Se o arquivo diz por dentro que é para outro codinome, ele nem é carregado. Se só o nome do arquivo diz, o Rustodin pergunta. Nem todo arquivo traz essa informação.
 
 **Custom recovery e vbmeta.** O Rustodin avisa antes da gravação, e você pode ocultar esse aviso. A imagem só funciona com o bootloader desbloqueado de forma oficial.
 
@@ -394,6 +398,7 @@ Solte um arquivo ou uma pasta e o Rustodin descobre o que é pelos bytes: estrut
 | Campo (BL, AP, CP, CSC) | Conteúdo do pacote | Alta |
 | Versão do Android, patch de segurança, build | Propriedades AVB, cabeçalho de boot | Alta |
 | Modelo, revisão do bootloader, mês da build | Texto da versão do firmware | Média: formato documentado pela comunidade |
+| Aparelho para o qual o arquivo foi feito | Codinome dentro da imagem ou do pacote | Alta. O nome do arquivo é só uma pista |
 | CSC ou HOME_CSC | Conteúdo do pacote e nome | Média: na dúvida, considera que apaga os dados |
 
 Os pacotes são tratados como entrada hostil: caminhos fora da pasta, links, bombas de descompressão, imagens cortadas e cabeçalhos exagerados são recusados com um erro específico.
