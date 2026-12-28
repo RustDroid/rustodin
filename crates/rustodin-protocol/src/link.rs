@@ -44,7 +44,14 @@ impl Link {
     /// session should be kept until the work is done.
     pub fn begin(mut self) -> Result<Session, ProtocolError> {
         self.transport.write(wire::HELLO, HELLO_TIMEOUT)?;
-        let reply = self.transport.read(64, HELLO_TIMEOUT)?;
+        let mut reply = self.transport.read(1024, HELLO_TIMEOUT)?;
+        // The answer to the description query may arrive late, or end with an
+        // empty packet, and then it is still waiting here.
+        for _ in 0..2 {
+            if reply.is_empty() || reply.starts_with(b"@#") {
+                reply = self.transport.read(1024, HELLO_TIMEOUT)?;
+            }
+        }
         if reply != wire::HELLO_REPLY {
             return Err(ProtocolError::Handshake(reply));
         }
@@ -91,7 +98,45 @@ fn printable(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::VecDeque;
+
     use super::*;
+    use crate::TransportError;
+
+    /// Gives the replies in order, whatever it is told.
+    #[derive(Debug)]
+    struct Script(VecDeque<Vec<u8>>);
+
+    impl Transport for Script {
+        fn kind(&self) -> TransportKind {
+            TransportKind::Simulated
+        }
+        fn write(&mut self, _: &[u8], _: Duration) -> Result<(), TransportError> {
+            Ok(())
+        }
+        fn write_empty(&mut self, _: Duration) -> Result<(), TransportError> {
+            Ok(())
+        }
+        fn read(&mut self, _: usize, _: Duration) -> Result<Vec<u8>, TransportError> {
+            self.0.pop_front().ok_or(TransportError::Timeout)
+        }
+    }
+
+    fn begin(replies: &[&[u8]]) -> Result<Session, ProtocolError> {
+        let session = [0x64u32.to_le_bytes(), [0; 4]].concat();
+        let replies = replies.iter().map(|r| r.to_vec()).chain([session]);
+        Link::new(Box::new(Script(replies.collect()))).begin()
+    }
+
+    #[test]
+    fn the_handshake_skips_what_is_left_of_the_description() {
+        assert!(begin(&[b"LOKE"]).is_ok());
+        assert!(begin(&[b"@#MODEL=SM-A015M;@#", b"", b"LOKE"]).is_ok());
+        assert!(matches!(
+            begin(&[b"NOPE", b"LOKE"]),
+            Err(ProtocolError::Handshake(_))
+        ));
+    }
 
     #[test]
     fn reads_the_documented_form() {
