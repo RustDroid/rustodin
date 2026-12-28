@@ -13,6 +13,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Animations with the springs of Material 3 Expressive in the pages, dialogs, buttons, switches and colors, and in the welcome.
 - Motion blur when the page changes. It has its own switch in Settings, and so do all the animations.
 
+### Fixed
+
+- The command line no longer flashes the remaining files when one cannot be read or would be left out.
+- The handshake no longer fails when the answer about the model arrives late.
+- A firmware is no longer blocked because the partition table gives the same file name to a partition and to its backup, as on the Galaxy A01.
+
 ## [0.1.0-alpha.3] - 2026-12-28
 
 Test version, published for Windows x86-64 and Arch Linux x86-64. Nothing was tested on a physical device.

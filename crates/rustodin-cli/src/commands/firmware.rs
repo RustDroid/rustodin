@@ -1,7 +1,7 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use rustodin_app::{App, FlashOptions, scan_devices};
-use rustodin_core::ModelNumber;
+use rustodin_core::{FirmwareKind, ModelNumber};
 use rustodin_diagnostics::ErrorCode;
 use rustodin_simulator::SimulatedDevice;
 use rustodin_validator::Verdict;
@@ -41,6 +41,42 @@ fn doubts(app: &App) -> bool {
         eprintln!("{}", lang.tf("cli.doubtful", &args));
     }
     doubtful.is_some()
+}
+
+/// Whether nothing would be left out. Writing only some of the files can leave a
+/// device that does not start.
+fn uses_every_file(app: &App, firmware: &Firmware) -> bool {
+    let set = app.snapshot().firmware;
+    let same_file = |a: &Path, b: &Path| matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b);
+    let duplicates = set.duplicates.iter().filter(|(slot, package)| {
+        !set.slots.get(slot).is_some_and(|used| {
+            // HOME_CSC replaces CSC on purpose.
+            (used.kind.value == FirmwareKind::HomeCsc && package.kind.value == FirmwareKind::Csc)
+                || same_file(&used.path, &package.path)
+        })
+    });
+    // A folder may hold other images, but one that was named has to be used.
+    let extras = set
+        .extras
+        .iter()
+        .filter(|package| firmware.paths.contains(&package.path));
+    let unused: Vec<_> = duplicates.map(|(_, p)| p).chain(extras).collect();
+    for package in &unused {
+        eprintln!(
+            "{}",
+            app.settings()
+                .lang()
+                .tf("cli.unused_file", &[("file", &package.file_name())])
+        );
+    }
+    unused.is_empty()
+}
+
+const fn stopped_by(why: ErrorCode) -> Exit {
+    match why {
+        ErrorCode::FwOtherDevice => Exit::NotCompatible,
+        _ => Exit::Failure,
+    }
 }
 
 const fn exit_of(verdict: Verdict) -> Exit {
@@ -104,11 +140,14 @@ pub(super) fn analyze(app: &mut App, firmware: &Firmware, as_json: bool) -> Exit
 }
 
 pub(super) fn dry_run(app: &mut App, firmware: &Firmware, pit: Option<PathBuf>) -> Exit {
-    if prepare(app, firmware, pit) == Some(ErrorCode::FwOtherDevice) {
-        return Exit::NotCompatible;
+    if let Some(why) = prepare(app, firmware, pit) {
+        return stopped_by(why);
     }
     let trusted = doubts(app);
     app.answer_doubtful(trusted);
+    if !uses_every_file(app, firmware) {
+        return Exit::Failure;
+    }
     let lang = app.settings().lang();
     let Some(report) = app.dry_run() else {
         return Exit::Failure;
@@ -133,14 +172,15 @@ pub(super) fn flash(
     let lang = app.settings().lang();
     app.adjust(|settings| settings.hardware_flash = hardware.is_some());
     // Never only a part of what was asked for.
-    match prepare(app, firmware, None) {
-        Some(ErrorCode::FwOtherDevice) => return Exit::NotCompatible,
-        Some(_) => return Exit::Failure,
-        None => {}
+    if let Some(why) = prepare(app, firmware, None) {
+        return stopped_by(why);
     }
     if doubts(app) {
         eprintln!("{}", lang.t("cli.doubtful_flash"));
         return Exit::NotCompatible;
+    }
+    if !uses_every_file(app, firmware) {
+        return Exit::Failure;
     }
     let confirmed = match (
         &hardware,

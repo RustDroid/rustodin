@@ -37,7 +37,7 @@ impl App {
     /// A file that was made for another device is refused. When only its name
     /// says so, it waits in [`crate::Snapshot::doubtful`] for an answer.
     ///
-    /// Returns the last reason why something was left out.
+    /// Returns why something was left out. What could be read is kept either way.
     pub fn load(&mut self, paths: &[PathBuf]) -> Option<ErrorCode> {
         self.load_as(paths, false)
     }
@@ -45,7 +45,7 @@ impl App {
     fn load_as(&mut self, paths: &[PathBuf], trusted: bool) -> Option<ErrorCode> {
         self.acknowledge();
         if !self.go(AppState::LoadingFirmware) {
-            return None;
+            return Some(ErrorCode::SysState);
         }
         self.log.begin_operation();
         self.begin_cancellable();

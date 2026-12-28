@@ -3409,6 +3409,7 @@ dependencies = [
  "rustodin-validator",
  "serde_json",
  "tempfile",
+ "zip",
 ]
 
 [[package]]

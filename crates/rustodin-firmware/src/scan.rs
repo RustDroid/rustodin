@@ -56,7 +56,11 @@ fn looks_like_firmware(path: &Path) -> bool {
     let read =
         std::fs::File::open(path).and_then(|f| f.take(HEAD_LEN as u64).read_to_end(&mut head));
     match (read, Format::of(&head)) {
-        (Err(_), _) | (_, Format::Unknown) => false,
+        // A package that is damaged or cannot be read is kept, so that loading it
+        // says what is wrong instead of hiding that it is missing.
+        (Err(_), _) | (_, Format::Unknown) => {
+            name.contains(".tar") && crate::classify::kind_from_file_name(&name).is_some()
+        }
         (_, Format::Zip) => crate::zipped::holds_firmware(path),
         _ => true,
     }

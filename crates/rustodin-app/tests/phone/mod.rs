@@ -5,7 +5,7 @@
 
 use std::fs::File;
 use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
@@ -43,8 +43,13 @@ pub(crate) fn lock(phone: &Shared) -> MutexGuard<'_, Phone> {
 }
 
 pub(crate) fn connect(phone: Phone) -> (Client, Shared) {
+    let (address, phone) = listen(phone);
+    (Client::at(address), phone)
+}
+
+pub(crate) fn listen(phone: Phone) -> (SocketAddr, Shared) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let client = Client::at(listener.local_addr().unwrap());
+    let address = listener.local_addr().unwrap();
     let phone = Arc::new(Mutex::new(phone));
     let shared = Arc::clone(&phone);
     thread::spawn(move || {
@@ -53,7 +58,7 @@ pub(crate) fn connect(phone: Phone) -> (Client, Shared) {
             thread::spawn(move || serve(stream, &phone));
         }
     });
-    (client, phone)
+    (address, phone)
 }
 
 fn serve(mut stream: TcpStream, phone: &Shared) {

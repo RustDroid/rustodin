@@ -2,16 +2,24 @@
 
 #![allow(clippy::unwrap_used)]
 
-use std::path::Path;
+#[path = "../../rustodin-app/tests/phone/mod.rs"]
+mod phone;
+
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-fn cli(home: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_rustodin-cli"))
+use rustodin_firmware::{avb, ramdisk};
+
+fn program(home: &Path) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_rustodin-cli"));
+    command
         .env("RUSTODIN_HOME", home.join("data"))
-        .args(["--lang", "en-US"])
-        .args(args)
-        .output()
-        .unwrap()
+        .args(["--lang", "en-US"]);
+    command
+}
+
+fn cli(home: &Path, args: &[&str]) -> Output {
+    program(home).args(args).output().unwrap()
 }
 
 fn text(output: &Output) -> String {
@@ -96,6 +104,126 @@ fn exit_codes_tell_scripts_what_happened() {
     );
     // Nothing is connected to the test machine.
     assert_eq!(code(&["flash", &folder]), Some(1));
+}
+
+#[test]
+fn nothing_is_written_when_a_file_would_be_left_out() {
+    let home = tempfile::tempdir().unwrap();
+    let folder = samples(home.path(), false);
+    let ap = std::fs::read_dir(&folder)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| p.file_name().unwrap().to_string_lossy().starts_with("AP_"))
+        .unwrap();
+    let copy = home.path().join("AP_copy.tar.md5");
+    std::fs::copy(&ap, &copy).unwrap();
+    for command in ["flash", "dry-run"] {
+        for other in ["/no/such/file", copy.to_str().unwrap()] {
+            let output = cli(home.path(), &[command, &folder, other, "--simulate"]);
+            assert_eq!(output.status.code(), Some(1), "{command} {other}");
+            assert!(!text(&output).contains("PASS"), "{}", text(&output));
+        }
+    }
+
+    // The slot goes to the first file, so the AP inside the folder is left out.
+    let folder = Path::new(&folder);
+    let output = cli(
+        home.path(),
+        &[
+            "flash",
+            copy.to_str().unwrap(),
+            folder.to_str().unwrap(),
+            "--simulate",
+        ],
+    );
+    assert_eq!(output.status.code(), Some(1));
+
+    // The same file with another spelling is not a second file.
+    let again = folder.join("..").join("fw").join(ap.file_name().unwrap());
+    let output = cli(
+        home.path(),
+        &[
+            "flash",
+            folder.to_str().unwrap(),
+            again.to_str().unwrap(),
+            "--simulate",
+        ],
+    );
+    assert_eq!(output.status.code(), Some(0), "{}", text(&output));
+
+    // A package that lost its beginning still counts as one.
+    std::fs::write(&ap, [0; 4096]).unwrap();
+    let output = cli(
+        home.path(),
+        &["flash", folder.to_str().unwrap(), "--simulate"],
+    );
+    assert_eq!(output.status.code(), Some(1));
+    assert!(!text(&output).contains("PASS"), "{}", text(&output));
+}
+
+/// With a stand-in for a Galaxy S20 FE (r8q) that answers through ADB.
+#[test]
+fn one_file_for_another_phone_stops_the_whole_command() {
+    let home = tempfile::tempdir().unwrap();
+    let (address, phone) = phone::listen(phone::Phone {
+        state: "device",
+        ..phone::Phone::default()
+    });
+    let run = |command: &str, files: &[&PathBuf]| {
+        let mut program = program(home.path());
+        program.env("ANDROID_ADB_SERVER_PORT", address.port().to_string());
+        program.arg(command).args(files);
+        if command == "flash" {
+            program.args(["--experimental-hardware", "--confirm", "SM-G780G"]);
+        }
+        let output = program.output().unwrap();
+        let said = text(&output) + &String::from_utf8_lossy(&output.stderr);
+        (output.status.code(), said)
+    };
+    let save = |name: &str, data: &[u8]| {
+        let path = home.path().join(name);
+        std::fs::write(&path, data).unwrap();
+        path
+    };
+    let recovery = |name: &str, codename: &str| {
+        let property = format!("ro.product.device={codename}\n");
+        save(name, &ramdisk::build_for_tests(&property, true))
+    };
+    let right = recovery("right.img", "r8q");
+    let again = recovery("again.img", "r8q");
+    let other = recovery("OrangeFox.img", "r9q");
+    let named = save("vbmeta-r9q.img", &avb::build_for_tests(&[]));
+    let broken = save("AP_broken.tar.md5", &[0; 4096]);
+
+    for command in ["dry-run", "flash"] {
+        for files in [vec![&other], vec![&right, &other], vec![&broken, &other]] {
+            let (code, said) = run(command, &files);
+            assert_eq!(code, Some(3), "{command} {files:?}: {said}");
+            assert!(said.contains("FW-014"), "{command} {files:?}: {said}");
+        }
+        let (code, said) = run(command, &[&right, &broken]);
+        assert_eq!(code, Some(1), "{command}: {said}");
+        let (code, said) = run(command, &[&right, &again]);
+        assert_eq!(code, Some(1), "{command}: {said}");
+        assert!(said.contains("again.img would be left out"), "{said}");
+    }
+
+    // A name that is about another phone stops only what would write.
+    let doubt = "vbmeta-r9q.img: the name is about";
+    for files in [vec![&named], vec![&right, &named]] {
+        let (code, said) = run("flash", &files);
+        assert_eq!(code, Some(3), "{files:?}: {said}");
+        assert!(said.contains(doubt), "{files:?}: {said}");
+    }
+    let (code, said) = run("dry-run", &[&named]);
+    assert!(code != Some(3) && said.contains(doubt), "{code:?} {said}");
+    // It is loaded after the others, and may find its slot taken.
+    let (code, said) = run("dry-run", &[&right, &named]);
+    assert_eq!(code, Some(1), "{said}");
+    assert!(said.contains("vbmeta-r9q.img would be left out"), "{said}");
+
+    let requests = phone::lock(&phone).requests.clone();
+    assert!(!requests.iter().any(|r| r.starts_with("reboot:")));
 }
 
 #[test]
