@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
-use rustodin_core::{AppState, Slot};
+use rustodin_core::{AppState, FirmwareKind, Slot};
 use rustodin_diagnostics::{Diagnosis, ErrorCode, Stage};
 use rustodin_firmware::set::Placed;
 use rustodin_firmware::{
@@ -28,6 +28,10 @@ struct Import {
     refused: Vec<Package>,
     /// Only their names are about another device.
     doubtful: Vec<Package>,
+    /// What was asked for, as opposed to what a folder or a ZIP holds.
+    named: Vec<PathBuf>,
+    /// The last reason why something could not be read.
+    failed: Option<ErrorCode>,
 }
 
 impl App {
@@ -56,23 +60,17 @@ impl App {
             trusted,
             refused: Vec::new(),
             doubtful: Vec::new(),
+            named: paths.to_vec(),
+            failed: None,
         };
-        let mut failed = None;
-        for path in paths {
-            if let Err(error) = self.load_one(path, &mut import) {
-                let stop = matches!(error, FirmwareError::Cancelled);
-                let diagnosis = Diagnosis::of(&error, Stage::Loading);
-                failed = Some(diagnosis.code);
-                self.problem(diagnosis);
-                if stop {
-                    break;
-                }
-            }
+        if let Err(error) = self.load_each(paths, &mut import) {
+            self.failed(&error, &mut import);
         }
         let Import {
             set,
             mut refused,
             doubtful,
+            mut failed,
             ..
         } = import;
         // The parts of one firmware go together, even if one of them only says
@@ -166,10 +164,31 @@ impl App {
         self.publish();
     }
 
+    fn failed(&mut self, error: &FirmwareError, import: &mut Import) {
+        let diagnosis = Diagnosis::of(error, Stage::Loading);
+        import.failed = Some(diagnosis.code);
+        self.problem(diagnosis);
+    }
+
+    /// Reports what cannot be read and goes on. Only a cancellation stops it.
+    fn load_each(&mut self, paths: &[PathBuf], import: &mut Import) -> Result<(), FirmwareError> {
+        for path in paths {
+            match self.load_one(path, import) {
+                Ok(()) => {}
+                Err(error @ FirmwareError::Cancelled) => return Err(error),
+                Err(error) => self.failed(&error, import),
+            }
+        }
+        Ok(())
+    }
+
     fn load_one(&mut self, path: &Path, import: &mut Import) -> Result<(), FirmwareError> {
         if path.is_dir() {
             let cancel = Arc::clone(&self.cancel);
-            let files = scan::find(path, Job::new(&|_, _| {}, &cancel))?;
+            let (files, closed) = scan::find(path, Job::new(&|_, _| {}, &cancel))?;
+            for error in &closed {
+                self.failed(error, import);
+            }
             self.log.write(
                 self.info(Module::Firmware, "log.folder")
                     .arg("folder", path.display())
@@ -178,10 +197,7 @@ impl App {
             if files.is_empty() {
                 return Err(FirmwareError::Unrecognized(path.to_owned()));
             }
-            for file in files {
-                self.load_one(&file, import)?;
-            }
-            return Ok(());
+            return self.load_each(&files, import);
         }
         if is_zip(path) {
             let folder = path.with_extension("");
@@ -194,10 +210,7 @@ impl App {
             if files.is_empty() {
                 return Err(FirmwareError::Unrecognized(path.to_owned()));
             }
-            for file in files {
-                self.load_one(&file, import)?;
-            }
-            return Ok(());
+            return self.load_each(&files, import);
         }
         let package = Package::inspect(path)?;
         match import.target.as_ref().map(|target| package.fit(target)) {
@@ -213,6 +226,13 @@ impl App {
         }
         let (name, kind) = (package.file_name(), package.kind.value);
         self.remember(&package);
+        if package.pit.is_some()
+            && kind == FirmwareKind::Pit
+            && import.named.contains(&package.path)
+        {
+            // Chosen on purpose, so it replaces one that came with a firmware.
+            import.set.pit = None;
+        }
         let (level, key) = match import.set.place(package) {
             Placed::Slot(_) => (Level::Info, "log.placed"),
             Placed::Pit => (Level::Info, "log.pit_file"),
@@ -333,7 +353,10 @@ impl App {
         }
         self.begin_cancellable();
         match self.reading(None, |job| scan::find(folder, job)) {
-            Ok(files) => {
+            Ok((files, closed)) => {
+                for error in &closed {
+                    self.problem(Diagnosis::of(error, Stage::Loading));
+                }
                 self.log.write(
                     self.info(Module::Firmware, "log.folder")
                         .arg("folder", folder.display())

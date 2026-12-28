@@ -382,3 +382,27 @@ fn both_reports_can_be_saved_on_their_own() {
     app.reset();
     assert!(!app.save_compatibility(&file), "nothing was analyzed");
 }
+
+#[test]
+fn a_partition_table_that_was_named_wins() {
+    let (dir, mut app, _) = app();
+    let folder = dir.path().join("fw");
+    write_samples(&folder, false).unwrap();
+    let mut table = rustodin_simulator::partition_table();
+    let mut save = |path: std::path::PathBuf| {
+        table.entries.pop();
+        std::fs::write(&path, table.to_bytes()).unwrap();
+        path
+    };
+    let loose = save(folder.join("ZZ.pit"));
+    let named = save(dir.path().join("named.pit"));
+    let table = |app: &App| app.snapshot().firmware.pit.as_ref().unwrap().0.clone();
+
+    app.load(std::slice::from_ref(&folder));
+    assert_ne!(table(&app), loose, "nobody chose it");
+    app.load(&[folder.clone(), named.clone()]);
+    assert_eq!(table(&app), named);
+    app.reset();
+    app.load(&[named.clone(), folder]);
+    assert_eq!(table(&app), named);
+}

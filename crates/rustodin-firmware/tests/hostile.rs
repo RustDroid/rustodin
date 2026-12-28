@@ -194,7 +194,7 @@ fn ordinary_files_are_not_firmware() {
     }
     assert!(Package::inspect(dir.path()).is_err());
     assert_eq!(
-        scan::find(dir.path(), Job::quiet()).unwrap(),
+        scan::find(dir.path(), Job::quiet()).unwrap().0,
         Vec::<PathBuf>::new()
     );
 }

@@ -227,6 +227,58 @@ fn one_file_for_another_phone_stops_the_whole_command() {
 }
 
 #[test]
+fn a_csc_left_out_for_home_csc_is_mentioned() {
+    let home = tempfile::tempdir().unwrap();
+    let folder = samples(home.path(), false);
+    let csc = std::fs::read_dir(&folder)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| p.file_name().unwrap().to_string_lossy().starts_with("CSC_"))
+        .unwrap();
+    let said = |args: &[&str]| {
+        let output = cli(home.path(), args);
+        assert_eq!(output.status.code(), Some(0));
+        let errors = String::from_utf8_lossy(&output.stderr).into_owned();
+        errors.matches("HOME_CSC was also given").count()
+    };
+    let csc = csc.to_str().unwrap();
+    assert_eq!(said(&["dry-run", &folder, "--simulate"]), 1);
+    assert_eq!(said(&["dry-run", &folder, csc, "--simulate"]), 1);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_folder_that_cannot_be_read_stops_a_flash() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = tempfile::tempdir().unwrap();
+    let folder = samples(home.path(), false);
+    let closed = Path::new(&folder).join("closed");
+    std::fs::create_dir(&closed).unwrap();
+    std::fs::set_permissions(&closed, std::fs::Permissions::from_mode(0o000)).unwrap();
+    // An administrator can read it anyway.
+    if std::fs::read_dir(&closed).is_err() {
+        let flash = || cli(home.path(), &["flash", &folder, "--simulate"]);
+        let output = flash();
+        assert_eq!(output.status.code(), Some(1));
+        assert!(!text(&output).contains("PASS"), "{}", text(&output));
+
+        // Every disk has one of these, and it holds no firmware.
+        std::fs::rename(&closed, Path::new(&folder).join("lost+found")).unwrap();
+        assert_eq!(flash().status.code(), Some(0));
+
+        // One error does not hide the others.
+        std::fs::rename(Path::new(&folder).join("lost+found"), &closed).unwrap();
+        std::fs::write(Path::new(&folder).join("AP_bad.tar.md5"), [0; 4096]).unwrap();
+        let errors = String::from_utf8_lossy(&flash().stderr).into_owned();
+        assert!(
+            errors.contains("closed") && errors.contains("AP_bad"),
+            "{errors}"
+        );
+    }
+    std::fs::set_permissions(&closed, std::fs::Permissions::from_mode(0o700)).unwrap();
+}
+
+#[test]
 fn a_failure_is_explained() {
     let home = tempfile::tempdir().unwrap();
     let folder = samples(home.path(), true);

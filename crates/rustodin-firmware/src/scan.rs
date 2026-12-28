@@ -7,16 +7,26 @@ use crate::{FirmwareError, Job, limits};
 
 /// Lists files that look like firmware. Contents decide, except that raw
 /// images need a familiar extension. Links are not followed.
-pub fn find(root: &Path, job: Job<'_>) -> Result<Vec<PathBuf>, FirmwareError> {
+///
+/// One unreadable subfolder does not hide the rest. The errors come second.
+pub fn find(
+    root: &Path,
+    job: Job<'_>,
+) -> Result<(Vec<PathBuf>, Vec<FirmwareError>), FirmwareError> {
     let mut found = Vec::new();
+    let mut closed = Vec::new();
     let mut folders = vec![(root.to_owned(), 0usize)];
     let mut seen = 0usize;
     while let Some((folder, depth)) = folders.pop() {
         let entries = match std::fs::read_dir(&folder) {
             Ok(entries) => entries,
             Err(error) if depth == 0 => return Err(FirmwareError::io(&folder)(error)),
-            // One unreadable subfolder should not hide the rest.
-            Err(_) => continue,
+            Err(error) => {
+                if !belongs_to_the_system(&folder) {
+                    closed.push(FirmwareError::io(&folder)(error));
+                }
+                continue;
+            }
         };
         for entry in entries.flatten() {
             seen += 1;
@@ -38,7 +48,17 @@ pub fn find(root: &Path, job: Job<'_>) -> Result<Vec<PathBuf>, FirmwareError> {
         }
     }
     found.sort();
-    Ok(found)
+    Ok((found, closed))
+}
+
+/// Folders at the root of a disk that ordinary users cannot read, such as
+/// `lost+found` and `.Trashes`.
+fn belongs_to_the_system(folder: &Path) -> bool {
+    let name = folder
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or_default();
+    name.starts_with(['.', '$']) || ["lost+found", "System Volume Information"].contains(&name)
 }
 
 fn looks_like_firmware(path: &Path) -> bool {

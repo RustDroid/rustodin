@@ -12,7 +12,8 @@ use rustodin_simulator::{MODEL, VERSION, write_samples};
 fn samples_are_recognized_by_content() {
     let dir = tempfile::tempdir().unwrap();
     let samples = write_samples(dir.path(), false).unwrap();
-    let found = scan::find(dir.path(), Job::quiet()).unwrap();
+    let (found, closed) = scan::find(dir.path(), Job::quiet()).unwrap();
+    assert!(closed.is_empty());
     assert_eq!(found.len(), 5);
 
     let ap = Package::analyze(&samples.ap, Job::quiet()).unwrap();

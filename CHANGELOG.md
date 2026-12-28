@@ -7,6 +7,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Fixed
 
 - The technical log and the error messages no longer have a part of the unique identifier of the device.
+- A partition table given on its own is used even when the firmware has another inside.
+- The command line says when a CSC was left out because of HOME_CSC.
+- A folder inside the firmware folder that cannot be read is reported, not skipped, and every file that fails is named, not only the first.
 
 ## [0.1.0-alpha.4] - 2026-12-28
 

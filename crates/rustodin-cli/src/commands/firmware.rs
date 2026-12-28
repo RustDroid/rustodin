@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use rustodin_app::{App, FlashOptions, scan_devices};
 use rustodin_core::{FirmwareKind, ModelNumber};
 use rustodin_diagnostics::ErrorCode;
+use rustodin_firmware::Package;
 use rustodin_simulator::SimulatedDevice;
 use rustodin_validator::Verdict;
 use serde_json::json;
@@ -48,26 +49,29 @@ fn doubts(app: &App) -> bool {
 fn uses_every_file(app: &App, firmware: &Firmware) -> bool {
     let set = app.snapshot().firmware;
     let same_file = |a: &Path, b: &Path| matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b);
-    let duplicates = set.duplicates.iter().filter(|(slot, package)| {
-        !set.slots.get(slot).is_some_and(|used| {
-            // HOME_CSC replaces CSC on purpose.
-            (used.kind.value == FirmwareKind::HomeCsc && package.kind.value == FirmwareKind::Csc)
-                || same_file(&used.path, &package.path)
-        })
-    });
+    let lang = app.settings().lang();
+    let mut unused = Vec::new();
+    for (slot, package) in &set.duplicates {
+        let used = set.slots.get(slot);
+        if used.is_some_and(|used| same_file(&used.path, &package.path)) {
+            continue;
+        }
+        // HOME_CSC replaces CSC on purpose.
+        let replaced = package.kind.value == FirmwareKind::Csc
+            && used.is_some_and(|used| used.kind.value == FirmwareKind::HomeCsc);
+        if !replaced {
+            unused.push(package);
+        } else {
+            let file = package.file_name();
+            eprintln!("{}", lang.tf("cli.csc_replaced", &[("file", &file)]));
+        }
+    }
     // A folder may hold other images, but one that was named has to be used.
-    let extras = set
-        .extras
-        .iter()
-        .filter(|package| firmware.paths.contains(&package.path));
-    let unused: Vec<_> = duplicates.map(|(_, p)| p).chain(extras).collect();
+    let named = |package: &&Package| firmware.paths.contains(&package.path);
+    unused.extend(set.extras.iter().filter(named));
     for package in &unused {
-        eprintln!(
-            "{}",
-            app.settings()
-                .lang()
-                .tf("cli.unused_file", &[("file", &package.file_name())])
-        );
+        let file = package.file_name();
+        eprintln!("{}", lang.tf("cli.unused_file", &[("file", &file)]));
     }
     unused.is_empty()
 }

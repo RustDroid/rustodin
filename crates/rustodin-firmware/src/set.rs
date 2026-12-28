@@ -58,6 +58,8 @@ impl FirmwareSet {
             let upgrade = current.kind.value == FirmwareKind::Csc
                 && package.kind.value == FirmwareKind::HomeCsc;
             if !upgrade {
+                self.duplicates
+                    .retain(|(s, p)| *s != slot || p.path != package.path);
                 self.duplicates.push((slot, package));
                 return Placed::Duplicate(slot);
             }
