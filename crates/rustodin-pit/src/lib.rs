@@ -174,16 +174,27 @@ impl Pit {
     /// The table stores the flash file name (`boot.img`), and packages may hold
     /// the same file compressed (`boot.img.lz4`). Matching is otherwise exact:
     /// guessing by similarity could write an image to the wrong partition. For
-    /// the same reason, a name claimed by two partitions belongs to neither.
+    /// the same reason, a name claimed by two partitions belongs to neither,
+    /// unless the others are the backups of one of them, such as `ABOOT` and
+    /// `ABOOTBAK`. Then it belongs to the main one: official updates leave the
+    /// backups as they are.
     #[must_use]
     pub fn target_for(&self, file_name: &str) -> Option<&PitEntry> {
         let plain = file_name.strip_suffix(".lz4").unwrap_or(file_name);
-        let mut found = self.entries.iter().filter(|entry| {
-            !entry.file_name.is_empty()
-                && (entry.file_name == plain || entry.file_name == file_name)
-        });
-        let first = found.next()?;
-        found.next().is_none().then_some(first)
+        let found: Vec<&PitEntry> = self
+            .entries
+            .iter()
+            .filter(|entry| {
+                !entry.file_name.is_empty()
+                    && (entry.file_name == plain || entry.file_name == file_name)
+            })
+            .collect();
+        found.iter().copied().find(|main| {
+            found.iter().all(|other| {
+                std::ptr::eq(*other, *main)
+                    || other.name.strip_suffix("BAK") == Some(main.name.as_str())
+            })
+        })
     }
 
     /// Partitions that differ between two tables, by name.
@@ -430,5 +441,23 @@ mod tests {
         pit.entries[1].file_name = "boot.img".into();
         assert!(pit.target_for("boot.img").is_none());
         assert!(pit.target_for("boot.img.lz4").is_none());
+    }
+
+    /// The table of a real SM-A015M has ten of these pairs.
+    #[test]
+    fn a_backup_partition_does_not_compete_with_the_main_one() {
+        let mut pit = sample();
+        pit.entries
+            .insert(0, entry(28, "BOOTBAK", "boot.img", 1000, 100));
+        assert_eq!(pit.target_for("boot.img").unwrap().name, "BOOT");
+        assert_eq!(pit.target_for("boot.img.lz4").unwrap().name, "BOOT");
+
+        pit.entries.push(entry(29, "OTHER", "boot.img", 2000, 100));
+        assert!(pit.target_for("boot.img").is_none(), "a third claim");
+
+        let mut pit = sample();
+        pit.entries[1].name = "BOOT".into();
+        pit.entries[1].file_name = "boot.img".into();
+        assert!(pit.target_for("boot.img").is_none(), "the same name twice");
     }
 }

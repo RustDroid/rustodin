@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - The command line no longer flashes the remaining files when one cannot be read or would be left out.
 - The handshake no longer fails when the answer about the model arrives late.
+- A firmware is no longer blocked because the partition table gives the same file name to a partition and to its backup, as on the Galaxy A01.
 
 ## [0.1.0-alpha.3] - 2026-12-28
 
