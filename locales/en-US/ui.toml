@@ -12,6 +12,7 @@ verifying = "Verifying"
 completed = "Completed"
 failed = "Failed"
 recovery_required = "Recovery required"
+waiting = "Waiting for the device"
 
 [device]
 manufacturer = "Manufacturer"
@@ -166,6 +167,7 @@ not_verified_meaning = "Essential information is missing. This does not mean the
 flash = "Flash"
 dry_run = "Dry run"
 simulated_flash = "Simulated flash"
+sideload = "ADB Sideload"
 
 [check.model]
 title = "Model"
@@ -305,6 +307,16 @@ sending = "Writing {partition} ({size})"
 confirmed = "{partition} confirmed by the device"
 pass = "PASS: {operation} finished in {time}"
 fail = "FAIL: {operation} stopped after {time}"
+sideload_chosen = "Package chosen for ADB Sideload: {file} ({size})"
+sideload_start = "Sending {file} ({size}) to the recovery"
+sideload_done = "The recovery is done with the package. Data sent: {size}"
+sideload_wait = "Waiting for the sideload. If the recovery shows a menu, choose Apply update from ADB"
+sideload_twrp = "TWRP found: opening its ADB Sideload"
+sideload_by_hand = "This Android does not go straight to the sideload. Restarting into the recovery instead"
+sideload_cancelled = "Sideload cancelled before the package was sent"
+install_logs = "Installation logs saved in {folder}"
+no_download_info = "The device did not say its model in Download Mode. If the next connection fails, restart Download Mode, or turn this question off in Settings"
+unconfirmed = "SENT: {operation} finished in {time}, but the device did not say how it went"
 
 [step]
 compatibility = "Compatibility: {verdict}"
@@ -318,3 +330,35 @@ partitions_device = "Every image has a destination in the partition table of the
 partitions_firmware = "Destinations checked only against the table inside the firmware"
 hardware_pending = "Only a real flash can show whether the device accepts the signature, the bootloader revision and the write itself"
 reboot_unconfirmed = "The device did not confirm the restart request"
+sideload_sent = "Package sent to the recovery ({size})"
+sideload_installed = "The log of the recovery says that the installation worked"
+sideload_refused = "The log of the recovery says that the installation failed"
+sideload_unknown = "The recovery did not say how it went. Read the screen of the device"
+logs_saved = "Installation logs saved on this computer"
+logs_unavailable = "This recovery does not let its logs be copied. Only the log of Rustodin was saved"
+
+[sideload.why]
+busy = "Wait for the current operation to finish."
+simulator = "Turn the simulator off to use ADB Sideload."
+download_mode = "The device is in Download Mode, where ADB does not exist. Sideload is off so that the two do not get in each other's way."
+no_device = "Connect the device, with Android running or in the recovery."
+no_debugging = "Turn USB debugging on, or start the recovery with the buttons of the device."
+unauthorized = "Unlock the screen of the device and allow USB debugging."
+other_mode = "The device is in a mode that does not receive packages."
+no_package = "Choose the package first."
+other_device = "This package says that it is for another device."
+
+[sideload.fit]
+matches = "The package names this device."
+named = "The file name is about this device. The package itself does not say."
+unknown = "Neither the package nor the device says enough to compare. Check it before you continue."
+doubtful = "The file name is about another device ({devices}). Check it before you continue."
+other_device = "The package is for {devices}, not for this device."
+
+[accent]
+blue = "Blue"
+violet = "Violet"
+pink = "Pink"
+orange = "Orange"
+green = "Green"
+teal = "Teal"

@@ -68,7 +68,7 @@ A cross-platform firmware tool for Samsung Galaxy devices, built with Rust.
 
 ## ⚡ Introduction
 
-Rustodin is an independent tool for inspecting, checking and installing firmware on Samsung Galaxy devices from Windows, Linux and macOS. If you know Odin3 you already know the layout: the log on the left, BL / AP / CP / CSC / USERDATA on the right, and one Start button.
+Rustodin is an independent tool for inspecting, checking and installing firmware on Samsung Galaxy devices from Windows, Linux and macOS. If you know Odin3, you already know the essentials: BL / AP / CP / CSC / USERDATA, a log and one Start button. It also installs custom ROMs and updates through ADB Sideload.
 
 What changes is everything around that button. Rustodin reads the firmware before it touches the device, says what it could and could not verify, and refuses to write when it finds a confirmed mismatch.
 
@@ -77,7 +77,7 @@ What changes is everything around that button. Rustodin reads the firmware befor
 | **Safety** | Start is locked when the analysis finds a mismatch. "Not verified" is never shown as "safe". |
 | **Transparency** | Every value shows where it came from and how far to trust it. Every error has a code, a cause and a next step. |
 | **Performance** | A native binary. Firmware is streamed in small blocks, never loaded whole into memory. |
-| **Familiarity** | The classic Odin3 arrangement, with a guide for newcomers and a technical mode for repair benches. |
+| **Familiarity** | The slots and the words of Odin3 in a Material 3 Expressive window, with a tutorial for newcomers and a technical mode for repair benches. |
 | **Privacy** | Works offline. The internet is used only if you ask it to download ADB. No telemetry. Serial numbers and IMEIs are masked by default. |
 
 <img src="assets/dividers/circuit.svg" width="100%" alt="">
@@ -87,14 +87,14 @@ What changes is everything around that button. Rustodin reads the firmware befor
 <!-- screenshots:start -->
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/flash-light-en.png">
-  <img src="assets/screenshots/flash-dark-en.png" width="100%" alt="The Flash page: log on the left, files and compatibility report on the right">
+  <img src="assets/screenshots/flash-dark-en.png" width="100%" alt="The Flash page: device, files and compatibility report, with the log next to them">
 </picture>
 
 | **Firmware.** What is inside, and how it compares with the device | **Device.** Information, tools and connection check |
 |:---:|:---:|
 | <img src="assets/screenshots/firmware-dark-en.png" alt="Firmware. What is inside, and how it compares with the device"> | <img src="assets/screenshots/device-dark-en.png" alt="Device. Information, tools and connection check"> |
-| **Guide.** 37 offline guides with search | **Errors.** Cause, next step and state of the device |
-| <img src="assets/screenshots/guides-dark-en.png" alt="Guide. 37 offline guides with search"> | <img src="assets/screenshots/error-light-en.png" alt="Errors. Cause, next step and state of the device"> |
+| **Guide.** 38 offline guides with search | **Errors.** Cause, next step and state of the device |
+| <img src="assets/screenshots/guides-dark-en.png" alt="Guide. 38 offline guides with search"> | <img src="assets/screenshots/error-light-en.png" alt="Errors. Cause, next step and state of the device"> |
 
 <sub>Real application, captured by CI with the built-in simulated device and sample firmware.</sub>
 <!-- screenshots:end -->
@@ -115,6 +115,7 @@ What changes is everything around that button. Rustodin reads the firmware befor
 |:---:|---|
 | 🧪 | Download Mode detection |
 | 🧪 | Firmware flashing |
+| 🧪 | ADB Sideload in one step, with the installation logs |
 | ✅ | BL, AP, CP, CSC, HOME_CSC, USERDATA |
 | ✅ | Real-time progress, speed and ETA |
 | ✅ | PIT viewer |
@@ -134,7 +135,7 @@ What changes is everything around that button. Rustodin reads the firmware befor
 | ✅ | Model and bootloader checks |
 | ✅ | Metadata extraction |
 | ✅ | Device / firmware comparison |
-| ✅ | List of 3,275 Samsung models |
+| ✅ | List of 3,275 Samsung models, by number, name or codename |
 
 </td>
 </tr>
@@ -149,7 +150,7 @@ What changes is everything around that button. Rustodin reads the firmware befor
 | 🧪 | Reboot to recovery, download or system, in one button |
 | ✅ | Download of ADB from the application |
 | 🧪 | Notice when the device is not a Samsung |
-| 🧪 | Identification in Download Mode |
+| 🧪 | Model in Download Mode, when the device answers |
 | 🟡 | USB and driver diagnostics |
 | 🧪 | Disconnect detection |
 | 📋 | Several devices at once |
@@ -177,7 +178,8 @@ What changes is everything around that button. Rustodin reads the firmware befor
 
 | | Feature |
 |:---:|---|
-| ✅ | Light, dark and system themes |
+| ✅ | Material 3 Expressive, light and dark, six colors |
+| ✅ | Welcome and short tutorial |
 | ✅ | Drag and drop |
 | ✅ | Offline guides with search |
 | ✅ | English and Brazilian Portuguese |
@@ -228,7 +230,7 @@ Every analysis ends in one of four states:
 
 **What Rustodin will not do.** It does not bypass FRP, Knox, KG, RMM, Secure Boot, signatures or administrator locks. It does not repartition, erase NAND, change region codes or touch warranty flags. It does not retry a failed write on its own.
 
-**Known limits.** An MD5 footer only shows that a file was not damaged in transit; it says nothing about who made it. In Download Mode, battery level and Android version are not available. Press reports from 2026 describe recent Galaxy models on One UI 8.5 restricting Download Mode; the details conflict and are tracked in [COMPATIBILITY.md](COMPATIBILITY.md).
+**Known limits.** An MD5 footer only shows that a file was not damaged in transit; it says nothing about who made it. In Download Mode, battery level and Android version are not available. Press reports from 2026 describe recent Galaxy models on One UI 8.5 restricting Download Mode; the details conflict and are tracked in [COMPATIBILITY.md](COMPATIBILITY.md). Newer devices may ask for an authentication that no public source describes: Rustodin reads from them and refuses to flash them.
 
 <img src="assets/dividers/circuit.svg" width="100%" alt="">
 
@@ -252,6 +254,7 @@ Every analysis ends in one of four states:
 | Device information | ❔ | 🟡 | 🧪 |
 | Firmware manager | ❔ | 🟡 | ✅ |
 | Recovery reboot | ❔ | ❌ | 🧪 |
+| ADB Sideload | ❔ | ❌ | 🧪 |
 | Structured logging | ❔ | ❌ | ✅ |
 | Multilingual interface | ❌ | ❌ | ✅ |
 
@@ -279,6 +282,7 @@ Every analysis ends in one of four states:
 | Windows | x86-64 | Installer `.exe`, portable `.zip` | Test version: [download](https://github.com/RustDroid/rustodin/releases) |
 | Windows | ARM64 | Installer `.exe`, portable `.zip` | Not released |
 | Linux | x86-64, ARM64 | AppImage, `.deb`, `.rpm`, `.tar.gz` | Not released |
+| Arch Linux | x86-64 | `.pkg.tar.zst`, or [PKGBUILD](packaging/arch/PKGBUILD) | Not released |
 | macOS | Apple Silicon, Intel | `.dmg` | Not released |
 
 <details>
@@ -298,10 +302,11 @@ Driver options and conflicts: [docs/installation/windows.md](docs/installation/w
 ```bash
 sudo apt install ./rustodin_*.deb        # Debian, Ubuntu, Mint
 sudo dnf install ./rustodin-*.rpm        # Fedora
+sudo pacman -U ./rustodin-*.pkg.tar.zst  # Arch, CachyOS, EndeavourOS, Manjaro
 chmod +x Rustodin-*.AppImage && ./Rustodin-*.AppImage
 ```
 
-The DEB and RPM install the udev rule. For the AppImage or tarball, install it once so you never need to run Rustodin as root:
+These three packages install the udev rule. For the AppImage or tarball, install it once so you never need to run Rustodin as root:
 
 ```bash
 sudo cp packaging/linux/60-rustodin.rules /etc/udev/rules.d/
@@ -345,10 +350,12 @@ Get-FileHash .\Rustodin-setup-x64.exe -Algorithm SHA256   # compare with SHA256S
 1. **Back up.** Assume anything on the device can be lost.
 2. **Drop the firmware folder** on the window. BL, AP, CP and CSC fill themselves in when identification is reliable.
 3. **Connect the device** with Android running and USB debugging authorized. Rustodin reads the exact model, bootloader and CSC.
-4. **Analyze**, then **Simulate**. Read the report. Neither step writes anything.
+4. **Analyze** and read the report. Nothing is written.
 5. **Restart into Download Mode** with the Restart button, and decide from there.
 
-No device at hand? **Options → Simulator** runs the whole flow against the built-in simulated device, with sample firmware.
+**Custom ROM or update in a ZIP?** On the **Sideload** page, choose the file and confirm once. The device restarts into the recovery, receives the package, and the installation logs come to the computer when the recovery allows it.
+
+No device at hand? Turn on the simulator in **Settings**. It runs the whole flow against a built-in simulated device, with sample firmware, and also rehearses a flash without writing.
 
 The same engine is available on the command line:
 
@@ -356,6 +363,7 @@ The same engine is available on the command line:
 rustodin-cli analyze ~/Downloads/firmware
 rustodin-cli dry-run ~/Downloads/firmware --pit device.pit
 rustodin-cli flash ~/Downloads/firmware --simulate disconnect
+rustodin-cli sideload rom.zip --confirm
 rustodin-cli devices
 rustodin-cli explain FW-BOOT-002
 ```
@@ -399,7 +407,9 @@ Archives are read as hostile input: path traversal, links, decompression bombs, 
 | Reboot to Recovery, Download Mode or system | Authorized ADB | The documented `reboot:` service |
 | Download ADB | Internet and `curl` | Fixed version from Google, checked with SHA-256. Only when you ask |
 | Refresh device information | Authorized ADB | System properties, battery and storage services |
-| Identify in Download Mode | USB access | Read-only query, sent only when you ask |
+| ADB Sideload | Authorized ADB or a recovery | The documented `sideload-host:` service. Off in Download Mode |
+| Installation logs | A recovery that gives access to them, such as TWRP | Copies `/tmp/recovery.log` and what the recovery left in `/cache` |
+| Identify in Download Mode | USB access | Read-only query, sent once when the device appears. **Settings** turns it off |
 | USB check, driver diagnostics | Nothing | Local inspection; nothing is sent to the device |
 
 A tool that cannot work in the current mode is disabled and says why.
@@ -558,6 +568,7 @@ A box is checked only when the work is finished **and** its tests pass in CI.
 - [ ] USB communication, written and waiting for hardware validation
 - [ ] Device identification, written and waiting for hardware validation
 - [ ] Authorized ADB integration, written and waiting for hardware validation
+- [ ] ADB Sideload, written and waiting for hardware validation
 - [x] Device information dashboard
 
 **Phase 3: Firmware management**
@@ -627,7 +638,7 @@ No code was copied from these protocol projects. [PROTOCOL.md](PROTOCOL.md) reco
 
 Rustodin is free software, under the [MIT License](LICENSE-MIT) or the [Apache License 2.0](LICENSE-APACHE), whichever you prefer. Unless you say otherwise, what you contribute is licensed in the same way.
 
-The Noto fonts in `assets/fonts` have their own license, the [SIL Open Font License 1.1](assets/fonts/OFL.txt).
+The Noto fonts in `assets/fonts` have their own license, the [SIL Open Font License 1.1](assets/fonts/OFL.txt). The icons are [Material Symbols](https://github.com/google/material-design-icons) by Google, under the Apache License 2.0.
 
 <div align="center">
 

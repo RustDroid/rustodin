@@ -32,6 +32,7 @@ impl Coded for FirmwareError {
                 _ => ErrorCode::IoRead,
             },
             Self::Unrecognized(_) => ErrorCode::FwUnrecognized,
+            Self::NotPackage(_) => ErrorCode::FwNotPackage,
             Self::Archive { .. } => ErrorCode::FwArchive,
             Self::UnsafeName(_) => ErrorCode::FwUnsafeName,
             Self::Limit(_) => ErrorCode::FwLimit,
@@ -75,6 +76,7 @@ impl Coded for ProtocolError {
             Self::Pit(error) => error.code(),
             Self::Source(_) => ErrorCode::FlashSource,
             Self::EmptyImage => ErrorCode::FwEmpty,
+            Self::Authentication(_) => ErrorCode::DevProtocol,
             Self::WritesLocked => ErrorCode::SecNotAuthorized,
         }
     }

@@ -12,6 +12,7 @@ verifying = "Conferindo"
 completed = "Concluído"
 failed = "Falhou"
 recovery_required = "Recuperação necessária"
+waiting = "Esperando o aparelho"
 
 [device]
 manufacturer = "Fabricante"
@@ -166,6 +167,7 @@ not_verified_meaning = "Faltam informações essenciais. Isso não quer dizer qu
 flash = "Gravação"
 dry_run = "Simulação"
 simulated_flash = "Gravação simulada"
+sideload = "ADB Sideload"
 
 [check.model]
 title = "Modelo"
@@ -305,6 +307,16 @@ sending = "Gravando {partition} ({size})"
 confirmed = "{partition} confirmada pelo aparelho"
 pass = "PASS: {operation} concluída em {time}"
 fail = "FAIL: {operation} parou após {time}"
+sideload_chosen = "Pacote escolhido para o ADB Sideload: {file} ({size})"
+sideload_start = "Enviando {file} ({size}) para o recovery"
+sideload_done = "O recovery terminou com o pacote. Dados enviados: {size}"
+sideload_wait = "Esperando o sideload. Se o recovery mostrar um menu, escolha Apply update from ADB"
+sideload_twrp = "TWRP encontrado: abrindo o ADB Sideload dele"
+sideload_by_hand = "Este Android não vai direto para o sideload. Reiniciando no recovery"
+sideload_cancelled = "Sideload cancelado antes de enviar o pacote"
+install_logs = "Logs de instalação salvos em {folder}"
+no_download_info = "O aparelho não informou o modelo no Download Mode. Se a próxima conexão falhar, reinicie o Download Mode ou desligue essa pergunta em Ajustes"
+unconfirmed = "ENVIADO: {operation} terminou em {time}, mas o aparelho não disse se deu certo"
 
 [step]
 compatibility = "Compatibilidade: {verdict}"
@@ -318,3 +330,35 @@ partitions_device = "Todas as imagens têm destino na tabela de partições do a
 partitions_firmware = "Destinos conferidos só com a tabela que veio no firmware"
 hardware_pending = "Só uma gravação real mostra se o aparelho aceita a assinatura, a revisão do bootloader e a própria gravação"
 reboot_unconfirmed = "O aparelho não confirmou o pedido de reinicialização"
+sideload_sent = "Pacote enviado para o recovery ({size})"
+sideload_installed = "O log do recovery diz que a instalação deu certo"
+sideload_refused = "O log do recovery diz que a instalação falhou"
+sideload_unknown = "O recovery não disse se deu certo. Leia a tela do aparelho"
+logs_saved = "Logs de instalação salvos neste computador"
+logs_unavailable = "Este recovery não deixa copiar os logs dele. Só o log do Rustodin foi salvo"
+
+[sideload.why]
+busy = "Espere a operação atual terminar."
+simulator = "Desligue o simulador para usar o ADB Sideload."
+download_mode = "O aparelho está em Download Mode, onde o ADB não existe. O sideload fica desligado para um não atrapalhar o outro."
+no_device = "Conecte o aparelho, com o Android ligado ou no recovery."
+no_debugging = "Ligue a depuração USB, ou abra o recovery pelos botões do aparelho."
+unauthorized = "Desbloqueie a tela do aparelho e autorize a depuração USB."
+other_mode = "O aparelho está em um modo que não recebe pacotes."
+no_package = "Escolha o pacote primeiro."
+other_device = "Este pacote diz que é para outro aparelho."
+
+[sideload.fit]
+matches = "O pacote cita este aparelho."
+named = "O nome do arquivo cita este aparelho. O pacote em si não diz."
+unknown = "O pacote ou o aparelho não diz o bastante para comparar. Confira antes de continuar."
+doubtful = "O nome do arquivo cita outro aparelho ({devices}). Confira antes de continuar."
+other_device = "O pacote é para {devices}, não para este aparelho."
+
+[accent]
+blue = "Azul"
+violet = "Violeta"
+pink = "Rosa"
+orange = "Laranja"
+green = "Verde"
+teal = "Turquesa"

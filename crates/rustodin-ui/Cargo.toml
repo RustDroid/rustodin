@@ -43,6 +43,7 @@ winresource.workspace = true
 [dev-dependencies]
 egui_kittest.workspace = true
 tempfile.workspace = true
+zip.workspace = true
 
 [lints]
 workspace = true
@@ -71,6 +72,7 @@ assets = [
     ["../../LICENSE-MIT", "usr/share/doc/rustodin/", "644"],
     ["../../LICENSE-APACHE", "usr/share/doc/rustodin/", "644"],
     ["../../assets/fonts/OFL.txt", "usr/share/doc/rustodin/", "644"],
+    ["../../assets/fonts/README.md", "usr/share/doc/rustodin/FONTS.md", "644"],
 ]
 
 [package.metadata.generate-rpm]
@@ -89,6 +91,7 @@ assets = [
     { source = "../../LICENSE-MIT", dest = "/usr/share/doc/rustodin/", mode = "644", doc = true },
     { source = "../../LICENSE-APACHE", dest = "/usr/share/doc/rustodin/", mode = "644", doc = true },
     { source = "../../assets/fonts/OFL.txt", dest = "/usr/share/doc/rustodin/", mode = "644", doc = true },
+    { source = "../../assets/fonts/README.md", dest = "/usr/share/doc/rustodin/FONTS.md", mode = "644", doc = true },
 ]
 
 # Loaded while running, so the packager cannot find them in the binary.

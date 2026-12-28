@@ -4,6 +4,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- ADB Sideload: choose the package, confirm once, and Rustodin restarts the device, sends the package and copies the installation logs. It is off in Download Mode. Also in the command line, as `sideload` and `reboot sideload`.
+- The model appears in Download Mode when the device answers. Rustodin asks once, before anything else, and a setting turns it off.
+- Devices are recognized by codename, such as `r8q` or `a72q`, and it can be typed in place of the model.
+- Welcome and short tutorial, the first time or from Settings.
+- Six colors for the window.
+- Package for Arch Linux.
+- A device with version 4 or newer of the Download Mode protocol is only read. A flash stops before anything is written, because the authentication it asks for is not documented.
+- Guide to ADB Sideload.
+
+### Changed
+
+- New window, in the way of Material 3 Expressive.
+- The simulator is off until it is turned on in Settings.
+- The udev rule also gives access to ADB in the recovery.
+
 ### Fixed
 
 - On Linux, the udev rule stopped working right after the device was connected, so ModemManager could talk to it.

@@ -13,7 +13,7 @@ Any firmware operation can erase the device, even one that should keep your data
 1. The Google account on the device and its password.
 2. The Samsung account and its password.
 3. The PIN, pattern or password of the screen.
-4. The model and the installed version, from the **Device** tab.
+4. The model and the installed version, from the **Device** page.
 
 > [!CAUTION]
 > After a reset the device asks for the account that was in use. Rustodin does not remove this protection, and nobody can recover data that had no backup.

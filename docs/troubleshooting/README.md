@@ -12,6 +12,7 @@ Every error in Rustodin has a code. Look for it in [ERRORS.md](../../ERRORS.md),
 | The bootloader refuses the firmware | [Incompatible bootloader](../../guides/en-US/bootloader-incompatible.md) |
 | The flash failed | [After a failure](../../guides/en-US/failed-install.md) |
 | The device does not start | [Device does not start](../../guides/en-US/device-not-booting.md) |
+| The package does not install by sideload | [ADB Sideload](../../guides/en-US/adb-sideload.md) |
 | The device stays in Download Mode | [Stuck in Download Mode](../../guides/en-US/stuck-in-download-mode.md) |
 
 [All guides](../../guides/README.md), in English and Portuguese.
@@ -29,6 +30,6 @@ Every error in Rustodin has a code. Look for it in [ERRORS.md](../../ERRORS.md),
 
 ## Asking for help
 
-1. In the **Device** tab, choose **Support report**. It has the versions, the last error and the log, without serial numbers.
+1. In the **Device** page, choose **Support report**. It has the versions, the last error and the log, without serial numbers.
 2. Read it.
 3. Open a [bug report](https://github.com/RustDroid/rustodin/issues/new?template=bug_report.yml) and attach it.

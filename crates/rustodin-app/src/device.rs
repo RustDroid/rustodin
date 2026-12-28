@@ -76,6 +76,11 @@ impl Found {
                 return Presence::Adb(adb.clone(), Some(usb.clone()));
             }
         }
+        // Custom systems and recoveries use the USB numbers of Google. What the
+        // device calls itself still tells that it is a Samsung.
+        if let Some(adb) = self.adb.iter().find(|a| by_cable(a) && a.is_samsung()) {
+            return Presence::Adb(adb.clone(), None);
+        }
         match self.usb.first() {
             Some(usb) => Presence::Usb(usb.clone()),
             None => Presence::Nothing,
@@ -83,9 +88,15 @@ impl Found {
     }
 }
 
+/// The serial number of a device on the network is an address.
+fn by_cable(adb: &AdbDevice) -> bool {
+    !adb.serial.contains(':') && !adb.serial.starts_with("adb-")
+}
+
 impl Presence {
     pub(crate) fn port(&self) -> Option<String> {
         match self {
+            Self::Adb(_, None) => Some("ADB".to_owned()),
             Self::Download(usb) | Self::Usb(usb) | Self::Adb(_, Some(usb)) => Some(usb.location()),
             _ => None,
         }
@@ -149,10 +160,7 @@ mod tests {
     }
 
     fn adb(serial: &str) -> AdbDevice {
-        AdbDevice {
-            serial: serial.into(),
-            state: AdbState::Device,
-        }
+        AdbDevice::new(serial, AdbState::Device)
     }
 
     #[test]
@@ -165,6 +173,23 @@ mod tests {
         found.usb.push(usb(0x685D, ""));
         assert_eq!(found.presence(), Presence::Several(2));
         assert_eq!(found.presence().problem(), Some(ErrorCode::UsbMultiple));
+    }
+
+    #[test]
+    fn a_custom_recovery_is_recognized_by_its_names() {
+        let recovery = AdbDevice {
+            model: Some("twrp_r8q".into()),
+            codename: Some("r8q".into()),
+            ..AdbDevice::new("A", AdbState::Recovery)
+        };
+        let mut found = Found {
+            adb: vec![adb("emulator-5554"), recovery],
+            ..Found::default()
+        };
+        assert!(matches!(found.presence(), Presence::Adb(d, None) if d.serial == "A"));
+        // A phone on the network is not the one on the cable.
+        found.adb[1].serial = "192.168.0.9:5555".into();
+        assert_eq!(found.presence(), Presence::Nothing);
     }
 
     #[test]

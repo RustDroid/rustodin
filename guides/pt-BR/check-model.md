@@ -5,7 +5,7 @@ O número do modelo decide qual firmware serve. O nome comercial não basta: um 
 Procure um código que comece com **SM-**, como `SM-S918B`.
 
 - **No aparelho:** Configurações > Sobre o telefone > Número do modelo.
-- **No Rustodin:** conecte com ADB e abra a aba **Aparelho**.
+- **No Rustodin:** conecte com ADB e abra a página **Aparelho**.
 - **Na caixa ou na carcaça:** o código está na etiqueta, a não ser que peças tenham sido trocadas.
 - **No Download Mode:** alguns aparelhos mostram o código na linha `PRODUCT NAME`.
 

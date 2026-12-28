@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -29,6 +30,8 @@ pub struct ProgressUpdate {
     pub remaining: Option<Duration>,
     /// Seconds and bytes per second, for the graph. Empty while reading.
     pub samples: Arc<Vec<(f32, f32)>>,
+    /// The total is an estimate. Only the recovery knows how much it will read.
+    pub approximate: bool,
 }
 
 impl ProgressUpdate {
@@ -100,10 +103,15 @@ impl StepReport {
 #[derive(Debug, Clone, PartialEq)]
 pub struct OperationReport {
     pub operation: Operation,
+    /// Nothing failed, as far as the computer can tell.
     pub success: bool,
+    /// The result is known. A recovery does not always tell how it went.
+    pub confirmed: bool,
     pub steps: Vec<StepReport>,
     pub partitions: Vec<String>,
     pub bytes: u64,
     pub elapsed: Duration,
     pub problem: Option<Diagnosis>,
+    /// Folder with the logs of the installation.
+    pub logs: Option<PathBuf>,
 }

@@ -11,6 +11,7 @@ Small known gaps. Larger plans are in the [roadmap](ROADMAP.md).
 
 ## Application
 
+- [ ] Confirm on a real device that the sideload finds the result in the log of each recovery.
 
 ## Tests
 

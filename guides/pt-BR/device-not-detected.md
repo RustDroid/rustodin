@@ -26,4 +26,4 @@ Ele só funciona com aparelhos Samsung Galaxy e não envia nada aos outros. Se o
 - **Linux:** instale a regra udev e reconecte o cabo.
 - **macOS:** procure o aparelho em Informações do Sistema > USB.
 
-A aba **Aparelho** tem uma verificação de conexão que mostra o que o computador enxerga naquele momento.
+A página **Aparelho** tem uma verificação de conexão que mostra o que o computador enxerga naquele momento.

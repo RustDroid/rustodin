@@ -8,6 +8,7 @@ pub enum Operation {
     Flash,
     DryRun,
     SimulatedFlash,
+    Sideload,
 }
 
 impl Operation {
@@ -17,6 +18,7 @@ impl Operation {
             Self::Flash => "operation.flash",
             Self::DryRun => "operation.dry_run",
             Self::SimulatedFlash => "operation.simulated_flash",
+            Self::Sideload => "operation.sideload",
         }
     }
 }
@@ -25,6 +27,8 @@ impl Operation {
 #[serde(rename_all = "snake_case")]
 pub enum OperationResult {
     Success,
+    /// The work is done, but nobody said how it went.
+    Unconfirmed,
     Failure,
 }
 

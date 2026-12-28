@@ -150,10 +150,10 @@ pub(super) fn history(app: &App, as_json: bool, lang: Lang) -> Exit {
     let rows: Vec<Vec<String>> = entries
         .iter()
         .map(|entry| {
-            let result = if entry.result == OperationResult::Success {
-                "PASS"
-            } else {
-                "FAIL"
+            let result = match entry.result {
+                OperationResult::Success => "PASS",
+                OperationResult::Unconfirmed => "SENT",
+                OperationResult::Failure => "FAIL",
             };
             vec![
                 entry.at.format("%Y-%m-%d %H:%M").to_string(),

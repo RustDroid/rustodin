@@ -41,7 +41,7 @@ cargo run -p rustodin-cli -- samples /tmp/firmware
 cargo run -p rustodin-cli -- flash /tmp/firmware --simulate disconnect
 ```
 
-In the application, it is in **Options > Simulator**.
+In the application, turn it on in **Settings**. Its choices then appear in the options of the Flash page.
 
 > [!WARNING]
 > The simulator was written from the same notes as the engine. When both misunderstand something, the tests pass. A success here says nothing about a real device.

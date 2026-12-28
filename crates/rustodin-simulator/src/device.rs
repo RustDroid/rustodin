@@ -108,6 +108,13 @@ impl SimulatedDevice {
         self
     }
 
+    /// Reports the version of the protocol that wants an authentication.
+    #[must_use]
+    pub fn authenticated(self) -> Self {
+        self.lock().capabilities = 0x0004_8000;
+        self
+    }
+
     /// Keeps everything received, for comparison in tests.
     #[must_use]
     pub fn keep_data(self) -> Self {

@@ -18,6 +18,7 @@ What Rustodin knows about Samsung's Download Mode, and how sure it is. Samsung p
 - [Heimdall](https://github.com/Benjamin-Dobell/Heimdall) (MIT), C++, last commit in March 2021
 - [samsung-docs](https://github.com/Samsung-Loki/samsung-docs) (MPL-2.0), written notes
 - [Thor](https://github.com/Samsung-Loki/Thor) (MPL-2.0), C#
+- [SharpOdinClient](https://github.com/Alephgsm/SharpOdinClient) (GPL-3.0), C#, only for the order of `DVIF` and the handshake, and for the notes on newer devices
 
 They were read to learn facts about the protocol. No code was copied.
 
@@ -54,7 +55,9 @@ The original value is always shown next to the explanation.
 
 The computer sends the four bytes `ODIN` and the device answers `LOKE`. 🟢 It works once for each visit to Download Mode, so Rustodin keeps the session open between reading the partition table and flashing. 🟡
 
-Before the handshake, `DVIF` makes newer bootloaders describe themselves as `@#KEY=value;…@#`, with the model, the version and unique identifiers. 🟡 Rustodin sends it only when the user asks, and masks the identifiers.
+Before the handshake, `DVIF` makes newer bootloaders describe themselves as `@#KEY=value;…@#`, with the model, the version and unique identifiers. 🟡 The question only reads. The examples of SharpOdinClient always send it right after connecting, before `ODIN`.
+
+This is the only way to learn the model in Download Mode, because the USB descriptors do not have it. Rustodin sends the question once, when a device enters Download Mode, and never after a handshake. It masks the identifiers. A device that does not answer stays without a model, and the setting **Ask for the model in Download Mode** turns the question off.
 
 ### Session, command `64`
 
@@ -72,6 +75,8 @@ Before the handshake, `DVIF` makes newer bootloaders describe themselves as `@#K
 | :--- | ---: | ---: |
 | Answered zero | 128 KiB, fixed | 800 (Heimdall, samsung-docs) or 240 (Thor) 🟡 |
 | Answered another value | 1 MiB, requested | 30 🟢 |
+
+**Version 4 and newer.** The [notes of SharpOdinClient](https://github.com/Alephgsm/SharpOdinClient#known-limitations) say that these devices want an authentication, command `69`, before a flash, and that `super.img` fails on some devices with Android 15 and 16. 🔴 No public source describes the authentication, so Rustodin only reads from them. A flash stops with [`DEV-008`](ERRORS.md#dev-008) before anything is written.
 
 ### Partition table, command `65`
 
@@ -163,7 +168,21 @@ A device refuses a bootloader with a smaller revision than the one it has. The d
 
 ## ADB
 
-The ADB server listens on `127.0.0.1:5037`. Rustodin uses its [documented](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/main/docs/dev/services.md) services: `host:version`, `host:devices`, `host:transport:`, `shell:` with `getprop`, `dumpsys battery` and `df`, and `reboot:`. ADB does not exist in Download Mode, and Download Mode commands do not exist in Android. 🟢
+The ADB server listens on `127.0.0.1:5037`. Rustodin uses its [documented](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/main/docs/dev/services.md) services: `host:version`, `host:devices-l`, `host:transport:`, `shell:` with `getprop`, `dumpsys battery` and `df`, `reboot:` and `sideload-host:`. ADB does not exist in Download Mode, and Download Mode commands do not exist in Android. 🟢
+
+### Sideload
+
+`sideload-host:<size>:65536` asks the recovery to install a package that stays on the computer. The recovery sends the number of a block as eight decimal digits, and the computer answers with that block. It reads in any order, and usually more than once. [`adb` does the same](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/main/client/commandline.cpp). 🟢
+
+`DONEDONE` ends the transfer. [The recovery sends it whatever the result is](https://android.googlesource.com/platform/bootable/recovery/+/refs/heads/main/minadbd/minadbd_services.cpp), so it does not mean that the installation worked. Rustodin looks for the result in the log of the recovery, and says **SENT** when it cannot find it. 🟢
+
+| Way into the sideload | When |
+| :--- | :--- |
+| `reboot:sideload` | Android 10 or newer. Older versions refuse without root |
+| `reboot:recovery` | Older versions. The user chooses **Apply update from ADB** in the menu |
+| `twrp sideload` in `shell:` | TWRP, which [documents the command](https://twrp.me/faq/openrecoveryscript.html) and is recognized by `ro.twrp.version` |
+
+The logs are `/tmp/recovery.log` and the files that the recovery leaves in `/cache/recovery` or `/data/cache/recovery`. The recovery of Samsung has no `shell:` service, so its logs cannot be copied. 🟡
 
 ## Not implemented, on purpose
 

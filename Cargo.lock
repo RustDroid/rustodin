@@ -3377,6 +3377,7 @@ dependencies = [
  "rustodin-validator",
  "serde",
  "tempfile",
+ "zip",
 ]
 
 [[package]]
@@ -3548,6 +3549,7 @@ dependencies = [
  "tempfile",
  "wgpu",
  "winresource",
+ "zip",
 ]
 
 [[package]]

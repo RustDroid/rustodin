@@ -21,7 +21,7 @@ Os botões dependem da geração do aparelho. Estas são as combinações mais c
 
 Primeiro aparece uma tela de aviso. Leia e aperte Volume + para continuar.
 
-Se o Android estiver ligado e a depuração USB estiver autorizada, a aba **Aparelho** do Rustodin reinicia direto em Download Mode.
+Se o Android estiver ligado e a depuração USB estiver autorizada, a página **Aparelho** do Rustodin reinicia direto em Download Mode.
 
 ## Como sair
 

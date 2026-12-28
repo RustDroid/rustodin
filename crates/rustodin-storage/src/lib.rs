@@ -10,5 +10,5 @@ mod store;
 pub use history::{HistoryEntry, Operation, OperationResult};
 pub use library::{Library, LibraryEntry};
 pub use paths::Paths;
-pub use settings::{Settings, Theme};
+pub use settings::{Accent, Settings, Theme};
 pub use store::{DeviceLock, Storage, StorageError};

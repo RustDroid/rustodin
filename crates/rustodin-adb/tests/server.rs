@@ -30,7 +30,12 @@ fn serve(mut stream: TcpStream, seen: &Requests) {
         seen.lock().unwrap().push(request.clone());
         let (text, framed) = match request.as_str() {
             "host:version" => ("0029", true),
-            "host:devices" => ("R5CT1234XYZ\tdevice\nemulator-5554\tunauthorized\n", true),
+            "host:devices-l" => (
+                "R5CT1234XYZ            device usb:1-4 product:dm3qxx model:SM_S918B \
+                 device:dm3q transport_id:1\n\
+                 emulator-5554          unauthorized transport_id:2\n",
+                true,
+            ),
             "host:transport:R5CT1234XYZ" => {
                 stream.write_all(b"OKAY").unwrap();
                 continue;
@@ -38,6 +43,7 @@ fn serve(mut stream: TcpStream, seen: &Requests) {
             "shell:getprop" => ("[ro.product.model]: [SM-S918B]\n", false),
             "shell:dumpsys battery" => ("  level: 55\n", false),
             "reboot:download" => ("", false),
+            "reboot:sideload" => ("'adb root' is required for 'adb reboot sideload'.\n", false),
             _ => {
                 let reason = "device unauthorized.";
                 write!(stream, "FAIL{:04x}{reason}", reason.len()).unwrap();
@@ -62,13 +68,6 @@ fn read_request(stream: &mut TcpStream) -> Option<String> {
     String::from_utf8(text).ok()
 }
 
-fn device(serial: &str, state: AdbState) -> AdbDevice {
-    AdbDevice {
-        serial: serial.into(),
-        state,
-    }
-}
-
 #[test]
 fn lists_and_identifies() {
     let (client, _) = server();
@@ -77,14 +76,20 @@ fn lists_and_identifies() {
     assert_eq!(
         devices,
         [
-            device("R5CT1234XYZ", AdbState::Device),
-            device("emulator-5554", AdbState::Unauthorized),
+            AdbDevice {
+                model: Some("SM_S918B".into()),
+                codename: Some("dm3q".into()),
+                ..AdbDevice::new("R5CT1234XYZ", AdbState::Device)
+            },
+            AdbDevice::new("emulator-5554", AdbState::Unauthorized),
         ]
     );
     let profile = client.identify(&devices[0]).unwrap();
     assert_eq!(profile.mode, ConnectionMode::AndroidAdb);
     assert_eq!(profile.text(DeviceFact::Model), Some("SM-S918B"));
     assert_eq!(profile.battery_percent(), Some(55));
+    // Only the list has it.
+    assert_eq!(profile.text(DeviceFact::Codename), Some("dm3q"));
     assert!(matches!(
         client.identify(&devices[1]),
         Err(AdbError::Unauthorized)
@@ -101,6 +106,11 @@ fn restarts_through_the_official_service() {
         *requests.lock().unwrap(),
         ["host:transport:R5CT1234XYZ", "reboot:download"]
     );
+    // Android 9 and older refuse with a sentence after the OKAY.
+    assert!(matches!(
+        client.reboot("R5CT1234XYZ", RebootTarget::Sideload),
+        Err(AdbError::Refused(why)) if why.contains("root")
+    ));
     assert!(matches!(
         client.reboot("other", RebootTarget::System),
         Err(AdbError::Unauthorized)

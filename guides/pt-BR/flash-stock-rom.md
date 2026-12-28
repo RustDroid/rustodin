@@ -3,7 +3,7 @@
 Este é o caminho completo, da primeira conferência à primeira inicialização. Não pule a análise.
 
 > [!WARNING]
-> A gravação em aparelhos físicos é experimental no Rustodin e vem desativada. Ela não foi validada em hardware real. Use o simulador para aprender as etapas.
+> A gravação em aparelhos físicos é experimental no Rustodin e vem desativada. Ela não foi validada em hardware real. Para aprender as etapas sem um aparelho, ligue o simulador em **Ajustes**.
 
 ```mermaid
 flowchart TD
@@ -11,8 +11,7 @@ flowchart TD
   id --> load["Carregue o firmware"]
   load --> an["Analise"]
   an -->|bloqueado| stop["Pare e leia o motivo"]
-  an -->|liberado| dry["Simule"]
-  dry --> go["Inicie"]
+  an -->|liberado| go["Inicie"]
   go --> first["Espere a primeira inicialização"]
 ```
 
@@ -22,8 +21,9 @@ flowchart TD
 4. Escolha entre [CSC e HOME_CSC](csc-home-csc.md).
 5. Clique em **Analisar** e leia todos os pontos que não estiverem verdes.
 6. Reinicie em [Download Mode](download-mode.md).
-7. Clique em **Simular**. Essa etapa lê a tabela de partições e não grava nada.
-8. Clique em **Iniciar** e confirme o resumo.
-9. Não toque no cabo até aparecer PASS ou FAIL.
+7. Clique em **Iniciar** e confirme o resumo.
+8. Não toque no cabo até aparecer PASS ou FAIL.
+
+Com o simulador ligado, aparece também o botão **Simular**. Ele passa por tudo, lê a tabela de partições e não grava nada.
 
 A primeira inicialização depois da gravação pode levar vários minutos. Veja [depois da instalação](after-install.md).

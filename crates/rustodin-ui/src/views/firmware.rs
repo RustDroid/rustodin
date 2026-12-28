@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use eframe::egui::{Button, Grid, ProgressBar, Rect, RichText, ScrollArea, TextEdit, Ui, vec2};
+use eframe::egui::{Grid, ProgressBar, Rect, RichText, ScrollArea, Ui, vec2};
 use rustodin_app::{Relation, Snapshot};
 use rustodin_core::Slot;
 use rustodin_firmware::Compression;
@@ -12,9 +12,10 @@ use rustodin_storage::OperationResult;
 use crate::dialogs::Dialog;
 use crate::files::Purpose;
 use crate::gui::Rustodin;
-use crate::theme::{Tone, bold};
+use crate::theme::{Tone, bold, colors};
 use crate::widgets::{
-    empty, group, icon, icon_button, is_dark, mono, origin, tabs, tinted, toned, truncated,
+    Look, button, button_if, empty, field, group, icon, icon_button, mono, origin, segmented, tabs,
+    tinted, toned, truncated,
 };
 use crate::worker::Command;
 
@@ -62,15 +63,15 @@ impl Rustodin {
         let lang = self.lang;
         let snapshot = Arc::clone(&self.snapshot);
         let before = self.firmware.tab;
-        tabs(
+        segmented(
             ui,
             &mut self.firmware.tab,
             &[
-                (Tab::Compare, lang.t("gui.compare.title")),
-                (Tab::Contents, lang.t("gui.contents.title")),
-                (Tab::Library, lang.t("gui.library.title")),
-                (Tab::Checksum, lang.t("gui.checksum.title")),
-                (Tab::History, lang.t("gui.history.title")),
+                (Tab::Compare, icon::ANALYZE, lang.t("gui.compare.title")),
+                (Tab::Contents, icon::TABLE, lang.t("gui.contents.title")),
+                (Tab::Library, icon::FOLDER, lang.t("gui.library.title")),
+                (Tab::Checksum, icon::SHIELD, lang.t("gui.checksum.title")),
+                (Tab::History, icon::HISTORY, lang.t("gui.history.title")),
             ],
         );
         if self.firmware.tab == Tab::Library && before != Tab::Library {
@@ -92,10 +93,9 @@ impl Rustodin {
     fn compare(&mut self, ui: &mut Ui, snapshot: &Snapshot) {
         let lang = self.lang;
         group(ui, lang.t("gui.compare.title"), |ui| {
-            let dark = is_dark(ui);
+            let scheme = colors(ui);
             Grid::new("compare")
                 .num_columns(4)
-                .striped(true)
                 .spacing([18.0, 6.0])
                 .show(ui, |ui| {
                     for key in [
@@ -122,14 +122,14 @@ impl Rustodin {
                         }
                         let (tone, mark) = relation_look(row.relation);
                         let result = format!("{mark} {}", lang.t(row.relation.key()));
-                        ui.label(tinted(result, tone.ink(dark)));
+                        ui.label(tinted(result, tone.ink(scheme)));
                         ui.end_row();
                     }
                 });
             ui.weak(lang.t("gui.compare.note"));
             ui.add_space(4.0);
-            let save = Button::new(format!("{} {}", icon::SAVE, lang.t("gui.compare.save")));
-            if ui.add_enabled(snapshot.can_compare(), save).clicked() {
+            let (ready, text) = (snapshot.can_compare(), lang.t("gui.compare.save"));
+            if button_if(ui, ready, Look::Tonal, icon::SAVE, text).clicked() {
                 self.files.ask(Purpose::Comparison);
             }
         });
@@ -208,18 +208,16 @@ impl Rustodin {
         let lang = self.lang;
         let busy = snapshot.state.is_busy();
         ui.horizontal_wrapped(|ui| {
-            let scan = Button::new(format!("{} {}", icon::SEARCH, lang.t("gui.library.scan")));
-            if ui
-                .add_enabled(!busy, scan)
+            let text = lang.t("gui.library.scan");
+            if button_if(ui, !busy, Look::Tonal, icon::SEARCH, text)
                 .on_hover_text(lang.t("gui.library.scan_hint"))
                 .clicked()
             {
                 self.files.ask(Purpose::ScanFolder);
             }
             if let Some(folder) = self.settings.firmware_folder.clone() {
-                let again = Button::new(lang.t("gui.library.scan_mine"));
-                if ui
-                    .add_enabled(!busy, again)
+                let text = lang.t("gui.library.scan_mine");
+                if button_if(ui, !busy, Look::Tonal, icon::REFRESH, text)
                     .on_hover_text(folder.display().to_string())
                     .clicked()
                 {
@@ -247,15 +245,15 @@ impl Rustodin {
                 group(ui, "", |ui| {
                     ui.horizontal(|ui| {
                         let star = if entry.favorite {
-                            icon::STAR
+                            icon::STAR.to_owned()
                         } else {
-                            icon::STAR_EMPTY
+                            icon::outlined(icon::STAR)
                         };
-                        if icon_button(ui, star, lang.t("gui.library.favorite")).clicked() {
+                        if icon_button(ui, &star, lang.t("gui.library.favorite")).clicked() {
                             command = Some(Command::Favorite(entry.path.clone()));
                         }
-                        let load = Button::new(lang.t("gui.library.load"));
-                        if ui.add_enabled(!busy && file.present, load).clicked() {
+                        let (ready, text) = (!busy && file.present, lang.t("gui.library.load"));
+                        if button_if(ui, ready, Look::Tonal, "", text).clicked() {
                             command = Some(Command::Load(vec![entry.path.clone()]));
                         }
                         if icon_button(ui, icon::TRASH, lang.t("gui.library.forget")).clicked() {
@@ -299,14 +297,7 @@ impl Rustodin {
         let lang = self.lang;
         group(ui, lang.t("gui.checksum.title"), |ui| {
             ui.label(lang.t("gui.checksum.about"));
-            if ui
-                .button(format!(
-                    "{} {}",
-                    icon::FOLDER,
-                    lang.t("gui.checksum.choose")
-                ))
-                .clicked()
-            {
+            if button(ui, Look::Tonal, icon::FOLDER, lang.t("gui.checksum.choose")).clicked() {
                 self.files.ask(Purpose::Hash);
             }
             let Some(task) = &self.hash else { return };
@@ -330,7 +321,7 @@ impl Rustodin {
             }
             ui.add_space(4.0);
             ui.label(lang.t("gui.checksum.compare"));
-            ui.add(TextEdit::singleline(&mut self.firmware.expected).desired_width(f32::INFINITY))
+            ui.add(field(&mut self.firmware.expected).desired_width(f32::INFINITY))
                 .accessible_name(lang.t("gui.checksum.compare"));
             let expected = self.firmware.expected.trim().to_lowercase();
             if !expected.is_empty() {
@@ -348,7 +339,7 @@ impl Rustodin {
         if self.history.is_empty() {
             return empty(ui, lang.t("gui.history.empty"));
         }
-        let dark = is_dark(ui);
+        let scheme = colors(ui);
         // Simulated devices are not devices the user owns.
         let mut devices: BTreeMap<&str, usize> = BTreeMap::new();
         for entry in &self.history {
@@ -378,14 +369,12 @@ impl Rustodin {
                 .spacing([12.0, 5.0])
                 .show(ui, |ui| {
                     for entry in &self.history {
-                        let ok = entry.result == OperationResult::Success;
-                        let (tone, text) = if ok {
-                            (Tone::Green, "PASS")
-                        } else {
-                            (Tone::Red, "FAIL")
+                        let (tone, mark, text) = match entry.result {
+                            OperationResult::Success => (Tone::Green, icon::OK, "PASS"),
+                            OperationResult::Unconfirmed => (Tone::Amber, icon::UNKNOWN, "SENT"),
+                            OperationResult::Failure => (Tone::Red, icon::FAIL, "FAIL"),
                         };
-                        let mark = if ok { icon::OK } else { icon::FAIL };
-                        ui.label(tinted(format!("{mark} {text}"), tone.ink(dark)));
+                        ui.label(tinted(format!("{mark} {text}"), tone.ink(scheme)));
                         ui.label(entry.at.format("%Y-%m-%d %H:%M").to_string());
                         let files: Vec<String> = entry
                             .files
@@ -396,7 +385,7 @@ impl Rustodin {
                             ui.label(lang.t(entry.operation.key()))
                                 .on_hover_text(files.join("\n"));
                             if entry.unrecognized {
-                                let ink = Tone::Amber.ink(dark);
+                                let ink = Tone::Amber.ink(scheme);
                                 ui.label(tinted(icon::WARNING, ink))
                                     .on_hover_text(lang.t("gui.history.unrecognized"));
                             }
@@ -409,10 +398,7 @@ impl Rustodin {
                 });
         });
         ui.add_space(4.0);
-        if ui
-            .button(format!("{} {}", icon::TRASH, lang.t("gui.history.clear")))
-            .clicked()
-        {
+        if button(ui, Look::Tonal, icon::TRASH, lang.t("gui.history.clear")).clicked() {
             self.dialogs.push(Dialog::ClearHistory);
         }
     }

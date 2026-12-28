@@ -12,6 +12,8 @@ pub(crate) enum Purpose {
     LoadFiles,
     LoadFolder,
     Assign(Slot),
+    /// A package for the recovery.
+    Package,
     OpenPit,
     SavePit,
     LogText,
@@ -77,6 +79,10 @@ impl FileDialogs {
             }
             Purpose::Assign(_) | Purpose::Hash => {
                 wait!(firmware_filter(dialog).pick_file(), one)
+            }
+            Purpose::Package => {
+                let dialog = dialog.add_filter("ZIP", &["zip"]);
+                wait!(dialog.pick_file(), one)
             }
             Purpose::OpenPit => wait!(dialog.add_filter("PIT", &["pit"]).pick_file(), one),
             Purpose::LoadFolder | Purpose::ScanFolder | Purpose::FirmwareFolder => {

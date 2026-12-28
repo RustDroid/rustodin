@@ -15,10 +15,8 @@ fn prepare(app: &mut App, firmware: &Firmware, extra: Option<PathBuf>) {
     match firmware.simulate {
         Some(scenario) => app.enter_simulator(scenario, SimulatedDevice::new(scenario)),
         None => {
+            app.adjust(|settings| settings.ask_download_mode |= firmware.query);
             app.observe(&scan_devices(&app.adb()));
-            if firmware.query {
-                app.query_download_info();
-            }
         }
     }
     if let Some(model) = &firmware.model {

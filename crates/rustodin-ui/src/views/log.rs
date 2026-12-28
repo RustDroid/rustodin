@@ -1,19 +1,19 @@
-//! The log, always on the left as in the original program.
+//! The log, next to the pages that act on a device.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use eframe::egui::text::{LayoutJob, TextFormat};
-use eframe::egui::{self, ComboBox, FontId, Label, ScrollArea, Sense, TextEdit, Ui};
+use eframe::egui::{self, ComboBox, CornerRadius, FontId, Label, ScrollArea, Sense, Ui};
 use rustodin_diagnostics::{Diagnosis, ErrorCode, Stage};
 use rustodin_logging::{Filter, Level, LogRecord, LogView, export_json, export_text};
 
 use crate::dialogs::Dialog;
 use crate::files::Purpose;
 use crate::gui::Rustodin;
-use crate::theme::Tone;
-use crate::widgets::{empty, icon, icon_button, is_dark, mono};
+use crate::theme::{Tone, colors};
+use crate::widgets::{Look, button, empty, field, filter_chip, icon, icon_button, mono, tick};
 
 #[derive(Debug)]
 pub(crate) struct LogPanel {
@@ -73,10 +73,10 @@ impl Rustodin {
         let height = (ui.available_height() - details).max(60.0);
         egui::Frame::new()
             .fill(ui.visuals().extreme_bg_color)
-            .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
-            .inner_margin(4.0)
+            .corner_radius(CornerRadius::same(14))
+            .inner_margin(9.0)
             .show(ui, |ui| {
-                ui.set_height(height - 10.0);
+                ui.set_height(height - 18.0);
                 ui.set_width(ui.available_width());
                 self.log_lines(ui);
             });
@@ -120,9 +120,9 @@ impl Rustodin {
         let lang = self.lang;
         ui.horizontal_wrapped(|ui| {
             let hint = format!("{} {}", icon::SEARCH, lang.t("gui.log.search"));
-            let field = TextEdit::singleline(&mut self.log.filter.search)
+            let field = field(&mut self.log.filter.search)
                 .hint_text(hint)
-                .desired_width(130.0);
+                .desired_width(116.0);
             let search = ui.add(field).accessible_name(lang.t("gui.log.search"));
             if std::mem::take(&mut self.log.wants_focus) {
                 search.request_focus();
@@ -134,7 +134,7 @@ impl Rustodin {
                         continue;
                     }
                     let mut on = self.log.filter.levels.contains(&level);
-                    if ui.checkbox(&mut on, level.label()).changed() {
+                    if tick(ui, &mut on, level.label()).changed() {
                         if on {
                             self.log.filter.levels.push(level);
                         } else {
@@ -146,15 +146,14 @@ impl Rustodin {
             self.log_device_filter(ui);
 
             let mut technical = self.settings.technical_log;
-            if ui
-                .toggle_value(&mut technical, lang.t("gui.log.technical"))
+            if filter_chip(ui, &mut technical, lang.t("gui.log.technical"))
                 .on_hover_text(lang.t("gui.log.technical_hint"))
                 .changed()
             {
                 let ctx = ui.ctx().clone();
                 self.change_settings(&ctx, |s| s.technical_log = technical);
             }
-            ui.toggle_value(&mut self.log.follow, lang.t("gui.log.follow"))
+            filter_chip(ui, &mut self.log.follow, lang.t("gui.log.follow"))
                 .on_hover_text(lang.t("gui.log.follow_hint"));
             self.log_menu(ui);
         });
@@ -163,7 +162,7 @@ impl Rustodin {
             let back = ui
                 .horizontal_wrapped(|ui| {
                     ui.label(text);
-                    ui.button(lang.t("gui.log.back")).clicked()
+                    button(ui, Look::Tonal, "", lang.t("gui.log.back")).clicked()
                 })
                 .inner;
             if back {
@@ -200,11 +199,9 @@ impl Rustodin {
 
     fn log_menu(&mut self, ui: &mut Ui) {
         let lang = self.lang;
-        ui.menu_button(format!("{} {}", icon::SAVE, lang.t("gui.log.more")), |ui| {
-            if ui
-                .button(format!("{} {}", icon::COPY, lang.t("gui.log.copy_all")))
-                .clicked()
-            {
+        let text = lang.t("gui.log.more");
+        let menu = ui.menu_button((icon::MORE, text), |ui| {
+            if button(ui, Look::Text, icon::COPY, lang.t("gui.log.copy_all")).clicked() {
                 let technical = self.settings.technical_log;
                 let lines: Vec<String> = self
                     .log
@@ -215,11 +212,11 @@ impl Rustodin {
                 ui.ctx().copy_text(lines.join("\n"));
                 ui.close();
             }
-            if ui.button(format!("{} TXT…", icon::SAVE)).clicked() {
+            if button(ui, Look::Text, icon::SAVE, "TXT…").clicked() {
                 self.files.ask(Purpose::LogText);
                 ui.close();
             }
-            if ui.button(format!("{} JSON…", icon::SAVE)).clicked() {
+            if button(ui, Look::Text, icon::SAVE, "JSON…").clicked() {
                 self.files.ask(Purpose::LogJson);
                 ui.close();
             }
@@ -239,15 +236,13 @@ impl Rustodin {
                 });
             });
             ui.separator();
-            if ui
-                .button(format!("{} {}", icon::TRASH, lang.t("gui.log.clear")))
-                .clicked()
-            {
+            if button(ui, Look::Text, icon::TRASH, lang.t("gui.log.clear")).clicked() {
                 self.worker.log.clear();
                 self.log.selected = None;
                 ui.close();
             }
         });
+        menu.response.accessible_name(text);
     }
 
     /// Earlier sessions. The folder is not read again for every frame.
@@ -288,7 +283,7 @@ impl Rustodin {
         let technical = self.settings.technical_log;
         let font = FontId::monospace(12.0);
         let height = ui.ctx().fonts_mut(|f| f.row_height(&font));
-        let dark = is_dark(ui);
+        let scheme = colors(ui);
         let (plain, weak) = (ui.visuals().text_color(), ui.visuals().weak_text_color());
         let mut clicked = None;
         let mut copy = None;
@@ -298,7 +293,7 @@ impl Rustodin {
             .stick_to_bottom(self.log.follow)
             .show_rows(ui, height, self.log.shown.len(), |ui, range| {
                 for record in &self.log.shown[range] {
-                    let ink = tone(record.level).map_or(plain, |t| t.ink(dark));
+                    let ink = tone(record.level).map_or(plain, |t| t.ink(scheme));
                     let line = record.line(lang, technical);
                     // The time is always between the first pair of brackets.
                     let split = line.find(']').map_or(0, |i| i + 1);
@@ -315,11 +310,10 @@ impl Rustodin {
                     if active {
                         let back = ui.visuals().selection.bg_fill.gamma_multiply(0.35);
                         ui.painter()
-                            .rect_filled(response.rect.expand(1.0), 2.0, back);
+                            .rect_filled(response.rect.expand(1.0), 4.0, back);
                     }
                     response.context_menu(|ui| {
-                        if ui
-                            .button(format!("{} {}", icon::COPY, lang.t("gui.log.copy_line")))
+                        if button(ui, Look::Tonal, icon::COPY, lang.t("gui.log.copy_line"))
                             .clicked()
                         {
                             copy = Some(record.line(lang, true));
@@ -347,20 +341,14 @@ impl Rustodin {
         };
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
-            if ui
-                .button(format!("{} {}", icon::COPY, lang.t("gui.log.copy_line")))
-                .clicked()
-            {
+            if button(ui, Look::Tonal, icon::COPY, lang.t("gui.log.copy_line")).clicked() {
                 ui.ctx().copy_text(record.line(lang, true));
             }
             if let Some(code) = record.code {
-                if ui
-                    .button(format!("{} {}", icon::BOOK, lang.t("gui.open_guide")))
-                    .clicked()
-                {
+                if button(ui, Look::Tonal, icon::BOOK, lang.t("gui.open_guide")).clicked() {
                     self.open_guide(code.guide());
                 }
-                if ui.button(lang.t("gui.log.explain")).clicked() {
+                if button(ui, Look::Tonal, "", lang.t("gui.log.explain")).clicked() {
                     let stage = record.stage.unwrap_or(Stage::Tools);
                     let mut diagnosis =
                         Diagnosis::new(code, stage, record.details.clone().unwrap_or_default());

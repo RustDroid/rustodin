@@ -2,6 +2,9 @@
 
 #![allow(clippy::unwrap_used, clippy::panic)]
 
+#[path = "../../rustodin-app/tests/phone/mod.rs"]
+mod phone;
+
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -9,13 +12,14 @@ use eframe::egui::accesskit::Role;
 use eframe::egui::{Event, Key, Modifiers, Theme};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use rustodin_adb::Client;
 use rustodin_app::App;
 use rustodin_core::{AppState, Lang};
 use rustodin_firmware::{Integrity, Package};
 use rustodin_logging::LogHub;
 use rustodin_simulator::Scenario;
 use rustodin_storage::{Paths, Settings, Storage, Theme as Preference};
-use rustodin_ui::{Command, LeftTab, Page, Rustodin, Worker};
+use rustodin_ui::{Command, Page, Rustodin, SideTab, Worker};
 use tempfile::TempDir;
 
 struct Window {
@@ -25,6 +29,11 @@ struct Window {
 
 impl Window {
     fn open(settings: Settings, size: [f32; 2]) -> Self {
+        Self::build(settings, size, None)
+    }
+
+    /// Looks for devices, and finds the ones of this ADB server.
+    fn build(settings: Settings, size: [f32; 2], adb: Option<Client>) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let storage = Storage::new(Paths::at(dir.path().join("data")));
         storage.save_settings(&settings).unwrap();
@@ -35,8 +44,12 @@ impl Window {
             .with_render_cursor(false)
             .with_max_steps(12)
             .build_eframe(move |cc| {
-                let worker = Worker::start(&cc.egui_ctx, false, |sink| {
-                    App::new(storage, LogHub::default(), sink)
+                let worker = Worker::start(&cc.egui_ctx, adb.is_some(), |sink| {
+                    let app = App::new(storage, LogHub::default(), sink);
+                    match adb {
+                        Some(client) => app.with_adb(client),
+                        None => app,
+                    }
                 });
                 Rustodin::new(&cc.egui_ctx, worker)
             });
@@ -149,6 +162,8 @@ fn settings(language: Lang, theme: Preference) -> Settings {
         language: Some(language),
         theme,
         notifications: false,
+        simulator: true,
+        welcomed: true,
         ..Settings::default()
     }
 }
@@ -161,7 +176,7 @@ fn it_opens_with_nothing_running() {
     window.harness.get_by_label("STATUS: No device");
     window
         .harness
-        .get_by_label_contains("open the firmware files");
+        .get_by_label_contains("Open the firmware files");
     window.screenshot("empty-light-en");
 }
 
@@ -350,7 +365,7 @@ fn a_model_can_be_found_by_its_name() {
 #[test]
 fn physical_devices_stay_blocked_until_allowed() {
     let mut window = Window::english();
-    window.harness.state_mut().open_left(LeftTab::Options);
+    window.harness.state_mut().open_side(SideTab::Options);
     window.settle();
     window.click("Advanced area");
     window.click("Allow writing to physical devices");
@@ -390,15 +405,16 @@ fn every_screen_draws_in_both_languages_and_themes() {
             w.snapshot().device_pit.is_some() && !w.state().is_busy()
         });
         window.analyze();
-        for (page, left, name) in [
-            (Page::Flash, LeftTab::Log, "flash"),
-            (Page::Device, LeftTab::Options, "device"),
-            (Page::Firmware, LeftTab::Pit, "firmware"),
-            (Page::Guide, LeftTab::Log, "guides"),
-            (Page::Settings, LeftTab::Options, "settings"),
+        for (page, side, name) in [
+            (Page::Flash, SideTab::Log, "flash"),
+            (Page::Sideload, SideTab::Log, "sideload"),
+            (Page::Device, SideTab::Options, "device"),
+            (Page::Firmware, SideTab::Pit, "firmware"),
+            (Page::Guide, SideTab::Log, "guides"),
+            (Page::Settings, SideTab::Options, "settings"),
         ] {
             window.harness.state_mut().open_page(page);
-            window.harness.state_mut().open_left(left);
+            window.harness.state_mut().open_side(side);
             window.settle();
             window.screenshot(&format!("{name}-{suffix}"));
         }
@@ -458,17 +474,17 @@ fn a_running_flash_shows_partition_and_speed() {
 fn it_fits_a_small_window() {
     let mut window = Window::open(settings(Lang::PtBr, Preference::Light), [860.0, 600.0]);
     window.simulate(Scenario::Success);
-    window.screenshot("small-light-pt");
     window.harness.get_by_label("Limpar BL");
-    for label in ["Download Mode", "Limpar BL"] {
-        for node in window.harness.query_all_by_label(label) {
+    for label in ["Download Mode", "Limpar BL", "Iniciar"] {
+        for node in window.harness.query_all_by_label_contains(label) {
             let right = node.rect().right();
             assert!(right < 850.0, "{label} ends at {right}");
         }
     }
-    for page in [Page::Device, Page::Firmware, Page::Guide, Page::Settings] {
+    for page in Page::ALL {
         window.harness.state_mut().open_page(page);
         window.settle();
+        window.screenshot(&format!("small-{page:?}-light-pt").to_lowercase());
     }
 }
 
@@ -484,6 +500,141 @@ fn the_log_search_filters_lines() {
     window.harness.event(Event::Text("no line has this".into()));
     window.settle();
     window.harness.get_by_label("No lines to show.");
+}
+
+#[test]
+fn the_simulator_is_hidden_until_it_is_turned_on() {
+    let mut window = Window::open(
+        Settings {
+            simulator: false,
+            ..settings(Lang::EnUs, Preference::Light)
+        },
+        [1180.0, 780.0],
+    );
+    window.harness.state_mut().open_side(SideTab::Options);
+    window.settle();
+    window.harness.get_by_label("Auto Reboot");
+    assert!(window.harness.query_by_label("Simulate").is_none());
+    assert!(window.harness.query_by_label("Simulator").is_none());
+
+    window.harness.state_mut().open_page(Page::Settings);
+    window.settle();
+    window.harness.get_by_label("Simulator").click();
+    window.settle();
+    window.harness.state_mut().open_page(Page::Flash);
+    window.settle();
+    window.harness.get_by_label("Simulate");
+    window.simulate(Scenario::Success);
+
+    // Without the option, nothing pretends to be a device either.
+    window.harness.state_mut().open_page(Page::Settings);
+    window.settle();
+    window.harness.get_by_label("Simulator").click();
+    window.until("no simulator", |w| w.snapshot().simulator.is_none());
+}
+
+#[test]
+fn the_first_time_begins_with_a_tutorial() {
+    let mut window = Window::open(
+        Settings {
+            welcomed: false,
+            ..settings(Lang::PtBr, Preference::Light)
+        },
+        [1180.0, 780.0],
+    );
+    window.settle();
+    window.harness.get_by_label("Bem-vindo ao Rustodin");
+    window.screenshot("welcome-light-pt");
+    window.click("Violeta");
+    for title in [
+        "Gravar o firmware",
+        "Instalar por ADB Sideload",
+        "Conecte o aparelho",
+        "Antes de começar",
+        "Se algo der errado",
+    ] {
+        window.harness.get_by_label("Próximo").click();
+        window.settle();
+        window.harness.get_by_label(title);
+        window.screenshot(&format!("tour-{}-light-pt", title.len()));
+    }
+    window.click("Começar a usar");
+    window.harness.get_by_label("Analisar");
+    let file = window.dir.path().join("data/settings.json");
+    wait_for(&file, "\"welcomed\": true");
+    wait_for(&file, "\"violet\"");
+}
+
+#[test]
+fn a_package_waits_for_the_device_and_for_a_confirmation() {
+    let mut window = Window::open(settings(Lang::EnUs, Preference::Dark), [1180.0, 780.0]);
+    window.harness.state_mut().open_page(Page::Sideload);
+    window.settle();
+    window.harness.get_by_label("Install a package");
+    window.screenshot("sideload-empty-dark-en");
+    let path = window.dir.path().join("lineage-23.0-r8q-signed.zip");
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+    let options = zip::write::SimpleFileOptions::default();
+    zip.start_file("META-INF/com/android/metadata", options)
+        .unwrap();
+    let text = "pre-device=r8q\npost-build=samsung/r8q/r8q:16/BP2A/1:user/release-keys\n";
+    std::io::Write::write_all(&mut zip, text.as_bytes()).unwrap();
+    zip.start_file("META-INF/com/google/android/update-binary", options)
+        .unwrap();
+    zip.finish().unwrap();
+    window.harness.state_mut().choose_package(path);
+    window.until("package", |w| w.snapshot().sideload.is_some());
+    // Without a device there is nothing to confirm, and nothing starts.
+    assert!(
+        window
+            .harness
+            .query_by_label("Install this package?")
+            .is_none()
+    );
+    window.harness.get_by_label_contains("Galaxy S20 FE");
+    window.screenshot("sideload-package-dark-en");
+    // With a device in Download Mode it says why it is off.
+    window.simulate(Scenario::Success);
+    window.harness.get_by_label("Sideload is off");
+}
+
+#[test]
+fn a_package_goes_from_the_file_to_the_logs_with_one_confirmation() {
+    let (client, phone) = phone::connect(phone::Phone {
+        state: "device",
+        says: "I:Updater process ended with RC=0\n",
+        ..phone::Phone::default()
+    });
+    let settings = settings(Lang::PtBr, Preference::Light);
+    let mut window = Window::build(settings, [1180.0, 780.0], Some(client));
+    window.until("the phone", |w| w.snapshot().device.is_some());
+    let path = phone::package(window.dir.path(), "r8q");
+    window.harness.state_mut().choose_package(path.clone());
+    window.until_shown("Instalar este pacote?");
+    window.screenshot("install-light-pt");
+    assert_eq!(
+        phone::lock(&phone).state,
+        "device",
+        "choosing starts nothing"
+    );
+
+    // The other button with this name is at the bottom of the page.
+    window
+        .harness
+        .get_all_by_label("Instalar")
+        .find(|button| button.rect().center().x < 900.0)
+        .unwrap()
+        .click();
+    window.until("the package", |w| {
+        w.state() == AppState::Flashing || w.state() == AppState::Verifying
+    });
+    window.screenshot("installing-light-pt");
+    // The phone is found again right after, so the state does not last.
+    window.until_shown("PASS · ADB Sideload");
+    window.screenshot("installed-light-pt");
+    let sent = std::fs::read(&path).unwrap();
+    assert_eq!(phone::lock(&phone).received, sent);
+    assert!(window.harness.state().snapshot().install_logs.is_some());
 }
 
 #[test]

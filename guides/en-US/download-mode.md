@@ -21,7 +21,7 @@ The buttons depend on the generation of the device. These are the usual combinat
 
 A warning screen appears first. Read it, then press Volume Up to continue.
 
-If Android is running and USB debugging is authorized, the **Device** tab of Rustodin can restart the device straight into Download Mode.
+If Android is running and USB debugging is authorized, the **Device** page of Rustodin can restart the device straight into Download Mode.
 
 ## How to leave
 

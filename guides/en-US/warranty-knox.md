@@ -8,6 +8,6 @@ After that, functions that depend on Knox stop working for good, even if you rei
 - Resale value may drop, because the change is easy to see.
 - Banking apps can refuse to open.
 
-Official firmware does not change the bit. You can see the current value in the **Device** tab when the device reports it.
+Official firmware does not change the bit. You can see the current value in the **Device** page when the device reports it.
 
 More information is in the [Knox documentation](https://docs.samsungknox.com/).

@@ -1,11 +1,9 @@
 # Acompanhe o progresso
 
-Durante a gravação, a janela mostra o que está sendo gravado e quanto falta. O registro à esquerda guarda todas as etapas.
+Durante a gravação, a janela mostra o que está sendo gravado e quanto falta. O log ao lado guarda todas as etapas.
 
-- **STATUS** mostra a etapa atual.
-- **PROGRESSO** mostra a porcentagem da operação inteira.
-- **TEMPO** mostra o tempo decorrido e uma estimativa do que falta.
-- O painel mostra a partição, a velocidade e um gráfico pequeno.
+- O cartão no alto mostra a porcentagem da operação inteira, a etapa atual, o tempo decorrido e uma estimativa do que falta. Ele aparece em todas as páginas.
+- A página **Flash** mostra a partição, a velocidade e um gráfico pequeno.
 
 ## As etapas
 

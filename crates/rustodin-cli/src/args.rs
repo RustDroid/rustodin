@@ -29,7 +29,8 @@ pub(crate) enum Command {
         /// Print JSON.
         #[arg(long)]
         json: bool,
-        /// Also ask a device in Download Mode to describe itself.
+        /// Ask a device in Download Mode for its model, even if that is off in
+        /// the settings.
         #[arg(long)]
         query: bool,
         /// Show the serial number, which is hidden by default.
@@ -71,6 +72,20 @@ pub(crate) enum Command {
         /// Leave the device in Download Mode at the end.
         #[arg(long)]
         no_reboot: bool,
+    },
+    /// Install a package through the recovery, with ADB Sideload.
+    ///
+    /// Restarts the device into the sideload, sends the package and copies the
+    /// installation logs. Without --confirm it only shows what would be sent.
+    Sideload {
+        /// The .zip made for the recovery.
+        file: PathBuf,
+        /// Install it on the connected device.
+        #[arg(long)]
+        confirm: bool,
+        /// Do not copy the installation logs.
+        #[arg(long)]
+        no_logs: bool,
     },
     /// Show what is inside a firmware file.
     Inspect {
@@ -129,7 +144,8 @@ pub(crate) struct Firmware {
     /// Model to compare with when the device does not report it.
     #[arg(long, value_parser = parse_model)]
     pub model: Option<ModelNumber>,
-    /// Ask a device in Download Mode to describe itself first.
+    /// Ask a device in Download Mode for its model first, even if that is off
+    /// in the settings.
     #[arg(long, conflicts_with = "simulate")]
     pub query: bool,
     /// Use the simulated device: success, incompatible-firmware,
@@ -144,6 +160,7 @@ pub(crate) enum Reboot {
     System,
     Recovery,
     Download,
+    Sideload,
 }
 
 impl From<Reboot> for RebootTarget {
@@ -152,6 +169,7 @@ impl From<Reboot> for RebootTarget {
             Reboot::System => Self::System,
             Reboot::Recovery => Self::Recovery,
             Reboot::Download => Self::Download,
+            Reboot::Sideload => Self::Sideload,
         }
     }
 }

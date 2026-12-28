@@ -7,6 +7,8 @@ pub enum FirmwareError {
     Io { path: PathBuf, source: io::Error },
     #[error("{0}: format not recognized")]
     Unrecognized(PathBuf),
+    #[error("{0}: not a package for a recovery")]
+    NotPackage(PathBuf),
     #[error("{path}: damaged archive: {reason}")]
     Archive { path: PathBuf, reason: String },
     #[error("unsafe name inside the archive: {0:?}")]

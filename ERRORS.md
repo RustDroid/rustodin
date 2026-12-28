@@ -10,11 +10,11 @@ In a terminal, `rustodin-cli explain CODE` prints one entry, in English or in Po
 | :--- | :--- | ---: |
 | [USB](#usb-usb-connection) | USB connection | 7 |
 | [DRV](#drv-drivers-and-permissions) | Drivers and permissions | 4 |
-| [FW](#fw-firmware-files) | Firmware files | 17 |
+| [FW](#fw-firmware-files) | Firmware files | 18 |
 | [PIT](#pit-partition-table) | Partition table | 7 |
 | [IO](#io-reading-and-writing-files) | Reading and writing files | 4 |
-| [DEV](#dev-device) | Device | 7 |
-| [ADB](#adb-adb) | ADB | 6 |
+| [DEV](#dev-device) | Device | 8 |
+| [ADB](#adb-adb) | ADB | 9 |
 | [FLASH](#flash-transfer) | Transfer | 8 |
 | [SEC](#sec-safety-limits) | Safety limits | 2 |
 | [SYS](#sys-program) | Program | 3 |
@@ -394,6 +394,23 @@ What to do:
 
 Severity: error. Trying again: after fixing the cause. Guide: [Use BL, AP, CP and CSC](guides/en-US/firmware-files.md).
 
+### FW-013
+
+**Not a package for the recovery.** The file is not a package that a recovery can install.
+
+Possible causes:
+
+- It is an Odin firmware, which goes in the slots of the Flash page
+- It is a ZIP with the package inside
+- The download was not finished
+
+What to do:
+
+1. Choose the .zip meant for ADB Sideload or for the recovery
+2. Download the file again
+
+Severity: error. Trying again: after fixing the cause. Guide: [Install a package with ADB Sideload](guides/en-US/adb-sideload.md).
+
 ### FW-MODEL-001
 
 **Firmware for another model.** The firmware was made for a different model than the connected device. Equal commercial names do not guarantee compatibility.
@@ -760,6 +777,21 @@ What to do:
 
 Severity: warning. Trying again: after fixing the cause. Guide: [Device not detected](guides/en-US/device-not-detected.md).
 
+### DEV-008
+
+**Protocol not supported yet.** This device uses version 4 or newer of the Download Mode protocol. According to a public source, it asks for an authentication before a flash, and Rustodin does not have it. Nothing was written.
+
+Possible causes:
+
+- Recent device, or a recent bootloader
+
+What to do:
+
+1. Use Samsung's official tools for this device
+2. Save the support report and open an issue: the version that the device reported helps the project
+
+Severity: error. Trying again: not with this file. Guide: [Messages from the device](guides/en-US/failure-codes.md).
+
 ## ADB: ADB
 
 ### ADB-001
@@ -856,6 +888,58 @@ What to do:
 2. Download Android platform-tools from Google and put its folder in PATH
 
 Severity: error. Trying again: after fixing the cause. Guide: [Turn on USB debugging](guides/en-US/usb-debugging.md).
+
+### ADB-007
+
+**ADB Sideload is not possible now.** The device is in a mode that does not receive packages over ADB.
+
+Possible causes:
+
+- The device is in Download Mode, where ADB does not exist
+- USB debugging is off
+- The simulator is on
+
+What to do:
+
+1. Leave Download Mode: hold Volume Down and the power button until the device restarts
+2. Turn USB debugging on, or start the recovery with the buttons
+
+Severity: warning. Trying again: after fixing the cause. Guide: [Install a package with ADB Sideload](guides/en-US/adb-sideload.md).
+
+### ADB-008
+
+**The device did not enter the sideload.** The recovery did not start to receive the package in time. Nothing was installed.
+
+Possible causes:
+
+- The option was not chosen in the menu of the recovery
+- The recovery did not start
+- The cable disconnected
+
+What to do:
+
+1. Start the recovery, choose Apply update from ADB and try again
+2. Try another cable or another USB port
+
+Severity: error. Trying again: you can try again. Guide: [Install a package with ADB Sideload](guides/en-US/adb-sideload.md).
+
+### ADB-009
+
+**The installation failed.** The recovery refused the package or stopped in the middle of it.
+
+Possible causes:
+
+- The package is for another device or another version
+- The recovery does not accept the signature of the package
+- The cable disconnected during the installation
+
+What to do:
+
+1. Read the message on the screen of the device and the saved logs
+2. Do not restart the device before you know what failed
+3. Start the recovery and send the right package again
+
+Severity: critical. Trying again: after recovering the device. Guide: [Install a package with ADB Sideload](guides/en-US/adb-sideload.md).
 
 ## FLASH: Transfer
 

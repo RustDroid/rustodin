@@ -9,5 +9,5 @@ Exec=rustodin
 Icon=rustodin
 Terminal=false
 Categories=Utility;TelephonyTools;
-Keywords=samsung;galaxy;firmware;download mode;
+Keywords=samsung;galaxy;firmware;download mode;adb;sideload;
 StartupWMClass=rustodin

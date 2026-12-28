@@ -26,8 +26,9 @@ impl Link {
 
     /// Asks the device to describe itself.
     ///
-    /// Only documented, not confirmed on every generation, so it runs when the
-    /// user asks for it and never automatically.
+    /// The question only reads. Older bootloaders do not know it and stay
+    /// silent, so it has to come before the handshake and the lack of an answer
+    /// says nothing about the device.
     pub fn device_info(&mut self) -> Result<DownloadInfo, ProtocolError> {
         self.transport.write(wire::INFO, HELLO_TIMEOUT)?;
         let reply = self.transport.read(1024, HELLO_TIMEOUT)?;

@@ -139,6 +139,12 @@ what = "One of the images in the package has no contents."
 causes = ["Package built incorrectly", "Damaged file"]
 fixes = ["Download the firmware again"]
 
+["FW-013"]
+name = "Not a package for the recovery"
+what = "The file is not a package that a recovery can install."
+causes = ["It is an Odin firmware, which goes in the slots of the Flash page", "It is a ZIP with the package inside", "The download was not finished"]
+fixes = ["Choose the .zip meant for ADB Sideload or for the recovery", "Download the file again"]
+
 ["FW-MODEL-001"]
 name = "Firmware for another model"
 what = "The firmware was made for a different model than the connected device. Equal commercial names do not guarantee compatibility."
@@ -277,6 +283,12 @@ what = "The connected phone is not a Samsung. Rustodin works only with Samsung G
 causes = ["The connected device is from another manufacturer", "The Samsung device is on another port or uses a charge-only cable"]
 fixes = ["Connect a Samsung Galaxy device", "If it is a Samsung, try another cable or USB port"]
 
+["DEV-008"]
+name = "Protocol not supported yet"
+what = "This device uses version 4 or newer of the Download Mode protocol. According to a public source, it asks for an authentication before a flash, and Rustodin does not have it. Nothing was written."
+causes = ["Recent device, or a recent bootloader"]
+fixes = ["Use Samsung's official tools for this device", "Save the support report and open an issue: the version that the device reported helps the project"]
+
 ["ADB-001"]
 name = "ADB server unavailable"
 what = "Rustodin did not find the ADB server on this computer."
@@ -312,6 +324,24 @@ name = "ADB was not downloaded"
 what = "The download of ADB failed, or the file that arrived is not the expected one. Nothing was installed."
 causes = ["No internet connection", "A proxy, antivirus or firewall blocked or changed the file", "The curl program is not available"]
 fixes = ["Check the connection and try again", "Download Android platform-tools from Google and put its folder in PATH"]
+
+["ADB-007"]
+name = "ADB Sideload is not possible now"
+what = "The device is in a mode that does not receive packages over ADB."
+causes = ["The device is in Download Mode, where ADB does not exist", "USB debugging is off", "The simulator is on"]
+fixes = ["Leave Download Mode: hold Volume Down and the power button until the device restarts", "Turn USB debugging on, or start the recovery with the buttons"]
+
+["ADB-008"]
+name = "The device did not enter the sideload"
+what = "The recovery did not start to receive the package in time. Nothing was installed."
+causes = ["The option was not chosen in the menu of the recovery", "The recovery did not start", "The cable disconnected"]
+fixes = ["Start the recovery, choose Apply update from ADB and try again", "Try another cable or another USB port"]
+
+["ADB-009"]
+name = "The installation failed"
+what = "The recovery refused the package or stopped in the middle of it."
+causes = ["The package is for another device or another version", "The recovery does not accept the signature of the package", "The cable disconnected during the installation"]
+fixes = ["Read the message on the screen of the device and the saved logs", "Do not restart the device before you know what failed", "Start the recovery and send the right package again"]
 
 ["FLASH-001"]
 name = "Flash refused by the device"

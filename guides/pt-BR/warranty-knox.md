@@ -8,6 +8,6 @@ Depois disso, funções que dependem do Knox param de vez, mesmo reinstalando o 
 - O valor de revenda pode cair, porque a mudança é fácil de ver.
 - Aplicativos de banco podem se recusar a abrir.
 
-Firmware oficial não muda o bit. O valor atual aparece na aba **Aparelho** quando o aparelho o informa.
+Firmware oficial não muda o bit. O valor atual aparece na página **Aparelho** quando o aparelho o informa.
 
 Há mais informações na [documentação do Knox](https://docs.samsungknox.com/).

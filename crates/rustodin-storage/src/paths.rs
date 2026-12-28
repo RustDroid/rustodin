@@ -81,6 +81,12 @@ impl Paths {
         self.root.join("device.lock")
     }
 
+    /// The connection on which the last session was opened.
+    #[must_use]
+    pub fn last_session(&self) -> PathBuf {
+        self.root.join("last-session")
+    }
+
     /// Where `adb` goes when the user asks Rustodin to download it.
     #[must_use]
     pub fn platform_tools(&self) -> PathBuf {

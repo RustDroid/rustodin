@@ -67,6 +67,7 @@ catalog! {
         "backup",
         "prepare-computer",
         "test-by-reading",
+        "adb-sideload",
     }
     StockRom {
         "flash-stock-rom",

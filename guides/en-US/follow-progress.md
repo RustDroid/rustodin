@@ -1,11 +1,9 @@
 # Follow the progress
 
-While a flash runs, the window shows what is being written and how long is left. The log on the left keeps every step.
+While a flash runs, the window shows what is being written and how long is left. The log next to it keeps every step.
 
-- **STATUS** shows the current stage.
-- **PROGRESS** shows the percentage of the whole operation.
-- **TIME** shows the elapsed time and an estimate of the rest.
-- The panel shows the partition, the speed and a small graph.
+- The card at the top shows the percentage of the whole operation, the current stage, the elapsed time and an estimate of the rest. It is on every page.
+- The **Flash** page shows the partition, the speed and a small graph.
 
 ## The stages
 

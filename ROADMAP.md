@@ -21,6 +21,7 @@ Nothing else matters as much. Until it is done, flashing stays experimental and 
 | LZ4 streams sent without decompressing | The protocol variant is not well documented. It would be faster on devices that support it |
 | Update check on request | Useful once versions come out regularly. It will never run on its own |
 | Signed Windows program, notarized macOS app | Certificates cost money. The process is in [release.md](docs/development/release.md) |
+| Package in the AUR | Needs a version published for Linux and an account that maintains it |
 | Other languages | Copy `locales/en-US` and `guides/en-US` |
 
 ## Never

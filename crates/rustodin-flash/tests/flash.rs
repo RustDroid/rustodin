@@ -151,3 +151,14 @@ fn old_devices_with_fixed_blocks_work_too() {
     flash(&device, &plan).unwrap();
     assert_eq!(device.violations(), Vec::<String>::new());
 }
+
+#[test]
+fn a_device_that_wants_an_authentication_is_left_alone() {
+    let (_dir, set) = firmware(false);
+    let plan = prepare(&set, &partition_table(), Job::quiet()).unwrap();
+    let device = SimulatedDevice::new(Scenario::Success).authenticated();
+    let error = flash(&device, &plan).unwrap_err();
+    assert_eq!(error.code, ErrorCode::DevProtocol);
+    assert_eq!(error.condition, DeviceCondition::OnlyRead);
+    assert_eq!((device.image_bytes(), device.announced_total()), (0, None));
+}

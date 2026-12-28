@@ -1,18 +1,22 @@
 //! Dialogs. Only the newest one is shown, and none of them starts anything on
 //! its own.
 
-use eframe::egui::{self, Button, Context, Grid, Id, Modal, ScrollArea, TextEdit, Ui};
+use eframe::egui::{self, Context, Grid, Id, Modal, ScrollArea, Ui};
 use rustodin_app::{FlashOptions, OperationReport};
-use rustodin_core::{FirmwareFact, Sanitizer, format};
+use rustodin_core::{ConnectionMode, DeviceFact, FirmwareFact, Sanitizer, format};
 use rustodin_diagnostics::{DeviceCondition, Diagnosis, ErrorCode, Severity};
+use rustodin_firmware::Fit;
 use rustodin_storage::Operation;
 use rustodin_validator::Verdict;
 
-use crate::gui::Rustodin;
+use crate::gui::{Rustodin, result_word};
 use crate::tasks::AdbTask;
-use crate::theme::{Tone, bold};
-use crate::views::{step_look, verdict_banner};
-use crate::widgets::{footer, group, icon, is_dark, mono, notice, row, tinted, toned};
+use crate::theme::{Tone, bold, colors};
+use crate::views::{fit_line, package_facts, step_look, verdict_banner};
+use crate::widgets::{
+    Look, button, button_if, card, cookie, field, footer, icon, mono, notice, row, tick, tinted,
+    toned,
+};
 use crate::worker::Command;
 
 #[derive(Debug, Clone)]
@@ -30,6 +34,11 @@ pub(crate) enum Dialog {
         /// One for each box that must be ticked.
         ticks: [bool; 3],
         typed: String,
+    },
+    /// The one question before a package goes to the recovery.
+    Install {
+        /// Only asked when the file seems to be for another device.
+        checked: bool,
     },
     /// Shown before a custom recovery or vbmeta, until the user hides it.
     CustomImage {
@@ -70,11 +79,11 @@ impl Rustodin {
             _ => false,
         };
         let height = ctx.content_rect().height();
-        let frame = egui::Frame::popup(&ctx.global_style()).inner_margin(16.0);
+        let frame = egui::Frame::window(&ctx.global_style()).inner_margin(24.0);
         let modal = Modal::new(Id::unique("dialog")).frame(frame);
         let response = modal.show(ctx, |ui| {
-            ui.set_width(ctx.content_rect().width().min(580.0) - 60.0);
-            ui.set_max_height(height - 90.0);
+            ui.set_width(ctx.content_rect().width().min(620.0) - 90.0);
+            ui.set_max_height(height - 110.0);
             match &mut dialog {
                 Dialog::Problem(diagnosis) => self.problem_dialog(ui, diagnosis),
                 Dialog::Confirm {
@@ -83,6 +92,7 @@ impl Rustodin {
                     accept,
                 } => self.confirm_dialog(ui, understood, typed, *accept),
                 Dialog::Unrecognized { ticks, typed } => self.unrecognized_dialog(ui, ticks, typed),
+                Dialog::Install { checked } => self.install_dialog(ui, checked),
                 Dialog::CustomImage { hide } => self.custom_image_dialog(ui, hide),
                 Dialog::DownloadAdb => self.download_adb_dialog(ui),
                 Dialog::OfferMenu => self.offer_menu_dialog(ui),
@@ -102,12 +112,13 @@ impl Rustodin {
     }
 
     fn title(ui: &mut Ui, tone: Tone, mark: &str, text: &str) {
-        let ink = tone.ink(is_dark(ui));
-        ui.horizontal_wrapped(|ui| {
-            ui.label(tinted(mark, ink).size(20.0));
-            ui.heading(text);
+        let (back, front) = tone.solid(colors(ui));
+        ui.horizontal(|ui| {
+            cookie(ui, 46.0, mark, back, front);
+            ui.add_space(4.0);
+            ui.add(egui::Label::new(bold(text).size(20.0)).wrap());
         });
-        ui.separator();
+        ui.add_space(6.0);
     }
 
     fn problem_dialog(&mut self, ui: &mut Ui, diagnosis: &Diagnosis) -> Answer {
@@ -193,14 +204,9 @@ impl Rustodin {
             });
         });
         footer(ui, |ui| {
-            let close = ui.button(lang.t("gui.close")).clicked();
-            let guide = ui
-                .button(format!("{} {}", icon::BOOK, lang.t("gui.open_guide")))
-                .clicked();
-            if ui
-                .button(format!("{} {}", icon::COPY, lang.t("gui.problem.copy")))
-                .clicked()
-            {
+            let close = button(ui, Look::Filled, "", lang.t("gui.close")).clicked();
+            let guide = button(ui, Look::Tonal, icon::BOOK, lang.t("gui.open_guide")).clicked();
+            if button(ui, Look::Text, icon::COPY, lang.t("gui.problem.copy")).clicked() {
                 ui.ctx()
                     .copy_text(diagnosis.render(lang, &Sanitizer::new()));
             }
@@ -209,9 +215,7 @@ impl Rustodin {
             }
             let download = diagnosis.code == ErrorCode::AdbMissing
                 && self.adb_downloadable()
-                && ui
-                    .button(format!("{} {}", icon::DOWN, lang.t("gui.adb.download")))
-                    .clicked();
+                && button(ui, Look::Tonal, icon::DOWNLOAD, lang.t("gui.adb.download")).clicked();
             if download {
                 self.offer_adb();
             }
@@ -286,7 +290,7 @@ impl Rustodin {
                     lang.t("gui.unrecognized.reminder"),
                 );
             }
-            if !snapshot.rehearsed {
+            if !snapshot.rehearsed && self.settings.simulator {
                 toned(
                     ui,
                     Tone::Amber,
@@ -315,19 +319,15 @@ impl Rustodin {
                     ui.label(lang.t("gui.confirm.hardware"))
                 });
                 ui.add_space(4.0);
-                ui.checkbox(understood, lang.t("gui.confirm.understood"));
+                tick(ui, understood, lang.t("gui.confirm.understood"));
                 let ask = if model.is_some() {
                     "gui.confirm.type_model"
                 } else {
                     "gui.confirm.type_word"
                 };
                 ui.label(lang.tf(ask, &[("model", &word)]));
-                ui.add(
-                    TextEdit::singleline(typed)
-                        .hint_text(word.clone())
-                        .desired_width(160.0),
-                )
-                .accessible_name(lang.t("gui.confirm.title"));
+                ui.add(field(typed).hint_text(word.clone()).desired_width(180.0))
+                    .accessible_name(lang.t("gui.confirm.title"));
             }
         });
         let named = typed.trim().eq_ignore_ascii_case(&word);
@@ -344,22 +344,16 @@ impl Rustodin {
             && (simulated || (*understood && named && (accept || verdict.allows_flash())));
         footer(ui, |ui| {
             let tone = if simulated { Tone::Violet } else { Tone::Red };
-            let dark = is_dark(ui);
             let text = lang.t(if simulated {
                 "gui.confirm.go_simulated"
             } else {
                 "gui.confirm.go"
             });
-            let go = Button::new(bold(format!("{} {text}", icon::START)).color(tone.ink(dark)))
-                .fill(tone.fill(dark));
-            let go = ui
-                .add_enabled(ready, go)
+            let go = button_if(ui, ready, Look::Solid(tone), icon::START, text)
                 .on_disabled_hover_text(lang.t("gui.confirm.missing"))
                 .clicked();
-            let cancel = ui.button(lang.t("gui.cancel")).clicked();
+            let cancel = button(ui, Look::Text, "", lang.t("gui.cancel")).clicked();
             if go {
-                self.last_report = None;
-                self.progress = None;
                 self.send(Command::Flash(FlashOptions {
                     auto_reboot: self.settings.auto_reboot,
                     confirmed: !simulated,
@@ -417,35 +411,101 @@ impl Rustodin {
                 }
             });
             ui.add_space(4.0);
-            for (tick, key) in ticks.iter_mut().zip([
+            for (on, key) in ticks.iter_mut().zip([
                 "gui.unrecognized.tick_model",
                 "gui.unrecognized.tick_backup",
                 "gui.unrecognized.tick_risk",
             ]) {
-                ui.checkbox(tick, lang.t(key));
+                tick(ui, on, lang.t(key));
             }
             ui.label(lang.tf("gui.unrecognized.type_model", &[("model", firmware)]));
-            ui.add(
-                TextEdit::singleline(typed)
-                    .hint_text(firmware)
-                    .desired_width(160.0),
-            )
-            .accessible_name(lang.t("context.firmware_model"));
+            ui.add(field(typed).hint_text(firmware).desired_width(180.0))
+                .accessible_name(lang.t("context.firmware_model"));
         });
         let ready = self.accept_blocker().is_none()
-            && ticks.iter().all(|tick| *tick)
+            && ticks.iter().all(|on| *on)
             && typed.trim().eq_ignore_ascii_case(firmware);
         footer(ui, |ui| {
-            let ink = Tone::Red.ink(is_dark(ui));
-            let text = bold(lang.t("gui.unrecognized.go_on")).color(ink);
-            let go = ui
-                .add_enabled(ready, Button::new(text))
+            let text = lang.t("gui.unrecognized.go_on");
+            let go = button_if(ui, ready, Look::Solid(Tone::Red), "", text)
                 .on_disabled_hover_text(lang.t("gui.confirm.missing"))
                 .clicked();
-            let cancel = ui.button(lang.t("gui.cancel")).clicked();
+            let cancel = button(ui, Look::Text, "", lang.t("gui.cancel")).clicked();
             if go {
                 // The usual summary still comes, with its own confirmation.
                 self.confirm(true);
+            }
+            if go || cancel {
+                Answer::Close
+            } else {
+                Answer::Stay
+            }
+        })
+    }
+
+    /// Choosing the file and saying yes here is all that the user has to do.
+    fn install_dialog(&mut self, ui: &mut Ui, checked: &mut bool) -> Answer {
+        let lang = self.lang;
+        let snapshot = std::sync::Arc::clone(&self.snapshot);
+        let (Some(package), Some(fit)) = (snapshot.sideload.as_deref(), snapshot.sideload_fit())
+        else {
+            return Answer::Close;
+        };
+        let device = snapshot.device.as_deref();
+        let mode = device.map(|d| d.mode).unwrap_or_default();
+        Self::title(ui, Tone::Blue, icon::SEND, lang.t("gui.sideload.confirm"));
+        let doubtful = fit == Fit::Doubtful;
+        let room = (ui.available_height() - 60.0).max(140.0);
+        ScrollArea::vertical().max_height(room).show(ui, |ui| {
+            Grid::new("install")
+                .num_columns(2)
+                .spacing([12.0, 3.0])
+                .show(ui, |ui| {
+                    let known: Vec<String> = [
+                        device.and_then(|d| d.text(DeviceFact::MarketingName)),
+                        device.and_then(|d| d.text(DeviceFact::Model)),
+                        device.and_then(|d| d.text(DeviceFact::Codename)),
+                    ]
+                    .into_iter()
+                    .flatten()
+                    .map(str::to_owned)
+                    .collect();
+                    let name = if known.is_empty() {
+                        lang.t("gui.strip.unknown_model").to_owned()
+                    } else {
+                        known.join(" · ")
+                    };
+                    row(ui, lang.t("gui.compare.device"), bold(name));
+                    row(ui, lang.t("gui.contents.image"), bold(package.file_name()));
+                });
+            package_facts(ui, lang, package);
+            fit_line(ui, lang, package, fit);
+            ui.add_space(6.0);
+            let next = if mode == ConnectionMode::Sideload {
+                "gui.sideload.confirm_now"
+            } else {
+                "gui.sideload.confirm_restart"
+            };
+            notice(ui, Tone::Blue, icon::INFO, |ui| {
+                ui.label(lang.t(next));
+                ui.label(lang.t("gui.sideload.confirm_risk"));
+            });
+            if doubtful {
+                ui.add_space(4.0);
+                tick(ui, checked, lang.t("gui.sideload.confirm_other"));
+            }
+        });
+        let blocker = snapshot.sideload_blocker();
+        let ready = blocker.is_none() && (*checked || !doubtful);
+        footer(ui, |ui| {
+            let why = blocker.map_or("gui.confirm.missing", |b| b.key());
+            let text = lang.t("gui.sideload.install");
+            let go = button_if(ui, ready, Look::Filled, icon::SEND, text)
+                .on_disabled_hover_text(lang.t(why))
+                .clicked();
+            let cancel = button(ui, Look::Text, "", lang.t("gui.cancel")).clicked();
+            if go {
+                self.send(Command::Sideload);
             }
             if go || cancel {
                 Answer::Close
@@ -471,13 +531,17 @@ impl Rustodin {
             ui.label(format!("• {}", lang.t(key)));
             ui.add_space(3.0);
         }
-        ui.checkbox(hide, lang.t("gui.custom_image.hide"));
+        tick(ui, hide, lang.t("gui.custom_image.hide"));
         footer(ui, |ui| {
-            let go = ui.button(lang.t("gui.custom_image.go_on")).clicked();
-            let cancel = ui.button(lang.t("gui.cancel")).clicked();
-            let guide = ui
-                .button(format!("{} {}", icon::BOOK, lang.t("gui.open_guide")))
-                .clicked();
+            let go = button(
+                ui,
+                Look::Solid(Tone::Amber),
+                "",
+                lang.t("gui.custom_image.go_on"),
+            )
+            .clicked();
+            let cancel = button(ui, Look::Text, "", lang.t("gui.cancel")).clicked();
+            let guide = button(ui, Look::Text, icon::BOOK, lang.t("gui.open_guide")).clicked();
             if go {
                 if *hide {
                     let ctx = ui.ctx().clone();
@@ -530,8 +594,8 @@ impl Rustodin {
         ui.add_space(3.0);
         ui.weak(lang.t("gui.adb.private"));
         footer(ui, |ui| {
-            let go = ui.button(lang.t("gui.adb.accept")).clicked();
-            let cancel = ui.button(lang.t("gui.cancel")).clicked();
+            let go = button(ui, Look::Filled, icon::DOWNLOAD, lang.t("gui.adb.accept")).clicked();
+            let cancel = button(ui, Look::Text, "", lang.t("gui.cancel")).clicked();
             if go {
                 self.adb_download = Some(AdbTask::start(ui.ctx(), release, folder));
                 self.page = crate::gui::Page::Device;
@@ -550,8 +614,8 @@ impl Rustodin {
         ui.label(lang.t("gui.menu.about"));
         ui.weak(lang.t("gui.menu.undo"));
         footer(ui, |ui| {
-            let add = ui.button(lang.t("gui.menu.add")).clicked();
-            let not_now = ui.button(lang.t("gui.menu.not_now")).clicked();
+            let add = button(ui, Look::Filled, "", lang.t("gui.menu.add")).clicked();
+            let not_now = button(ui, Look::Text, "", lang.t("gui.menu.not_now")).clicked();
             if add {
                 self.change_menu(true);
             }
@@ -567,10 +631,11 @@ impl Rustodin {
 
     fn finished_dialog(&mut self, ui: &mut Ui, report: &OperationReport) -> Answer {
         let lang = self.lang;
-        let (tone, mark, word) = if report.success {
-            (Tone::Green, icon::OK, "PASS")
-        } else {
-            (Tone::Red, icon::FAIL, "FAIL")
+        let word = result_word(report);
+        let (tone, mark) = match (report.success, report.confirmed) {
+            (true, true) => (Tone::Green, icon::OK),
+            (true, false) => (Tone::Amber, icon::PHONE),
+            (false, _) => (Tone::Red, icon::FAIL),
         };
         Self::title(
             ui,
@@ -585,6 +650,11 @@ impl Rustodin {
                 Operation::SimulatedFlash => ui.label(lang.t("gui.finished.simulated")),
                 Operation::Flash if report.success => ui.label(lang.t("gui.finished.flash")),
                 Operation::Flash => ui.label(""),
+                Operation::Sideload if !report.success => ui.label(""),
+                Operation::Sideload if report.confirmed => {
+                    ui.label(lang.t("gui.finished.sideload"))
+                }
+                Operation::Sideload => ui.label(lang.t("gui.finished.sideload_sent")),
             };
             Grid::new("finished")
                 .num_columns(2)
@@ -610,7 +680,7 @@ impl Rustodin {
             for step in &report.steps {
                 let (tone, mark) = step_look(step.outcome);
                 ui.horizontal_top(|ui| {
-                    ui.label(tinted(mark, tone.ink(is_dark(ui))));
+                    ui.label(tinted(mark, tone.ink(colors(ui))));
                     ui.vertical(|ui| ui.label(step.text(lang)));
                 });
             }
@@ -625,10 +695,16 @@ impl Rustodin {
             }
         });
         footer(ui, |ui| {
-            let close = ui.button(lang.t("gui.close")).clicked();
+            let close = button(ui, Look::Filled, "", lang.t("gui.close")).clicked();
             let mut details = false;
+            if let Some(folder) = &report.logs {
+                let text = lang.t("gui.sideload.open_logs");
+                if button(ui, Look::Tonal, icon::FOLDER, text).clicked() {
+                    self.open_folder(folder);
+                }
+            }
             if let Some(problem) = &report.problem {
-                details = ui.button(lang.t("gui.finished.problem")).clicked();
+                details = button(ui, Look::Tonal, "", lang.t("gui.finished.problem")).clicked();
                 if details {
                     self.dialogs.push(Dialog::Problem(problem.clone()));
                 }
@@ -646,17 +722,15 @@ impl Rustodin {
         Self::title(ui, Tone::Blue, icon::SAVE, lang.t("gui.report.title"));
         ui.label(lang.t("gui.report.about"));
         let room = (ui.available_height() - 60.0).max(140.0);
-        group(ui, "", |ui| {
+        let fill = colors(ui).field();
+        card(ui, fill, |ui| {
             ScrollArea::both()
                 .max_height(room)
                 .show(ui, |ui| ui.label(mono(text)));
         });
         footer(ui, |ui| {
-            let close = ui.button(lang.t("gui.close")).clicked();
-            if ui
-                .button(format!("{} {}", icon::COPY, lang.t("gui.copy")))
-                .clicked()
-            {
+            let close = button(ui, Look::Filled, "", lang.t("gui.close")).clicked();
+            if button(ui, Look::Tonal, icon::COPY, lang.t("gui.copy")).clicked() {
                 ui.ctx().copy_text(text.to_owned());
             }
             if close { Answer::Close } else { Answer::Stay }
@@ -674,11 +748,11 @@ impl Rustodin {
             ui.label(lang.t(key));
             ui.add_space(3.0);
         }
-        ui.checkbox(understood, lang.t("gui.hardware.understood"));
+        tick(ui, understood, lang.t("gui.hardware.understood"));
         footer(ui, |ui| {
-            let allow = Button::new(lang.t("gui.hardware.allow"));
-            let allow = ui.add_enabled(*understood, allow).clicked();
-            let cancel = ui.button(lang.t("gui.cancel")).clicked();
+            let text = lang.t("gui.hardware.allow");
+            let allow = button_if(ui, *understood, Look::Solid(Tone::Red), "", text).clicked();
+            let cancel = button(ui, Look::Text, "", lang.t("gui.cancel")).clicked();
             if allow {
                 let ctx = ui.ctx().clone();
                 self.change_settings(&ctx, |s| s.hardware_flash = true);
@@ -696,8 +770,14 @@ impl Rustodin {
         Self::title(ui, Tone::Amber, icon::TRASH, lang.t("gui.history.clear"));
         ui.label(lang.t("gui.history.clear_question"));
         footer(ui, |ui| {
-            let clear = ui.button(lang.t("gui.history.clear")).clicked();
-            let cancel = ui.button(lang.t("gui.cancel")).clicked();
+            let clear = button(
+                ui,
+                Look::Solid(Tone::Red),
+                icon::TRASH,
+                lang.t("gui.history.clear"),
+            )
+            .clicked();
+            let cancel = button(ui, Look::Text, "", lang.t("gui.cancel")).clicked();
             if clear {
                 self.send(Command::ClearHistory);
             }
@@ -719,7 +799,7 @@ impl Rustodin {
         );
         ui.label(lang.t("gui.cannot_close.text"));
         footer(ui, |ui: &mut egui::Ui| {
-            if ui.button(lang.t("gui.close")).clicked() {
+            if button(ui, Look::Filled, "", lang.t("gui.close")).clicked() {
                 Answer::Close
             } else {
                 Answer::Stay

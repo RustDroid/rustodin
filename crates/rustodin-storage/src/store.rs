@@ -1,6 +1,7 @@
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use rustodin_diagnostics::{Coded, ErrorCode};
 use serde::Serialize;
@@ -141,6 +142,32 @@ impl Storage {
             Err(TryLockError::WouldBlock) => None,
             Ok(()) | Err(TryLockError::Error(_)) => Some(DeviceLock { _file: Some(file) }),
         }
+    }
+
+    /// Remembers that a session was opened with the device at `location`.
+    ///
+    /// A device takes one session for each visit to Download Mode. Another
+    /// Rustodin process has to know that before it says anything to it.
+    pub fn mark_session(&self, location: &str) {
+        let _ = fs::create_dir_all(&self.paths.root);
+        // Without the mark, the worst case is a question with no answer.
+        let _ = fs::write(self.paths.last_session(), location);
+    }
+
+    /// Whether [`Self::mark_session`] was called for the device at `location`.
+    #[must_use]
+    pub fn had_session(&self, location: &str) -> bool {
+        const FORGOTTEN: Duration = Duration::from_secs(12 * 60 * 60);
+        let path = self.paths.last_session();
+        let recent = fs::metadata(&path)
+            .and_then(|data| data.modified())
+            .is_ok_and(|at| at.elapsed().is_ok_and(|age| age < FORGOTTEN));
+        recent && fs::read_to_string(path).is_ok_and(|marked| marked == location)
+    }
+
+    /// The device left Download Mode, so its next visit starts from zero.
+    pub fn forget_session(&self) {
+        let _ = fs::remove_file(self.paths.last_session());
     }
 
     /// Session logs, most recent first.

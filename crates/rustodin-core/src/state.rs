@@ -18,6 +18,8 @@ pub enum AppState {
     Validating,
     Ready,
     Simulating,
+    /// The user or the device has to do something before anything is written.
+    Waiting,
     Preparing,
     Flashing,
     Verifying,
@@ -29,11 +31,11 @@ pub enum AppState {
 
 use AppState::{
     Completed, Connected, Disconnected, Failed, Flashing, Identifying, LoadingFirmware, Preparing,
-    Ready, RecoveryRequired, Simulating, Validating, Verifying,
+    Ready, RecoveryRequired, Simulating, Validating, Verifying, Waiting,
 };
 
 impl AppState {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Disconnected,
         Connected,
         Identifying,
@@ -41,6 +43,7 @@ impl AppState {
         Validating,
         Ready,
         Simulating,
+        Waiting,
         Preparing,
         Flashing,
         Verifying,
@@ -60,12 +63,14 @@ impl AppState {
                 LoadingFirmware,
                 Validating,
                 Simulating,
+                Waiting,
             ],
             Identifying => &[Connected, Disconnected, Validating, Failed],
             LoadingFirmware => &[Validating, Connected, Disconnected, Failed],
             Validating => &[Ready, Connected, Disconnected, Failed],
             Ready => &[
                 Simulating,
+                Waiting,
                 Preparing,
                 LoadingFirmware,
                 Validating,
@@ -75,6 +80,7 @@ impl AppState {
             ],
             Simulating => &[Ready, Connected, Disconnected, Failed],
             // Nothing has been written yet, so leaving is still harmless.
+            Waiting => &[Preparing, Failed, Connected, Disconnected],
             Preparing => &[Flashing, Failed, Disconnected],
             // From here on, stopping early always means recovery is needed.
             Flashing => &[Verifying, RecoveryRequired],
@@ -85,6 +91,7 @@ impl AppState {
                 Identifying,
                 LoadingFirmware,
                 Validating,
+                Waiting,
             ],
             Failed => &[
                 Connected,
@@ -92,6 +99,7 @@ impl AppState {
                 Identifying,
                 LoadingFirmware,
                 Validating,
+                Waiting,
             ],
             RecoveryRequired => &[Connected, Disconnected],
         }
@@ -115,7 +123,7 @@ impl AppState {
         self.is_critical()
             || matches!(
                 self,
-                Identifying | LoadingFirmware | Validating | Simulating
+                Identifying | LoadingFirmware | Validating | Simulating | Waiting
             )
     }
 
@@ -129,6 +137,7 @@ impl AppState {
             Validating => "state.validating",
             Ready => "state.ready",
             Simulating => "state.simulating",
+            Waiting => "state.waiting",
             Preparing => "state.preparing",
             Flashing => "state.flashing",
             Verifying => "state.verifying",
@@ -232,11 +241,12 @@ mod tests {
     }
 
     #[test]
-    fn flashing_is_reachable_only_through_ready_and_preparing() {
+    fn flashing_is_reachable_only_through_preparing() {
         for state in AppState::ALL {
+            // From the analysis, or from the wait for a sideload.
             assert_eq!(
                 state.can_become(Preparing),
-                state == Ready,
+                matches!(state, Ready | Waiting),
                 "{state:?} -> Preparing"
             );
             assert_eq!(

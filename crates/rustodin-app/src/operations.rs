@@ -59,6 +59,8 @@ impl App {
             bytes,
             elapsed: start.elapsed(),
             problem: result.err(),
+            confirmed: true,
+            logs: None,
         };
         self.rehearsed = success;
         if let Some(diagnosis) = &report.problem {
@@ -97,6 +99,7 @@ impl App {
             })?;
             self.reevaluate();
             steps.push(StepReport::new("step.connection", Passed));
+            self.ensure_known_protocol()?;
         } else {
             steps.push(StepReport::new("step.no_device", NeedsHardware));
         }
@@ -163,6 +166,15 @@ impl App {
     fn prepare_plan(&mut self, pit: &rustodin_pit::Pit) -> Result<FlashPlan, Diagnosis> {
         let set = Arc::clone(&self.firmware);
         self.reading(None, |job| prepare(&set, pit, job))
+    }
+
+    /// Stops here with a device that no public source explains how to flash.
+    fn ensure_known_protocol(&self) -> Result<(), Diagnosis> {
+        self.session.as_ref().map_or(Ok(()), |session| {
+            session.ensure_known().map_err(|e| {
+                Diagnosis::of(&e, Stage::Preparation).on_device(DeviceCondition::OnlyRead)
+            })
+        })
     }
 
     /// Whether Start may be pressed, or the reason it may not.
@@ -268,6 +280,8 @@ impl App {
             bytes: summary.as_ref().map_or(0, |s| s.bytes),
             elapsed: start.elapsed(),
             problem: problem.clone(),
+            confirmed: true,
+            logs: None,
         };
         if let Some(diagnosis) = problem {
             self.problem(diagnosis);
@@ -278,7 +292,7 @@ impl App {
     }
 
     /// Not being able to do this is a reason to warn, not to refuse the flash.
-    fn stay_awake(&self) -> Option<keepawake::KeepAwake> {
+    pub(crate) fn stay_awake(&self) -> Option<keepawake::KeepAwake> {
         match awake::hold(self.settings.lang().t("log.awake_reason")) {
             Ok(awake) => {
                 self.log.write(self.info(Module::App, "log.awake"));
@@ -299,6 +313,7 @@ impl App {
         options: FlashOptions,
     ) -> Result<rustodin_flash::Summary, Box<Diagnosis>> {
         self.ensure_pit().map_err(Box::new)?;
+        self.ensure_known_protocol().map_err(Box::new)?;
         self.reevaluate();
         let verdict = self
             .report
@@ -425,12 +440,16 @@ impl App {
     }
 
     /// Logs, records and announces a finished operation.
-    fn finish(&mut self, report: &OperationReport) {
-        let (level, key) = if report.success {
-            (Level::Success, "log.pass")
-        } else {
-            (Level::Critical, "log.fail")
+    pub(crate) fn finish(&mut self, report: &OperationReport) {
+        let (level, key) = match (report.success, report.confirmed) {
+            (true, true) => (Level::Success, "log.pass"),
+            (true, false) => (Level::Warning, "log.unconfirmed"),
+            (false, _) => (Level::Critical, "log.fail"),
         };
+        let package = self
+            .sideload
+            .clone()
+            .filter(|_| report.operation == Operation::Sideload);
         let lang = self.settings.lang();
         self.log.write(
             RecordBuilder::new(level, Module::Flash, key)
@@ -441,26 +460,32 @@ impl App {
         let entry = HistoryEntry {
             at: Local::now(),
             operation: report.operation,
-            result: if report.success {
-                OperationResult::Success
-            } else {
-                OperationResult::Failure
+            result: match (report.success, report.confirmed) {
+                (true, true) => OperationResult::Success,
+                (true, false) => OperationResult::Unconfirmed,
+                (false, _) => OperationResult::Failure,
             },
             model: self
                 .device
                 .as_ref()
                 .and_then(|d| d.model())
                 .map(|m| m.as_str().to_owned()),
-            firmware: self
-                .firmware
-                .versions()
-                .next()
-                .map(|(_, v)| v.value.raw.clone()),
-            files: self
-                .firmware
-                .packages()
-                .map(|(s, p)| (s.to_string(), p.file_name()))
-                .collect(),
+            firmware: match &package {
+                Some(package) => package.build.clone(),
+                None => self
+                    .firmware
+                    .versions()
+                    .next()
+                    .map(|(_, v)| v.value.raw.clone()),
+            },
+            files: match &package {
+                Some(package) => vec![("ZIP".to_owned(), package.file_name())],
+                None => self
+                    .firmware
+                    .packages()
+                    .map(|(s, p)| (s.to_string(), p.file_name()))
+                    .collect(),
+            },
             bytes: report.bytes,
             seconds: report.elapsed.as_secs(),
             code: report.problem.as_ref().map(|p| p.code),
@@ -469,7 +494,11 @@ impl App {
         if let Err(error) = self.storage.record(&entry) {
             self.problem(Diagnosis::of(&error, Stage::Finish));
         }
-        if report.success && report.operation != Operation::DryRun && self.settings.reset_after {
+        let flashed = matches!(
+            report.operation,
+            Operation::Flash | Operation::SimulatedFlash
+        );
+        if report.success && flashed && self.settings.reset_after {
             self.firmware = Arc::default();
             self.report = None;
         }

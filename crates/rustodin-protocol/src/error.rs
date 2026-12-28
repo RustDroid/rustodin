@@ -58,6 +58,8 @@ pub enum ProtocolError {
     Source(String),
     #[error("the image is empty")]
     EmptyImage,
+    #[error("version {0} of the protocol asks for an authentication that is not implemented")]
+    Authentication(u32),
     #[error("writing to this device was not authorized")]
     WritesLocked,
 }

@@ -1,8 +1,8 @@
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use rustodin_adb::{Client, RebootTarget};
 use rustodin_core::{
@@ -12,10 +12,10 @@ use rustodin_core::{
 use rustodin_diagnostics::{
     Coded, DeviceCondition, Diagnosis, ErrorCode, Severity, Stage, SupportReport,
 };
-use rustodin_firmware::{FirmwareSet, Integrity};
+use rustodin_firmware::{FirmwareSet, Integrity, OtaPackage};
 use rustodin_logging::{Level, LogHub, Module, RecordBuilder};
 use rustodin_pit::Pit;
-use rustodin_protocol::{Direction, Link, Session, TraceEvent, Traced, Transport};
+use rustodin_protocol::{Direction, DownloadInfo, Link, Session, TraceEvent, Traced, Transport};
 use rustodin_simulator::{Scenario, SimulatedDevice};
 use rustodin_storage::{DeviceLock, Library, Paths, Settings, Storage};
 use rustodin_usb::Stability;
@@ -40,21 +40,23 @@ pub struct App {
     pub(crate) identity: DeviceIdentity,
     pub(crate) session: Option<Session>,
     /// Keeps other Rustodin processes away while a physical device is in use.
-    device_lock: Option<DeviceLock>,
+    pub(crate) device_lock: Option<DeviceLock>,
     pub(crate) device_pit: Option<Arc<Pit>>,
     pub(crate) device_pit_raw: Option<Arc<Vec<u8>>>,
     pub(crate) simulator: Option<(Scenario, SimulatedDevice)>,
     pub(crate) rehearsed: bool,
     pub(crate) cancel: Arc<AtomicBool>,
-    presence: Presence,
+    pub(crate) presence: Presence,
     /// The last device identified over ADB, kept for the restart into
-    /// Download Mode, where the model is usually not reported.
+    /// Download Mode, where the model is not always reported.
     remembered: Option<DeviceProfile>,
-    expecting_restart: bool,
+    pub(crate) expecting_restart: bool,
     other_brand: Option<String>,
     /// The running flash was started in spite of an unrecognized firmware.
     pub(crate) accepting: bool,
-    adb: Client,
+    pub(crate) sideload: Option<Arc<OtaPackage>>,
+    pub(crate) last_install_logs: Option<PathBuf>,
+    pub(crate) adb: Client,
     stability: Stability,
     last_problem: Option<Arc<Diagnosis>>,
     sink: Sink,
@@ -117,6 +119,8 @@ impl App {
             expecting_restart: false,
             other_brand: None,
             accepting: false,
+            sideload: None,
+            last_install_logs: None,
             adb: Client::default(),
             stability: Stability::default(),
             last_problem: None,
@@ -213,6 +217,8 @@ impl App {
             unstable_usb: stability.is_unstable(Instant::now()),
             rehearsed: self.rehearsed,
             other_brand: self.other_brand.clone(),
+            sideload: self.sideload.clone(),
+            install_logs: self.last_install_logs.clone(),
         }
     }
 
@@ -325,6 +331,9 @@ impl App {
         let had_device = self.presence != Presence::Nothing;
         self.presence = presence.clone();
         self.close_session();
+        if !matches!(presence, Presence::Download(_)) {
+            self.storage.forget_session();
+        }
         self.rehearsed = false;
         if presence == Presence::Nothing {
             if had_device && !self.expecting_restart {
@@ -402,35 +411,123 @@ impl App {
                         for (fact, value) in full.facts {
                             profile.set(fact, value.value, value.source, value.confidence);
                         }
+                        // A recovery says less than Android did a moment ago.
+                        let same = self.remembered.as_ref().is_some_and(|known| {
+                            known.text(DeviceFact::Serial) == Some(adb.serial.as_str())
+                        });
+                        if same {
+                            self.carry_over(&mut profile);
+                        }
                         self.remembered = Some(profile.clone());
                     }
                     Err(error) => self.problem(Diagnosis::of(&error, Stage::Identification)),
                 }
             }
-            Presence::Download(_) => {
-                if let Some(known) = &self.remembered {
-                    // Battery and similar readings are old by now.
-                    for (fact, value) in &known.facts {
-                        if !matches!(
-                            fact,
-                            DeviceFact::BatteryLevel
-                                | DeviceFact::BatteryTemperature
-                                | DeviceFact::UsbSpeed
-                        ) {
-                            profile.set(
-                                *fact,
-                                value.value.clone(),
-                                value.source,
-                                Confidence::Medium,
-                            );
-                        }
-                    }
+            Presence::Download(usb) => {
+                if self.carry_over(&mut profile) {
                     self.identity = DeviceIdentity::CarriedOver;
+                }
+                // After a session the device waits for something else.
+                let fresh = !self.storage.had_session(&usb.location());
+                if self.settings.ask_download_mode && fresh {
+                    self.greet(&mut profile);
                 }
             }
             _ => {}
         }
         self.set_device(profile);
+    }
+
+    /// Fills in what the device said before it restarted.
+    fn carry_over(&self, profile: &mut DeviceProfile) -> bool {
+        let Some(known) = &self.remembered else {
+            return false;
+        };
+        for (fact, value) in &known.facts {
+            // Battery and similar readings are old by now.
+            let old = matches!(
+                fact,
+                DeviceFact::BatteryLevel | DeviceFact::BatteryTemperature | DeviceFact::UsbSpeed
+            );
+            if !old && !profile.facts.contains_key(fact) {
+                let text = value.value.clone();
+                profile.set(*fact, text, value.source, Confidence::Medium);
+            }
+        }
+        true
+    }
+
+    /// Asks a device that just entered Download Mode for its model.
+    ///
+    /// It is one question that only reads, sent before the handshake, as other
+    /// tools do on every connection. Without an answer the device stays
+    /// unidentified, which is not an error.
+    fn greet(&mut self, profile: &mut DeviceProfile) {
+        // The system may still be giving access to a device that just appeared.
+        let mut transport = self.traced();
+        for _ in 0..3 {
+            if transport.is_ok() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(400));
+            transport = self.traced();
+        }
+        let answer = transport.and_then(ask);
+        self.device_lock = None;
+        match answer {
+            Ok(info) => self.learn(profile, &info),
+            Err(diagnosis) => self.log.write(
+                RecordBuilder::new(Level::Warning, Module::Protocol, "log.no_download_info")
+                    .stage(Stage::Identification)
+                    .code(diagnosis.code)
+                    .details(diagnosis.original),
+            ),
+        }
+    }
+
+    /// Adds what a device in Download Mode said about itself.
+    fn learn(&mut self, profile: &mut DeviceProfile, info: &DownloadInfo) {
+        for key in DownloadInfo::PERSONAL {
+            if let Some(value) = info.get(key) {
+                self.log.hide(value);
+            }
+        }
+        let model = info.get("MODEL").and_then(ModelNumber::parse);
+        if let Some(model) = &model {
+            if profile.model().is_some_and(|known| known != *model) {
+                // What was carried over belongs to another device.
+                profile.facts.retain(|_, value| value.source == Source::Usb);
+                self.remembered = None;
+            }
+            self.identity = DeviceIdentity::Reported;
+        }
+        let facts = [
+            (
+                DeviceFact::Model,
+                model
+                    .as_ref()
+                    .map(ModelNumber::as_str)
+                    .or(info.get("MODEL")),
+            ),
+            (DeviceFact::Bootloader, info.get("VER")),
+            (DeviceFact::Csc, info.get("SALES")),
+        ];
+        for (fact, value) in facts {
+            if let Some(value) = value {
+                profile.facts.remove(&fact);
+                profile.set(fact, value, Source::DownloadMode, Confidence::High);
+            }
+        }
+        if let Some(version) = profile.bootloader() {
+            let revision = version.bootloader.to_string();
+            profile.facts.remove(&DeviceFact::BootloaderRevision);
+            profile.set(
+                DeviceFact::BootloaderRevision,
+                revision,
+                Source::VersionString,
+                Confidence::Medium,
+            );
+        }
     }
 
     fn set_device(&mut self, mut profile: DeviceProfile) {
@@ -449,22 +546,34 @@ impl App {
         self.settle();
     }
 
-    /// Records the model the user typed. It never replaces a reported one.
+    /// Records the model or the codename the user typed. It never replaces a
+    /// reported one.
     pub fn set_manual_model(&mut self, text: &str) -> bool {
-        let Some(model) = ModelNumber::parse(text) else {
-            return false;
+        let named: Vec<_> = catalog::by_codename(text).collect();
+        let model = match named.as_slice() {
+            [] => ModelNumber::parse(text),
+            [only] => ModelNumber::parse(only.number),
+            // The codename of several models does not tell which one it is.
+            _ => None,
         };
+        if model.is_none() && named.is_empty() {
+            return false;
+        }
         let mut profile = self.device.as_deref().cloned().unwrap_or_default();
         if profile.model().is_some() && self.identity == DeviceIdentity::Reported {
             return false;
         }
         profile.facts.remove(&DeviceFact::Model);
-        profile.set(
-            DeviceFact::Model,
-            model.as_str(),
-            Source::VersionString,
-            Confidence::Low,
-        );
+        // Names that came from an earlier answer go too, but not the ones the
+        // device gave.
+        profile
+            .facts
+            .retain(|_, value| !matches!(value.source, Source::VersionString | Source::Catalog));
+        let (fact, value) = match &model {
+            Some(model) => (DeviceFact::Model, model.as_str().to_owned()),
+            None => (DeviceFact::Codename, text.trim().to_ascii_lowercase()),
+        };
+        profile.set(fact, value, Source::VersionString, Confidence::Low);
         self.identity = DeviceIdentity::Manual;
         self.set_device(profile);
         true
@@ -605,8 +714,8 @@ impl App {
         )))
     }
 
-    /// Asks a device in Download Mode to describe itself. Runs only when the
-    /// user requests it and before a session is open.
+    /// Asks a device in Download Mode to describe itself, before a session is
+    /// open. The user asks for this when the automatic question had no answer.
     pub fn query_download_info(&mut self) {
         if self.session.is_some() {
             self.problem(Diagnosis::new(
@@ -616,46 +725,14 @@ impl App {
             ));
             return;
         }
-        let answer = self.traced().and_then(|transport| {
-            Link::new(transport).device_info().map_err(|e| {
-                Diagnosis::of(&e, Stage::Identification).on_device(DeviceCondition::OnlyRead)
-            })
-        });
+        let answer = self.traced().and_then(ask);
         self.device_lock = None;
         let info = match answer {
             Ok(info) => info,
             Err(diagnosis) => return self.problem(diagnosis),
         };
-        for key in rustodin_protocol::DownloadInfo::PERSONAL {
-            if let Some(value) = info.get(key) {
-                self.log.hide(value);
-            }
-        }
         let mut profile = self.device.as_deref().cloned().unwrap_or_default();
-        let facts = [
-            ("MODEL", DeviceFact::Model),
-            ("VER", DeviceFact::Bootloader),
-            ("SALES", DeviceFact::Csc),
-        ];
-        for (key, fact) in facts {
-            if let Some(value) = info.get(key) {
-                profile.facts.remove(&fact);
-                profile.set(fact, value, Source::DownloadMode, Confidence::High);
-            }
-        }
-        if let Some(version) = profile.bootloader() {
-            let revision = version.bootloader.to_string();
-            profile.facts.remove(&DeviceFact::BootloaderRevision);
-            profile.set(
-                DeviceFact::BootloaderRevision,
-                revision,
-                Source::VersionString,
-                Confidence::Medium,
-            );
-        }
-        if info.get("MODEL").is_some() {
-            self.identity = DeviceIdentity::Reported;
-        }
+        self.learn(&mut profile, &info);
         self.set_device(profile);
     }
 
@@ -697,9 +774,13 @@ impl App {
                     self.info(Module::Protocol, "log.connecting")
                         .stage(Stage::Connection),
                 );
-                Link::new(self.traced()?)
-                    .begin()
-                    .map_err(at(Stage::Connection))?
+                let link = Link::new(self.traced()?);
+                if let Presence::Download(usb) = &self.presence
+                    && self.simulator.is_none()
+                {
+                    self.storage.mark_session(&usb.location());
+                }
+                link.begin().map_err(at(Stage::Connection))?
             }
         };
         let capabilities = session.capabilities();
@@ -824,6 +905,12 @@ impl App {
     }
 }
 
+fn ask(transport: Box<dyn Transport>) -> Result<DownloadInfo, Diagnosis> {
+    Link::new(transport)
+        .device_info()
+        .map_err(|e| Diagnosis::of(&e, Stage::Identification).on_device(DeviceCondition::OnlyRead))
+}
+
 /// Completes the commercial name and the codename from the built-in list. What
 /// the device says about itself is never replaced.
 fn name_from_catalog(profile: &mut DeviceProfile) {
@@ -838,7 +925,17 @@ fn name_from_catalog(profile: &mut DeviceProfile) {
         }
     }
     let known = profile.model().and_then(|m| catalog::find(m.as_str()));
-    let Some(known) = known else { return };
+    let Some(known) = known else {
+        // A recovery often knows the codename and not the model.
+        let name = profile
+            .text(DeviceFact::Codename)
+            .and_then(catalog::name_of_codename);
+        if let (Some(name), None) = (name, profile.get(DeviceFact::MarketingName)) {
+            let fact = DeviceFact::MarketingName;
+            profile.set(fact, name, Source::Catalog, Confidence::Medium);
+        }
+        return;
+    };
     for (fact, value) in named.into_iter().zip([known.name, known.codename]) {
         if profile.get(fact).is_none() {
             profile.set(fact, value, Source::Catalog, Confidence::Medium);

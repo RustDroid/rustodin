@@ -1,5 +1,5 @@
-# Lets the user at the computer open Samsung devices in Download Mode without
-# administrator rights. Everything else about the device stays as it is.
+# Lets the user at the computer open Samsung devices, in Download Mode and with
+# ADB, without administrator rights. The rest of the device stays as it is.
 #
 # Install:
 #   sudo cp 60-rustodin.rules /etc/udev/rules.d/
@@ -10,6 +10,10 @@
 # forgets what the rules said before. So they apply to every event but "remove".
 
 ACTION!="remove", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="04e8", ATTR{idProduct}=="6601|685d|68c3", TAG+="uaccess"
+
+# ADB in Android and in the recovery, where the package goes in a sideload. Many
+# custom recoveries use the numbers of Google instead of those of Samsung.
+ACTION!="remove", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{ID_USB_INTERFACES}=="*:ff4201:*", ATTR{idVendor}=="04e8|18d1", TAG+="uaccess"
 
 # ModemManager would send commands of its own to the device.
 ACTION!="remove", SUBSYSTEM=="usb", ATTR{idVendor}=="04e8", ATTR{idProduct}=="6601|685d|68c3", ENV{ID_MM_DEVICE_IGNORE}="1"

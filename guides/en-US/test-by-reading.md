@@ -23,7 +23,7 @@ This test shows whether Rustodin can talk to your device. Every step only reads:
 
 1. Press **Restart > Download Mode**. You can also [enter with the buttons](download-mode.md).
 2. If a warning screen appears, press Volume Up to continue.
-3. On the **Device** page, press **Ask Download Mode**. Do this before the next step. Some devices do not answer.
+3. Open the **Device** page. Rustodin asks the device for its model once, by itself, so the model should appear there. Some devices do not answer. In that case, press **Ask Download Mode** before the next step.
 4. In the **PIT** tab, press **Read from the device**. The list should have names such as BOOT and RECOVERY.
 5. To leave, hold Volume Down and Power for more than seven seconds.
 

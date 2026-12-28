@@ -12,6 +12,42 @@ pub enum Theme {
     Dark,
 }
 
+/// The color the whole palette of the interface is made from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Accent {
+    #[default]
+    Blue,
+    Violet,
+    Pink,
+    Orange,
+    Green,
+    Teal,
+}
+
+impl Accent {
+    pub const ALL: [Self; 6] = [
+        Self::Blue,
+        Self::Violet,
+        Self::Pink,
+        Self::Orange,
+        Self::Green,
+        Self::Teal,
+    ];
+
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Blue => "accent.blue",
+            Self::Violet => "accent.violet",
+            Self::Pink => "accent.pink",
+            Self::Orange => "accent.orange",
+            Self::Green => "accent.green",
+            Self::Teal => "accent.teal",
+        }
+    }
+}
+
 /// User preferences. Unknown fields are ignored and missing ones take their
 /// default, so files from other versions keep working.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -41,6 +77,15 @@ pub struct Settings {
     pub hide_image_warning: bool,
     /// The offer to add an entry to the applications menu was answered.
     pub menu_offered: bool,
+    /// Asks a device for its model as soon as it enters Download Mode.
+    pub ask_download_mode: bool,
+    /// Keeps the logs of the recovery after a sideload.
+    pub install_logs: bool,
+    /// Shows the simulator and the rehearsal of a flash.
+    pub simulator: bool,
+    /// The welcome and the tutorial were seen.
+    pub welcomed: bool,
+    pub accent: Accent,
 }
 
 impl Default for Settings {
@@ -59,6 +104,11 @@ impl Default for Settings {
             hardware_flash: false,
             hide_image_warning: false,
             menu_offered: false,
+            ask_download_mode: true,
+            install_logs: true,
+            simulator: false,
+            welcomed: false,
+            accent: Accent::default(),
         }
     }
 }

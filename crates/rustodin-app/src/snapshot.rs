@@ -4,7 +4,7 @@ use rustodin_core::{
     AppState, ConnectionMode, DeviceProfile, FirmwareFact, FirmwareKind, Slot, Sourced,
 };
 use rustodin_diagnostics::{Diagnosis, ErrorCode};
-use rustodin_firmware::{FirmwareSet, Integrity, Package};
+use rustodin_firmware::{FirmwareSet, Integrity, OtaPackage, Package};
 use rustodin_pit::Pit;
 use rustodin_simulator::Scenario;
 use rustodin_validator::{DeviceIdentity, Report, Verdict};
@@ -32,6 +32,10 @@ pub struct Snapshot {
     pub other_brand: Option<String>,
     /// Whether the last dry run covered exactly the current selection.
     pub rehearsed: bool,
+    /// Package chosen for a sideload.
+    pub sideload: Option<Arc<OtaPackage>>,
+    /// Folder of the installation logs copied last.
+    pub install_logs: Option<PathBuf>,
 }
 
 /// What one of the five rows of the main window shows.

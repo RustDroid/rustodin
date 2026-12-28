@@ -1,4 +1,5 @@
-//! The entry in the applications menu, for people who use the AppImage.
+//! What the desktop does for Rustodin: showing a folder, and the entry in the
+//! applications menu for people who use the AppImage.
 //!
 //! On Wayland a window cannot bring its own icon: the desktop takes it from the
 //! menu entry with the name of the program. The packages install one. An
@@ -9,6 +10,21 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use rustodin_storage::Paths;
+
+/// Opens a folder in the file manager.
+pub(crate) fn open_folder(folder: &Path) -> io::Result<()> {
+    let program = if cfg!(windows) {
+        "explorer"
+    } else if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    let mut child = std::process::Command::new(program).arg(folder).spawn()?;
+    // Somebody has to wait for it, or it stays in the list of processes.
+    std::thread::spawn(move || child.wait());
+    Ok(())
+}
 
 const FILE: &str = "applications/rustodin.desktop";
 const TEMPLATE: &str = include_str!("../../../packaging/linux/rustodin.desktop");

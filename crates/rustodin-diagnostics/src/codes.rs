@@ -108,6 +108,7 @@ catalog! {
     FwMixed = "FW-010", Error, AfterFix, "check-compatibility";
     FwNoChecksum = "FW-011", Warning, Safe, "firmware-files";
     FwEmpty = "FW-012", Error, AfterFix, "firmware-files";
+    FwNotPackage = "FW-013", Error, AfterFix, "adb-sideload";
     FwModel = "FW-MODEL-001", Critical, Never, "model-mismatch";
     FwBootUnknown = "FW-BOOT-001", Warning, AfterFix, "bootloader-incompatible";
     FwBootOlder = "FW-BOOT-002", Critical, Never, "bootloader-incompatible";
@@ -134,6 +135,7 @@ catalog! {
     DevBattery = "DEV-005", Warning, AfterFix, "prepare-computer";
     DevLocked = "DEV-006", Error, Never, "unlock-requirements";
     DevOtherBrand = "DEV-007", Warning, AfterFix, "device-not-detected";
+    DevProtocol = "DEV-008", Error, Never, "failure-codes";
 
     AdbServer = "ADB-001", Warning, AfterFix, "usb-debugging";
     AdbUnauthorized = "ADB-002", Warning, AfterFix, "usb-debugging";
@@ -141,6 +143,9 @@ catalog! {
     AdbCommand = "ADB-004", Error, AfterFix, "usb-debugging";
     AdbMissing = "ADB-005", Warning, AfterFix, "usb-debugging";
     AdbDownload = "ADB-006", Error, AfterFix, "usb-debugging";
+    SideloadMode = "ADB-007", Warning, AfterFix, "adb-sideload";
+    SideloadWait = "ADB-008", Error, Safe, "adb-sideload";
+    SideloadFailed = "ADB-009", Critical, AfterRecovery, "adb-sideload";
 
     FlashRefused = "FLASH-001", Critical, AfterRecovery, "failure-codes";
     FlashWrite = "FLASH-002", Critical, AfterRecovery, "failure-codes";

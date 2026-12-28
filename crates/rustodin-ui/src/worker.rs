@@ -28,6 +28,12 @@ pub enum Command {
     Analyze,
     DryRun,
     Flash(FlashOptions),
+    /// Only looks at the package.
+    ChoosePackage(PathBuf),
+    ForgetPackage,
+    /// Installs the chosen package, which the user confirmed.
+    Sideload,
+    PullLogs,
     ReadPit,
     SavePit(PathBuf),
     QueryDevice,
@@ -267,7 +273,7 @@ fn run(
         );
         let history_changes = matches!(
             command,
-            Command::DryRun | Command::Flash(_) | Command::ClearHistory
+            Command::DryRun | Command::Flash(_) | Command::Sideload | Command::ClearHistory
         );
         let adb = matches!(command, Command::StartAdb | Command::Refresh);
         if let Some(watcher) = watcher {
@@ -304,6 +310,12 @@ fn execute(app: &mut App, command: Command, send: &impl Fn(Message)) {
         Command::Flash(options) => {
             app.flash(options);
         }
+        Command::ChoosePackage(path) => app.choose_sideload(&path),
+        Command::ForgetPackage => app.clear_sideload(),
+        Command::Sideload => {
+            app.sideload(true);
+        }
+        Command::PullLogs => app.pull_install_logs(),
         Command::ReadPit => {
             app.read_pit();
         }

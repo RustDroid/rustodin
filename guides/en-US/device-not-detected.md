@@ -26,4 +26,4 @@ It works only with Samsung Galaxy devices and sends nothing to the others. If yo
 - **Linux:** install the udev rule and reconnect the cable.
 - **macOS:** look for the device in System Information > USB.
 
-The **Device** tab has a connection check that shows what the computer sees at that moment.
+The **Device** page has a connection check that shows what the computer sees at that moment.

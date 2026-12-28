@@ -48,6 +48,13 @@ impl Capabilities {
         self.raw >> 16
     }
 
+    /// From version 4 on, a public source says that the device wants an
+    /// authentication before a flash, which this crate does not have.
+    #[must_use]
+    pub const fn needs_authentication(self) -> bool {
+        self.protocol_version() >= 4
+    }
+
     /// The device claims to accept LZ4 streams. Rustodin always decompresses on
     /// the computer, because that variant of the protocol is not well documented.
     #[must_use]
@@ -213,7 +220,18 @@ impl Session {
         if authorization.kind != self.transport.kind() {
             return Err(ProtocolError::WritesLocked);
         }
+        self.ensure_known()?;
         self.writes_allowed = true;
+        Ok(())
+    }
+
+    /// Refuses a device whose way of flashing is not known.
+    pub const fn ensure_known(&self) -> Result<(), ProtocolError> {
+        if self.capabilities.needs_authentication() {
+            return Err(ProtocolError::Authentication(
+                self.capabilities.protocol_version(),
+            ));
+        }
         Ok(())
     }
 
@@ -404,5 +422,7 @@ mod tests {
         assert_eq!((modern.part_len, modern.sequence_parts), (1_048_576, 30));
         assert_eq!(modern.protocol_version(), 3);
         assert!(modern.accepts_lz4() && !legacy.accepts_lz4());
+        assert!(!modern.needs_authentication() && !legacy.needs_authentication());
+        assert!(Capabilities::new(0x0004_8000).needs_authentication());
     }
 }

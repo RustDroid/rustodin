@@ -30,6 +30,8 @@ Press reports from 2026 say that Samsung restricted Download Mode on recent mode
 
 On such a device, Rustodin can do no more than the device allows, and will not try to go around it.
 
+Newer devices may also ask for an authentication that no public source describes. When a device reports such a [version of the protocol](PROTOCOL.md#session-command-64), Rustodin reads from it and refuses to flash it.
+
 ## Known models
 
 Rustodin has a list of 3,275 Samsung model numbers with their names, made by [`scripts/models.py`](scripts/models.py) from the [list Google publishes](https://support.google.com/googleplay/answer/1727131) of devices with Google Play. It covers phones, tablets, watches and the older `GT`, `SCH`, `SGH`, `SPH` and Japanese numbers.

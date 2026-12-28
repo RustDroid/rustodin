@@ -19,7 +19,7 @@ pub struct Member {
     pub len: u64,
 }
 
-fn open(path: &Path) -> Result<ZipArchive<BufReader<File>>, FirmwareError> {
+pub(crate) fn open(path: &Path) -> Result<ZipArchive<BufReader<File>>, FirmwareError> {
     let file = File::open(path).map_err(FirmwareError::io(path))?;
     ZipArchive::new(BufReader::new(file)).map_err(|e| FirmwareError::archive(path, e))
 }

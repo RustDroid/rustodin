@@ -13,7 +13,7 @@ Qualquer operação com firmware pode apagar o aparelho, até as que deveriam ma
 1. A conta Google do aparelho e a senha.
 2. A conta Samsung e a senha.
 3. O PIN, o padrão ou a senha da tela.
-4. O modelo e a versão instalada, na aba **Aparelho**.
+4. O modelo e a versão instalada, na página **Aparelho**.
 
 > [!CAUTION]
 > Depois de apagado, o aparelho pede a conta que estava em uso. O Rustodin não remove essa proteção, e ninguém recupera dados que não tinham backup.

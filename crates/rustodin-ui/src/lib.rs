@@ -8,6 +8,8 @@ mod desktop;
 mod dialogs;
 mod files;
 mod gui;
+mod icon;
+mod palette;
 mod screen;
 mod tasks;
 mod theme;
@@ -15,7 +17,7 @@ mod views;
 mod widgets;
 mod worker;
 
-pub use gui::{LeftTab, Page, Rustodin};
+pub use gui::{Page, Rustodin, SideTab};
 pub use worker::{Command, Worker};
 
 /// Icon of the window and of the About section.

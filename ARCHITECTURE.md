@@ -22,7 +22,7 @@ Rustodin is a Cargo workspace. The desktop application and the command line are 
 | `rustodin-logging` | Structured log, filters, export, session files | core, diagnostics |
 | `rustodin-validator` | Compatibility engine | core, diagnostics, firmware, pit |
 | `rustodin-usb` | Detection, bulk transport, serial transport on Windows | core, diagnostics, protocol |
-| `rustodin-adb` | Client for the local ADB server, and the download of ADB on request | core, diagnostics |
+| `rustodin-adb` | Client for the local ADB server, the sideload with the logs of the recovery, and the download of ADB on request | core, diagnostics |
 | `rustodin-flash` | Flash plan, transfer, speed and time estimate | core, diagnostics, firmware, pit, protocol, validator |
 | `rustodin-simulator` | A simulated device that speaks the protocol, and sample firmware | core, firmware, pit, protocol |
 | `rustodin-storage` | Settings, history, library, device lock | core, diagnostics, firmware |
@@ -81,6 +81,19 @@ While the state is `Flashing` or `Verifying`, the window refuses to close, there
 5. Only then is the write authorized. Images are streamed in blocks and decompressed on the way.
 6. The device confirms each sequence. Any failure ends the operation. A failed write is never repeated automatically, because the state of the partition is unknown at that point.
 7. The session closes. The device restarts only after a success, and only if the user asked for it.
+
+## A sideload, step by step
+
+1. The package is read: signature, codenames and version in its metadata. A codename that does not match the device needs one more confirmation.
+2. The user confirms once. Without that, nothing restarts.
+3. Rustodin restarts the device into the sideload and waits. While the device is in Download Mode or the simulator is on, this is refused.
+4. The recovery asks for blocks of the package, and checks the signature itself.
+5. The end of the transfer proves nothing, so the result comes from the log of the recovery. Without a log, the operation ends as **sent**, never as a success.
+6. The logs are saved without the serial number.
+
+## The window
+
+The look follows Material 3 Expressive, drawn with egui. `palette.rs` makes every color from one accent, by lightness, and tests check the contrast of each pair in each theme. `theme.rs` applies them, `widgets.rs` has the controls, and each page is a file in `views`. The icons are a font with only the ones in use, made by `scripts/icons.py`.
 
 ## The one exception to a blocked flash
 

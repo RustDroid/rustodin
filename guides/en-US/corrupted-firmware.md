@@ -14,7 +14,7 @@ The file does not match its own checksum or cannot be read to the end. Rustodin 
 |---|---|
 | MD5 of the package | Any change after the file was packed |
 | LZ4 and image structure | Damage inside an image |
-| SHA-256 in the Firmware tab | Whether two copies are identical |
+| SHA-256 in the Firmware page | Whether two copies are identical |
 
 > [!WARNING]
 > Never rename the file or remove the `.md5` ending to get past the check. The damage stays there.

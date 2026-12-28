@@ -29,25 +29,25 @@ impl Rustodin {
             }
         };
         ui.horizontal_wrapped(|ui| {
-            let read = format!("{} {}", icon::PHONE, lang.t("gui.pit.read"));
             if action(
                 ui,
                 why(download, "gui.why.download_mode"),
-                &read,
+                icon::PHONE,
+                lang.t("gui.pit.read"),
                 lang.t("gui.pit.read_hint"),
             ) {
                 self.send(Command::ReadPit);
             }
-            let open = format!("{} {}", icon::FOLDER, lang.t("gui.pit.open"));
-            if action(ui, why(true, ""), &open, lang.t("gui.pit.open_hint")) {
+            let (text, hint) = (lang.t("gui.pit.open"), lang.t("gui.pit.open_hint"));
+            if action(ui, why(true, ""), icon::FOLDER, text, hint) {
                 self.files.ask(Purpose::OpenPit);
             }
-            let save = format!("{} {}", icon::SAVE, lang.t("gui.pit.save"));
             let has = snapshot.device_pit_raw.is_some();
             if action(
                 ui,
                 why(has, "gui.why.no_pit"),
-                &save,
+                icon::SAVE,
+                lang.t("gui.pit.save"),
                 lang.t("gui.pit.save_hint"),
             ) {
                 self.files.ask(Purpose::SavePit);

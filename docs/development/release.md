@@ -1,6 +1,6 @@
 # Making a release
 
-1. Update `version` in `Cargo.toml` and move the entries of `CHANGELOG.md` to the new version.
+1. Update `version` in `Cargo.toml` and `_version` in `packaging/arch/PKGBUILD`, and move the entries of `CHANGELOG.md` to the new version.
 2. Wait for CI to pass on `main`.
 3. Create and push the tag:
 

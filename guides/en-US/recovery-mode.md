@@ -10,7 +10,7 @@ It is not Download Mode. Recovery runs its own menu on the phone, while Download
 2. On recent models, connect it to a computer with a USB cable.
 3. Hold Volume Up and Power until the logo appears, then release.
 
-If USB debugging is authorized, the **Device** tab can restart into Recovery without using the buttons.
+If USB debugging is authorized, the **Device** page can restart into Recovery without using the buttons.
 
 ## Options you will see
 

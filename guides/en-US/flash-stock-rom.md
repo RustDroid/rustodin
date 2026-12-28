@@ -3,7 +3,7 @@
 This is the complete path, from the first check to the first start. Do not skip the analysis.
 
 > [!WARNING]
-> Writing to physical devices is experimental in Rustodin and is off by default. It has not been validated on real hardware. Use the simulator to learn the steps.
+> Writing to physical devices is experimental in Rustodin and is off by default. It has not been validated on real hardware. To learn the steps without a device, turn on the simulator in **Settings**.
 
 ```mermaid
 flowchart TD
@@ -11,8 +11,7 @@ flowchart TD
   id --> load["Load the firmware"]
   load --> an["Analyze"]
   an -->|blocked| stop["Stop and read the reason"]
-  an -->|allowed| dry["Simulate"]
-  dry --> go["Start"]
+  an -->|allowed| go["Start"]
   go --> first["Wait for the first start"]
 ```
 
@@ -22,8 +21,9 @@ flowchart TD
 4. Choose between [CSC and HOME_CSC](csc-home-csc.md).
 5. Press **Analyze** and read every point that is not green.
 6. Restart into [Download Mode](download-mode.md).
-7. Press **Simulate**. It reads the partition table and writes nothing.
-8. Press **Start** and confirm the summary.
-9. Do not touch the cable until PASS or FAIL appears.
+7. Press **Start** and confirm the summary.
+8. Do not touch the cable until PASS or FAIL appears.
+
+With the simulator on, there is also a **Simulate** button. It goes through everything, reads the partition table and writes nothing.
 
 The first start after a flash can take several minutes. See [after the installation](after-install.md).

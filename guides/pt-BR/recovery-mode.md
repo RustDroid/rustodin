@@ -10,7 +10,7 @@ Ele não é o Download Mode. O recovery tem um menu próprio na tela do telefone
 2. Em modelos recentes, conecte-o a um computador com um cabo USB.
 3. Segure Volume + e Ligar até o logotipo aparecer e solte.
 
-Se a depuração USB estiver autorizada, a aba **Aparelho** reinicia no recovery sem usar os botões.
+Se a depuração USB estiver autorizada, a página **Aparelho** reinicia no recovery sem usar os botões.
 
 ## Opções que aparecem
 

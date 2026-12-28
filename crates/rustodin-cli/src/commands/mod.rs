@@ -2,6 +2,7 @@ mod device;
 mod files;
 mod firmware;
 mod reading;
+mod sideload;
 
 use std::process::ExitCode;
 
@@ -62,6 +63,11 @@ pub(crate) fn run(args: Args) -> Exit {
             let hardware = confirm.filter(|_| experimental_hardware);
             firmware::flash(app, &firmware, hardware, !no_reboot)
         }
+        Command::Sideload {
+            file,
+            confirm,
+            no_logs,
+        } => sideload::run(app, &file, confirm, !no_logs),
         Command::Inspect { file, check } => files::inspect(&file, check, lang),
         Command::Pit { file, output } => files::pit(app, file.as_deref(), output.as_deref(), lang),
         Command::Hash { files } => files::hash(&files, lang),

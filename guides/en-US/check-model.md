@@ -5,7 +5,7 @@ The model number decides which firmware fits. The commercial name is not enough:
 Look for a code that starts with **SM-**, such as `SM-S918B`.
 
 - **On the device:** Settings > About phone > Model number.
-- **In Rustodin:** connect with ADB and open the **Device** tab.
+- **In Rustodin:** connect with ADB and open the **Device** page.
 - **On the case or box:** the code is printed on the label, unless parts were replaced.
 - **In Download Mode:** some devices show it on the `PRODUCT NAME` line.
 

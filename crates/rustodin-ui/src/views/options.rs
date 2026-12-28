@@ -1,12 +1,12 @@
 //! Options of the flash, the simulator and the advanced area.
 
-use eframe::egui::{Button, ComboBox, ScrollArea, Ui};
+use eframe::egui::{ComboBox, ScrollArea, Ui};
 use rustodin_simulator::Scenario;
 
 use crate::dialogs::Dialog;
 use crate::gui::Rustodin;
-use crate::theme::Tone;
-use crate::widgets::{group, icon, notice, toned};
+use crate::theme::{Tone, bold};
+use crate::widgets::{Look, button_if, icon, notice, switch, toned};
 use crate::worker::Command;
 
 /// Options of Odin that Rustodin does not have, so that nobody looks for them
@@ -23,9 +23,11 @@ impl Rustodin {
     pub(crate) fn options_tab(&mut self, ui: &mut Ui) {
         ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
             self.flash_options(ui);
-            ui.add_space(6.0);
-            self.simulator_options(ui);
-            ui.add_space(6.0);
+            ui.add_space(10.0);
+            if self.settings.simulator {
+                self.simulator_options(ui);
+                ui.add_space(10.0);
+            }
             self.advanced_options(ui);
         });
     }
@@ -33,11 +35,19 @@ impl Rustodin {
     fn flash_options(&mut self, ui: &mut Ui) {
         let lang = self.lang;
         let mut settings = self.settings.clone();
-        group(ui, lang.t("gui.options.flash"), |ui| {
-            ui.checkbox(&mut settings.auto_reboot, lang.t("gui.options.auto_reboot"))
-                .on_hover_text(lang.t("gui.options.auto_reboot_hint"));
-            ui.checkbox(&mut settings.reset_after, lang.t("gui.options.reset_after"))
-                .on_hover_text(lang.t("gui.options.reset_after_hint"));
+        section(ui, lang.t("gui.options.flash"), |ui| {
+            switch(
+                ui,
+                &mut settings.auto_reboot,
+                lang.t("gui.options.auto_reboot"),
+            )
+            .on_hover_text(lang.t("gui.options.auto_reboot_hint"));
+            switch(
+                ui,
+                &mut settings.reset_after,
+                lang.t("gui.options.reset_after"),
+            )
+            .on_hover_text(lang.t("gui.options.reset_after_hint"));
         });
         if settings != self.settings {
             let ctx = ui.ctx().clone();
@@ -48,7 +58,7 @@ impl Rustodin {
     fn simulator_options(&mut self, ui: &mut Ui) {
         let lang = self.lang;
         let busy = self.state().is_busy();
-        group(ui, lang.t("gui.simulator.title"), |ui| {
+        section(ui, lang.t("gui.simulator.title"), |ui| {
             ui.label(lang.t("gui.simulator.about"));
             ui.add_enabled_ui(!busy, |ui| {
                 let current = self.snapshot.simulator;
@@ -73,14 +83,9 @@ impl Rustodin {
                 if chosen != current {
                     self.send(Command::Simulator(chosen));
                 }
-                let samples = Button::new(format!(
-                    "{} {}",
-                    icon::FOLDER,
-                    lang.t("gui.simulator.samples")
-                ));
+                let text = lang.t("gui.simulator.samples");
                 let hint = lang.t("gui.simulator.samples_hint");
-                if ui
-                    .add_enabled(current.is_some(), samples)
+                if button_if(ui, current.is_some(), Look::Tonal, icon::FOLDER, text)
                     .on_hover_text(hint)
                     .clicked()
                 {
@@ -103,10 +108,7 @@ impl Rustodin {
                 let mut allowed = self.settings.hardware_flash;
                 let busy = self.state().is_busy();
                 ui.add_enabled_ui(!busy, |ui| {
-                    if ui
-                        .checkbox(&mut allowed, lang.t("gui.options.hardware"))
-                        .changed()
-                    {
+                    if switch(ui, &mut allowed, lang.t("gui.options.hardware")).changed() {
                         if allowed {
                             // Turning it on needs a confirmation. Turning it off does not.
                             self.dialogs
@@ -129,11 +131,17 @@ impl Rustodin {
                 ui.label(lang.t("gui.options.unavailable"));
                 for key in UNAVAILABLE {
                     ui.add_enabled_ui(false, |ui| {
-                        ui.checkbox(&mut false, lang.t(key))
+                        switch(ui, &mut false, lang.t(key))
                             .on_disabled_hover_text(lang.t("gui.options.unavailable_hint"));
                     });
                 }
             },
         );
     }
+}
+
+/// A title inside the card of the panel.
+fn section(ui: &mut Ui, title: &str, content: impl FnOnce(&mut Ui)) {
+    ui.label(bold(title).size(14.0));
+    content(ui);
 }

@@ -9,10 +9,8 @@ use crate::output;
 
 pub(super) fn list(app: &mut App, json: bool, query: bool, show_serial: bool) -> Exit {
     let found = scan_devices(&app.adb());
+    app.adjust(|settings| settings.ask_download_mode |= query);
     app.observe(&found);
-    if query {
-        app.query_download_info();
-    }
     let lang = app.settings().lang();
     let snapshot = app.snapshot();
     if json {
@@ -34,7 +32,7 @@ pub(super) fn list(app: &mut App, json: bool, query: bool, show_serial: bool) ->
         );
         return Exit::Success;
     }
-    if found.usb.is_empty() {
+    if found.usb.is_empty() && snapshot.device.is_none() {
         println!("{}", lang.t("cli.no_device"));
     }
     for device in &found.usb {

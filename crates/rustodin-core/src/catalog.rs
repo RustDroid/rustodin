@@ -91,6 +91,39 @@ pub fn find(number: &str) -> Option<&'static KnownModel> {
     catalog.models.get(*at)
 }
 
+/// Models with the codename `r8q`, in capital letters or not.
+pub fn by_codename(codename: &str) -> impl Iterator<Item = &'static KnownModel> {
+    let codename = codename.trim().to_owned();
+    all().iter().filter(move |model| {
+        !codename.is_empty()
+            && model
+                .codename
+                .split(',')
+                .any(|known| known.trim().eq_ignore_ascii_case(&codename))
+    })
+}
+
+/// The commercial name behind a codename: `Galaxy A72` for `a72q`.
+///
+/// Several names with the same beginning are told by it, as `r8q` belongs to
+/// the `Galaxy S20 FE` and to the `Galaxy S20 FE 5G`. Unrelated ones are all
+/// listed.
+#[must_use]
+pub fn name_of_codename(codename: &str) -> Option<String> {
+    let mut names: Vec<&str> = Vec::new();
+    for model in by_codename(codename) {
+        if !model.name.is_empty() && !names.contains(&model.name) {
+            names.push(model.name);
+        }
+    }
+    names.sort_by_key(|name| name.len());
+    let first = *names.first()?;
+    if names.iter().all(|name| name.starts_with(first)) {
+        return Some(first.to_owned());
+    }
+    Some(names.join(" / "))
+}
+
 /// Models whose number, name or codename contains every word of `text`.
 pub fn search(text: &str) -> impl Iterator<Item = &'static KnownModel> {
     let words: Vec<String> = text
@@ -115,6 +148,21 @@ mod tests {
         for model in all() {
             assert!(!model.number.is_empty());
             assert_eq!(find(model.number), Some(model), "{model:?}");
+        }
+    }
+
+    #[test]
+    fn a_codename_gives_the_commercial_name() {
+        for (codename, name) in [
+            ("a72q", "Galaxy A72"),
+            ("R8Q", "Galaxy S20 FE"),
+            ("dm3q", "Galaxy S23 Ultra"),
+        ] {
+            assert_eq!(name_of_codename(codename).as_deref(), Some(name));
+        }
+        assert!(by_codename("r8q").any(|m| m.number == "SM-G780G"));
+        for unknown in ["", " ", "redfin", "r8"] {
+            assert_eq!(name_of_codename(unknown), None, "{unknown:?}");
         }
     }
 

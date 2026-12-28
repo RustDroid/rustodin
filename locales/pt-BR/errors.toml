@@ -139,6 +139,12 @@ what = "Uma das imagens do pacote não tem conteúdo."
 causes = ["Pacote montado de forma incorreta", "Arquivo danificado"]
 fixes = ["Baixe o firmware novamente"]
 
+["FW-013"]
+name = "Não é um pacote para o recovery"
+what = "O arquivo não é um pacote que um recovery consiga instalar."
+causes = ["É um firmware do Odin, que vai nos campos da página Flash", "É um ZIP com o pacote dentro", "O download não terminou"]
+fixes = ["Escolha o .zip feito para ADB Sideload ou para o recovery", "Baixe o arquivo de novo"]
+
 ["FW-MODEL-001"]
 name = "Firmware de outro modelo"
 what = "O firmware foi feito para um modelo diferente do aparelho conectado. Nomes comerciais iguais não garantem compatibilidade."
@@ -277,6 +283,12 @@ what = "O celular conectado não é um Samsung. O Rustodin só funciona com apar
 causes = ["O aparelho conectado é de outro fabricante", "O aparelho Samsung está em outra porta ou com um cabo que só carrega"]
 fixes = ["Conecte um aparelho Samsung Galaxy", "Se ele é um Samsung, troque o cabo ou a porta USB"]
 
+["DEV-008"]
+name = "Protocolo ainda não suportado"
+what = "Este aparelho usa a versão 4 ou mais nova do protocolo do Download Mode. Segundo uma fonte pública, ele pede uma autenticação antes da gravação, e o Rustodin não a tem. Nada foi gravado."
+causes = ["Aparelho recente ou com bootloader recente"]
+fixes = ["Use as ferramentas oficiais da Samsung para este aparelho", "Salve o relatório de suporte e abra uma issue: a versão que o aparelho informou ajuda o projeto"]
+
 ["ADB-001"]
 name = "Servidor ADB indisponível"
 what = "O Rustodin não encontrou o servidor ADB neste computador."
@@ -312,6 +324,24 @@ name = "O ADB não foi baixado"
 what = "O download do ADB falhou, ou o arquivo recebido não é o esperado. Nada foi instalado."
 causes = ["Sem conexão com a internet", "Um proxy, antivírus ou firewall bloqueou ou alterou o arquivo", "O programa curl não está disponível"]
 fixes = ["Confira a conexão e tente de novo", "Baixe o Android platform-tools no site do Google e coloque a pasta no PATH"]
+
+["ADB-007"]
+name = "ADB Sideload indisponível agora"
+what = "O aparelho está em um modo que não recebe pacotes pelo ADB."
+causes = ["O aparelho está em Download Mode, onde o ADB não existe", "A depuração USB está desligada", "O simulador está ligado"]
+fixes = ["Saia do Download Mode: segure Volume para baixo e o botão de energia até o aparelho reiniciar", "Ligue a depuração USB, ou abra o recovery pelos botões"]
+
+["ADB-008"]
+name = "O aparelho não entrou no sideload"
+what = "O recovery não começou a receber o pacote a tempo. Nada foi instalado."
+causes = ["A opção não foi escolhida no menu do recovery", "O recovery não abriu", "O cabo desconectou"]
+fixes = ["Abra o recovery, escolha Apply update from ADB e tente de novo", "Tente outro cabo ou outra porta USB"]
+
+["ADB-009"]
+name = "A instalação falhou"
+what = "O recovery recusou o pacote ou parou no meio dele."
+causes = ["O pacote é de outro aparelho ou de outra versão", "O recovery não aceita a assinatura do pacote", "O cabo desconectou durante a instalação"]
+fixes = ["Leia a mensagem na tela do aparelho e os logs salvos", "Não reinicie o aparelho antes de saber o que falhou", "Abra o recovery e envie o pacote certo de novo"]
 
 ["FLASH-001"]
 name = "Gravação recusada pelo aparelho"

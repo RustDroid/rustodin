@@ -18,6 +18,7 @@ These guides ship inside Rustodin and work without a connection. The program dra
 | [Back up before you start](en-US/backup.md) | [Faça backup antes de começar](pt-BR/backup.md) |
 | [Prepare the computer](en-US/prepare-computer.md) | [Prepare o computador](pt-BR/prepare-computer.md) |
 | [Test your device by reading only](en-US/test-by-reading.md) | [Teste seu aparelho só lendo](pt-BR/test-by-reading.md) |
+| [Install a package with ADB Sideload](en-US/adb-sideload.md) | [Instale um pacote com ADB Sideload](pt-BR/adb-sideload.md) |
 
 ## Official firmware
 

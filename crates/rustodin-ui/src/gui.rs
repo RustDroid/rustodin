@@ -24,18 +24,36 @@ use crate::theme;
 use crate::views::{DevicePanel, FirmwarePanel, GuidePanel, LogPanel};
 use crate::worker::{Command, Message, Shelved, Worker};
 
-/// What the right side shows.
+/// What the middle of the window shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Page {
     Flash,
+    Sideload,
     Device,
     Firmware,
     Guide,
     Settings,
 }
 
+impl Page {
+    pub const ALL: [Self; 6] = [
+        Self::Flash,
+        Self::Sideload,
+        Self::Device,
+        Self::Firmware,
+        Self::Guide,
+        Self::Settings,
+    ];
+
+    /// The other pages need all the width.
+    const fn has_side(self) -> bool {
+        matches!(self, Self::Flash | Self::Sideload | Self::Device)
+    }
+}
+
+/// What the panel next to the page shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LeftTab {
+pub enum SideTab {
     Log,
     Options,
     Pit,
@@ -51,10 +69,16 @@ pub struct Rustodin {
     pub(crate) history: Vec<HistoryEntry>,
     pub(crate) progress: Option<ProgressUpdate>,
     pub(crate) last_report: Option<OperationReport>,
+    /// What was started last.
+    pub(crate) started: Operation,
+    /// A package the user just chose, to be confirmed as soon as it is read.
+    pub(crate) chosen_package: Option<PathBuf>,
+    /// The step of the tutorial, while it is open.
+    pub(crate) tour: Option<usize>,
     /// A warning that does not need to interrupt anyone.
     pub(crate) warning: Option<Diagnosis>,
     pub(crate) page: Page,
-    pub(crate) left: LeftTab,
+    pub(crate) side: SideTab,
     pub(crate) log: LogPanel,
     pub(crate) device: DevicePanel,
     pub(crate) firmware: FirmwarePanel,
@@ -97,12 +121,21 @@ impl Rustodin {
                     window.menu_failed(&error);
                 }
             }
-            Some((_, EntryState::Missing)) if !window.settings.menu_offered => {
-                window.offer_menu_entry();
+            // The first time, it comes after the welcome.
+            Some((_, EntryState::Missing)) if window.tour.is_none() => {
+                window.offer_menu_once();
             }
             _ => {}
         }
         window
+    }
+
+    /// Only the AppImage has something to offer, and only once.
+    pub(crate) fn offer_menu_once(&mut self) {
+        let missing = matches!(self.menu, Some((_, EntryState::Missing)));
+        if missing && !self.settings.menu_offered {
+            self.offer_menu_entry();
+        }
     }
 
     /// Adds the AppImage to the applications menu, or removes it.
@@ -151,7 +184,7 @@ impl Rustodin {
     pub fn new(ctx: &Context, worker: Worker) -> Self {
         theme::install(ctx);
         let settings = worker.settings.clone();
-        theme::select(ctx, settings.theme, settings.scale);
+        theme::select(ctx, &settings);
         let logo = eframe::icon_data::from_png_bytes(crate::ICON)
             .ok()
             .map(|icon| {
@@ -163,14 +196,17 @@ impl Rustodin {
             worker,
             lang: settings.lang(),
             snapshot: Arc::default(),
+            tour: (!settings.welcomed).then_some(0),
             settings,
             library: Vec::new(),
             history: Vec::new(),
             progress: None,
             last_report: None,
+            started: Operation::Flash,
+            chosen_package: None,
             warning: None,
             page: Page::Flash,
-            left: LeftTab::Log,
+            side: SideTab::Log,
             log: LogPanel::default(),
             device: DevicePanel::default(),
             firmware: FirmwarePanel::default(),
@@ -213,8 +249,38 @@ impl Rustodin {
         self.page = page;
     }
 
-    pub fn open_left(&mut self, tab: LeftTab) {
-        self.left = tab;
+    pub fn open_side(&mut self, tab: SideTab) {
+        self.side = tab;
+    }
+
+    /// Shows the welcome and the tutorial, from the beginning.
+    pub fn open_tour(&mut self) {
+        self.tour = Some(0);
+    }
+
+    /// Looks at a package and, if it can be installed, asks for the one
+    /// confirmation that the installation needs.
+    pub fn choose_package(&mut self, path: PathBuf) {
+        self.page = Page::Sideload;
+        self.chosen_package = Some(path.clone());
+        self.send(Command::ChoosePackage(path));
+    }
+
+    /// Opens the summary the user must confirm. Nothing is sent before that.
+    pub(crate) fn ask_to_install(&mut self) {
+        if self.snapshot.sideload_blocker().is_none() {
+            self.dialogs.push(Dialog::Install { checked: false });
+        }
+    }
+
+    pub(crate) fn open_folder(&mut self, folder: &std::path::Path) {
+        if let Err(error) = crate::desktop::open_folder(folder) {
+            self.problem(Diagnosis::new(
+                ErrorCode::IoRead,
+                Stage::Tools,
+                error.to_string(),
+            ));
+        }
     }
 
     /// Opens a guide by name.
@@ -240,12 +306,26 @@ impl Rustodin {
     pub fn change_settings(&mut self, ctx: &Context, change: impl FnOnce(&mut Settings)) {
         change(&mut self.settings);
         self.lang = self.settings.lang();
-        theme::select(ctx, self.settings.theme, self.settings.scale);
+        theme::select(ctx, &self.settings);
         self.send(Command::Settings(Box::new(self.settings.clone())));
     }
 
     /// Sends a command to the application thread.
     pub fn send(&mut self, command: Command) {
+        let started = match &command {
+            Command::DryRun => Some(Operation::DryRun),
+            Command::Flash(_) if self.snapshot.simulator.is_some() => {
+                Some(Operation::SimulatedFlash)
+            }
+            Command::Flash(_) => Some(Operation::Flash),
+            Command::Sideload => Some(Operation::Sideload),
+            _ => None,
+        };
+        if let Some(operation) = started {
+            self.started = operation;
+            self.last_report = None;
+            self.progress = None;
+        }
         if !self.worker.send(command) {
             self.worker_gone();
         }
@@ -288,6 +368,7 @@ impl Rustodin {
                     self.progress = None;
                 }
                 self.snapshot = snapshot;
+                self.package_read();
             }
             Message::App(Event::Progress(update)) => self.progress = Some(update),
             Message::App(Event::Problem(diagnosis)) => self.problem(diagnosis),
@@ -300,7 +381,17 @@ impl Rustodin {
         }
     }
 
+    /// The package that was just chosen is known now.
+    fn package_read(&mut self) {
+        let read = self.snapshot.sideload.as_ref().map(|p| &p.path);
+        if self.chosen_package.is_some() && self.chosen_package.as_ref() == read {
+            self.chosen_package = None;
+            self.ask_to_install();
+        }
+    }
+
     pub(crate) fn problem(&mut self, diagnosis: Diagnosis) {
+        self.chosen_package = None;
         if diagnosis.code == ErrorCode::DevOtherBrand {
             // Shown at the top and on the pages for as long as it is true.
             return;
@@ -326,7 +417,7 @@ impl Rustodin {
         }
         let focused = ctx.input(|i| i.viewport().focused).unwrap_or(true);
         if self.settings.notifications && !focused {
-            let result = if report.success { "PASS" } else { "FAIL" };
+            let result = result_word(&report);
             notify(
                 format!("Rustodin: {result}"),
                 self.lang.t(report.operation.key()).to_owned(),
@@ -343,6 +434,7 @@ impl Rustodin {
         let Some(path) = paths.pop() else { return };
         match purpose {
             Purpose::LoadFiles | Purpose::LoadFolder => {}
+            Purpose::Package => self.choose_package(path),
             Purpose::Assign(slot) => self.send(Command::Assign(slot, path)),
             Purpose::OpenPit => self.send(Command::Load(vec![path])),
             Purpose::SavePit => self.send(Command::SavePit(path)),
@@ -365,13 +457,15 @@ impl Rustodin {
             ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(modifiers, key)))
         };
         let command = Modifiers::COMMAND;
-        for (key, page) in [
-            (Key::Num1, Page::Flash),
-            (Key::Num2, Page::Device),
-            (Key::Num3, Page::Firmware),
-            (Key::Num4, Page::Guide),
-            (Key::Num5, Page::Settings),
-        ] {
+        let keys = [
+            Key::Num1,
+            Key::Num2,
+            Key::Num3,
+            Key::Num4,
+            Key::Num5,
+            Key::Num6,
+        ];
+        for (key, page) in keys.into_iter().zip(Page::ALL) {
             if pressed(command, key) {
                 self.page = page;
             }
@@ -383,7 +477,10 @@ impl Rustodin {
             if self.page == Page::Guide {
                 self.guide.focus_search();
             } else {
-                self.left = LeftTab::Log;
+                if !self.page.has_side() {
+                    self.page = Page::Flash;
+                }
+                self.side = SideTab::Log;
                 self.log.focus_search();
             }
         }
@@ -404,11 +501,15 @@ impl Rustodin {
         if pressed(Modifiers::NONE, Key::F6) && loaded {
             self.send(Command::Analyze);
         }
-        if pressed(Modifiers::NONE, Key::F7) && loaded {
+        if pressed(Modifiers::NONE, Key::F7) && loaded && self.settings.simulator {
             self.send(Command::DryRun);
         }
-        if pressed(command, Key::Enter) && self.start_blocker().is_none() {
-            self.ask_to_start();
+        if pressed(command, Key::Enter) {
+            if self.page == Page::Sideload {
+                self.ask_to_install();
+            } else if self.start_blocker().is_none() {
+                self.ask_to_start();
+            }
         }
     }
 
@@ -492,7 +593,7 @@ impl Rustodin {
         if !download {
             return Some("gui.hint.download");
         }
-        if !snapshot.rehearsed {
+        if !snapshot.rehearsed && self.settings.simulator {
             return Some("gui.hint.simulate");
         }
         Some("gui.hint.start")
@@ -519,20 +620,71 @@ impl Rustodin {
                 .map(|f| f.path().to_owned())
                 .collect()
         });
-        if !paths.is_empty() && !self.state().is_busy() {
+        if paths.is_empty() || self.state().is_busy() || !self.dialogs.is_empty() {
+            return;
+        }
+        if self.page == Page::Sideload
+            && let [path] = paths.as_slice()
+        {
+            self.choose_package(path.clone());
+        } else {
             // Loading only identifies the files. The user decides what happens next.
             self.page = Page::Flash;
             self.send(Command::Load(paths));
         }
     }
+}
 
-    /// The operation being shown is a simulation or a rehearsal.
-    pub(crate) fn is_simulated(&self) -> bool {
-        self.snapshot.simulator.is_some()
-            || self
-                .last_report
-                .as_ref()
-                .is_some_and(|r| r.operation != Operation::Flash)
+impl Rustodin {
+    /// Navigation on the left, the state on the top, what can be done on the
+    /// bottom, and the log next to the page.
+    fn layout(&mut self, ui: &mut egui::Ui) {
+        let plain = |x, y| {
+            Frame::new()
+                .fill(ui.visuals().panel_fill)
+                .inner_margin(Margin::symmetric(x, y))
+        };
+        let (rail, bar) = (plain(6, 10), plain(12, 8));
+        Panel::left("rail")
+            .frame(rail)
+            .resizable(false)
+            .show_separator_line(false)
+            .exact_size(92.0)
+            .show(ui, |ui| self.navigation(ui));
+        Panel::top("status")
+            .frame(bar)
+            .resizable(false)
+            .show_separator_line(false)
+            .show(ui, |ui| self.status_bar(ui));
+        if matches!(self.page, Page::Flash | Page::Sideload) {
+            Panel::bottom("actions")
+                .frame(bar)
+                .resizable(false)
+                .show_separator_line(false)
+                .show(ui, |ui| self.action_bar(ui));
+        }
+        if self.page.has_side() {
+            let width = ui.available_width();
+            Panel::right("side")
+                .frame(bar)
+                .resizable(true)
+                .show_separator_line(false)
+                .default_size(width * 0.4)
+                .size_range(290.0..=(width - 430.0).max(310.0))
+                .show(ui, |ui| self.side_panel(ui));
+        }
+        CentralPanel::default()
+            .frame(bar)
+            .show(ui, |ui| self.page_view(ui));
+    }
+}
+
+/// The result in one word. A recovery does not always say how it went.
+pub(crate) const fn result_word(report: &OperationReport) -> &'static str {
+    match (report.success, report.confirmed) {
+        (true, true) => "PASS",
+        (true, false) => "SENT",
+        (false, _) => "FAIL",
     }
 }
 
@@ -560,34 +712,16 @@ impl eframe::App for Rustodin {
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
-        self.shortcuts(&ctx);
-        self.dropped_files(&ctx);
+        if self.tour.is_none() {
+            self.shortcuts(&ctx);
+            self.dropped_files(&ctx);
+        }
 
-        let bar = Frame::new()
-            .fill(ui.visuals().panel_fill)
-            .inner_margin(Margin::symmetric(10, 7));
-        Panel::top("status")
-            .frame(bar)
-            .resizable(false)
-            .show(ui, |ui| self.status_strip(ui));
-        Panel::bottom("actions")
-            .frame(bar)
-            .resizable(false)
-            .show(ui, |ui| self.action_bar(ui));
-        Panel::bottom("navigation")
-            .frame(bar)
-            .resizable(false)
-            .show(ui, |ui| self.navigation(ui));
-        let width = ui.available_width();
-        Panel::left("left")
-            .frame(bar)
-            .resizable(true)
-            .default_size(width * 0.42)
-            .size_range(300.0..=(width - 420.0).max(320.0))
-            .show(ui, |ui| self.left_side(ui));
-        CentralPanel::default()
-            .frame(bar)
-            .show(ui, |ui| self.right_side(ui));
+        if self.tour.is_some() {
+            self.welcome(ui);
+        } else {
+            self.layout(ui);
+        }
 
         self.drop_target(&ctx);
         self.show_dialogs(&ctx);

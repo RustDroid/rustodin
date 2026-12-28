@@ -68,7 +68,7 @@ Uma ferramenta de firmware multiplataforma para aparelhos Samsung Galaxy, feita 
 
 ## ⚡ Introdução
 
-O Rustodin é uma ferramenta independente para examinar, conferir e instalar firmware em aparelhos Samsung Galaxy no Windows, no Linux e no macOS. Se você conhece o Odin3, já conhece a disposição da janela: o log à esquerda, BL / AP / CP / CSC / USERDATA à direita e um botão Iniciar.
+O Rustodin é uma ferramenta independente para examinar, conferir e instalar firmware em aparelhos Samsung Galaxy no Windows, no Linux e no macOS. Se você conhece o Odin3, já conhece o essencial: BL / AP / CP / CSC / USERDATA, um log e um botão Iniciar. Ele também instala custom ROMs e atualizações por ADB Sideload.
 
 O que muda é tudo em volta desse botão. O Rustodin lê o firmware antes de tocar no aparelho, diz o que conseguiu e o que não conseguiu verificar e se recusa a gravar quando confirma uma incompatibilidade.
 
@@ -77,7 +77,7 @@ O que muda é tudo em volta desse botão. O Rustodin lê o firmware antes de toc
 | **Segurança** | O botão Iniciar fica bloqueado quando a análise encontra uma incompatibilidade. "Não verificado" nunca aparece como "seguro". |
 | **Transparência** | Cada valor mostra de onde veio e quanto se pode confiar nele. Cada erro tem um código, uma causa e um próximo passo. |
 | **Desempenho** | Um programa nativo. O firmware é lido em blocos pequenos e nunca é carregado inteiro na memória. |
-| **Familiaridade** | A disposição clássica do Odin3, com guias para iniciantes e um modo técnico para assistências. |
+| **Familiaridade** | Os campos e os nomes do Odin3 em uma janela Material 3 Expressive, com tutorial para iniciantes e um modo técnico para assistências. |
 | **Privacidade** | Funciona sem internet, que só é usada se você pedir para baixar o ADB. Não há telemetria. Números de série e IMEIs ficam ocultos por padrão. |
 
 <img src="assets/dividers/circuit.svg" width="100%" alt="">
@@ -87,14 +87,14 @@ O que muda é tudo em volta desse botão. O Rustodin lê o firmware antes de toc
 <!-- screenshots:start -->
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/flash-light-pt.png">
-  <img src="assets/screenshots/flash-dark-pt.png" width="100%" alt="A página Flash: log à esquerda, arquivos e relatório de compatibilidade à direita">
+  <img src="assets/screenshots/flash-dark-pt.png" width="100%" alt="A página Flash: aparelho, arquivos e relatório de compatibilidade, com o log ao lado">
 </picture>
 
 | **Firmware.** O que há dentro e a comparação com o aparelho | **Aparelho.** Informações, ferramentas e verificação da conexão |
 |:---:|:---:|
 | <img src="assets/screenshots/firmware-dark-pt.png" alt="Firmware. O que há dentro e a comparação com o aparelho"> | <img src="assets/screenshots/device-dark-pt.png" alt="Aparelho. Informações, ferramentas e verificação da conexão"> |
-| **Guias.** 37 guias sem internet, com pesquisa | **Gravação.** Partição, velocidade e tempo restante |
-| <img src="assets/screenshots/guides-dark-pt.png" alt="Guias. 37 guias sem internet, com pesquisa"> | <img src="assets/screenshots/flashing-light-pt.png" alt="Gravação. Partição, velocidade e tempo restante"> |
+| **Guias.** 38 guias sem internet, com pesquisa | **Gravação.** Partição, velocidade e tempo restante |
+| <img src="assets/screenshots/guides-dark-pt.png" alt="Guias. 38 guias sem internet, com pesquisa"> | <img src="assets/screenshots/flashing-light-pt.png" alt="Gravação. Partição, velocidade e tempo restante"> |
 
 <sub>Aplicativo real, capturado pelo CI com o aparelho simulado e um firmware de exemplo.</sub>
 <!-- screenshots:end -->
@@ -115,6 +115,7 @@ O que muda é tudo em volta desse botão. O Rustodin lê o firmware antes de toc
 |:---:|---|
 | 🧪 | Detecção do Download Mode |
 | 🧪 | Gravação de firmware |
+| 🧪 | ADB Sideload em um passo, com os logs da instalação |
 | ✅ | BL, AP, CP, CSC, HOME_CSC, USERDATA |
 | ✅ | Progresso, velocidade e tempo restante |
 | ✅ | Visualizador de PIT |
@@ -134,7 +135,7 @@ O que muda é tudo em volta desse botão. O Rustodin lê o firmware antes de toc
 | ✅ | Conferência de modelo e bootloader |
 | ✅ | Extração de metadados |
 | ✅ | Comparação entre aparelho e firmware |
-| ✅ | Lista com 3.275 modelos Samsung |
+| ✅ | Lista com 3.275 modelos Samsung, por número, nome ou codinome |
 
 </td>
 </tr>
@@ -149,7 +150,7 @@ O que muda é tudo em volta desse botão. O Rustodin lê o firmware antes de toc
 | 🧪 | Reiniciar em recovery, download ou sistema, em um só botão |
 | ✅ | Download do ADB pelo aplicativo |
 | 🧪 | Aviso quando o aparelho não é Samsung |
-| 🧪 | Identificação no Download Mode |
+| 🧪 | Modelo no Download Mode, quando o aparelho responde |
 | 🟡 | Diagnóstico de USB e driver |
 | 🧪 | Detecção de desconexão |
 | 📋 | Vários aparelhos ao mesmo tempo |
@@ -177,7 +178,8 @@ O que muda é tudo em volta desse botão. O Rustodin lê o firmware antes de toc
 
 | | Recurso |
 |:---:|---|
-| ✅ | Temas claro, escuro e do sistema |
+| ✅ | Material 3 Expressive, claro e escuro, seis cores |
+| ✅ | Boas-vindas e tutorial rápido |
 | ✅ | Arrastar e soltar |
 | ✅ | Guias sem internet, com pesquisa |
 | ✅ | Português brasileiro e inglês |
@@ -228,7 +230,7 @@ Toda análise termina em um de quatro estados:
 
 **O que o Rustodin não faz.** Não contorna FRP, Knox, KG, RMM, Secure Boot, assinaturas nem bloqueios de administrador. Não reparticiona, não apaga a NAND, não muda a região e não mexe em indicadores de garantia. Não repete sozinho uma gravação que falhou.
 
-**Limites conhecidos.** O MD5 no fim do arquivo só mostra que ele chegou inteiro, e não quem o fez. No Download Mode, o nível da bateria e a versão do Android não estão disponíveis. Reportagens de 2026 descrevem restrições ao Download Mode em modelos recentes com One UI 8.5. Os detalhes são contraditórios e estão em [COMPATIBILITY.md](COMPATIBILITY.md).
+**Limites conhecidos.** O MD5 no fim do arquivo só mostra que ele chegou inteiro, e não quem o fez. No Download Mode, o nível da bateria e a versão do Android não estão disponíveis. Reportagens de 2026 descrevem restrições ao Download Mode em modelos recentes com One UI 8.5. Os detalhes são contraditórios e estão em [COMPATIBILITY.md](COMPATIBILITY.md). Aparelhos mais novos podem pedir uma autenticação que nenhuma fonte pública descreve: o Rustodin lê esses aparelhos e se recusa a gravar neles.
 
 <img src="assets/dividers/circuit.svg" width="100%" alt="">
 
@@ -252,6 +254,7 @@ Toda análise termina em um de quatro estados:
 | Informações do aparelho | ❔ | 🟡 | 🧪 |
 | Gerenciador de firmwares | ❔ | 🟡 | ✅ |
 | Reiniciar em recovery | ❔ | ❌ | 🧪 |
+| ADB Sideload | ❔ | ❌ | 🧪 |
 | Log estruturado | ❔ | ❌ | ✅ |
 | Interface em vários idiomas | ❌ | ❌ | ✅ |
 
@@ -279,6 +282,7 @@ Toda análise termina em um de quatro estados:
 | Windows | x86-64 | Instalador `.exe`, portátil `.zip` | Versão de teste: [baixar](https://github.com/RustDroid/rustodin/releases) |
 | Windows | ARM64 | Instalador `.exe`, portátil `.zip` | Não publicado |
 | Linux | x86-64, ARM64 | AppImage, `.deb`, `.rpm`, `.tar.gz` | Não publicado |
+| Arch Linux | x86-64 | `.pkg.tar.zst` ou [PKGBUILD](packaging/arch/PKGBUILD) | Não publicado |
 | macOS | Apple Silicon, Intel | `.dmg` | Não publicado |
 
 <details>
@@ -298,10 +302,11 @@ Drivers e conflitos: [docs/installation/windows.md](docs/installation/windows.md
 ```bash
 sudo apt install ./rustodin_*.deb        # Debian, Ubuntu, Mint
 sudo dnf install ./rustodin-*.rpm        # Fedora
+sudo pacman -U ./rustodin-*.pkg.tar.zst  # Arch, CachyOS, EndeavourOS, Manjaro
 chmod +x Rustodin-*.AppImage && ./Rustodin-*.AppImage
 ```
 
-O DEB e o RPM instalam a regra udev. Para o AppImage ou o arquivo compactado, instale-a uma vez para nunca precisar executar o Rustodin como root:
+Esses três pacotes instalam a regra udev. Para o AppImage ou o arquivo compactado, instale-a uma vez para nunca precisar executar o Rustodin como root:
 
 ```bash
 sudo cp packaging/linux/60-rustodin.rules /etc/udev/rules.d/
@@ -345,10 +350,12 @@ Get-FileHash .\Rustodin-setup-x64.exe -Algorithm SHA256   # compare com o SHA256
 1. **Faça um backup.** Considere que tudo no aparelho pode ser perdido.
 2. **Solte a pasta do firmware** na janela. BL, AP, CP e CSC são preenchidos quando a identificação é confiável.
 3. **Conecte o aparelho** com o Android ligado e a depuração USB autorizada. O Rustodin lê o modelo, o bootloader e o CSC exatos.
-4. **Analise** e depois **simule**. Leia o relatório. Nenhuma das duas etapas grava nada.
+4. **Analise** e leia o relatório. Nada é gravado.
 5. **Reinicie em Download Mode** pelo botão Reiniciar e decida a partir daí.
 
-Não tem um aparelho à mão? **Opções → Simulador** percorre todo o processo com o aparelho simulado e um firmware de exemplo.
+**Uma custom ROM ou atualização em ZIP?** Na página **Sideload**, escolha o arquivo e confirme uma vez. O aparelho reinicia no recovery, recebe o pacote, e os logs da instalação vêm para o computador quando o recovery permite.
+
+Não tem um aparelho à mão? Ligue o simulador em **Ajustes**. Ele percorre todo o processo com um aparelho simulado e um firmware de exemplo, e também ensaia uma gravação sem gravar nada.
 
 O mesmo motor funciona na linha de comando:
 
@@ -356,6 +363,7 @@ O mesmo motor funciona na linha de comando:
 rustodin-cli analyze ~/Downloads/firmware
 rustodin-cli dry-run ~/Downloads/firmware --pit device.pit
 rustodin-cli flash ~/Downloads/firmware --simulate disconnect
+rustodin-cli sideload rom.zip --confirm
 rustodin-cli devices
 rustodin-cli explain FW-BOOT-002
 ```
@@ -399,7 +407,9 @@ Os pacotes são tratados como entrada hostil: caminhos fora da pasta, links, bom
 | Reiniciar em Recovery, Download Mode ou sistema | ADB autorizado | O serviço `reboot:`, que é documentado |
 | Baixar o ADB | Internet e `curl` | Versão fixa do Google, conferida por SHA-256. Só quando você pede |
 | Atualizar as informações do aparelho | ADB autorizado | Propriedades do sistema, bateria e armazenamento |
-| Identificar no Download Mode | Acesso USB | Consulta que só lê, enviada apenas quando você pede |
+| ADB Sideload | ADB autorizado ou um recovery | O serviço `sideload-host:`, que é documentado. Desativado no Download Mode |
+| Logs da instalação | Um recovery que dê acesso a eles, como o TWRP | Copia `/tmp/recovery.log` e o que o recovery deixou em `/cache` |
+| Identificar no Download Mode | Acesso USB | Consulta que só lê, enviada uma vez quando o aparelho aparece. **Ajustes** desliga |
 | Verificação do USB e do driver | Nada | Exame local. Nada é enviado ao aparelho |
 
 Uma ferramenta que não funciona no modo atual fica desativada e explica o motivo.
@@ -560,6 +570,7 @@ Um item só é marcado quando o trabalho terminou **e** os testes dele passam no
 - [ ] Comunicação USB, escrita e à espera de validação em aparelho real
 - [ ] Identificação do aparelho, escrita e à espera de validação em aparelho real
 - [ ] Integração com ADB autorizado, escrita e à espera de validação em aparelho real
+- [ ] ADB Sideload, escrito e à espera de validação em aparelho real
 - [x] Painel de informações do aparelho
 
 **Fase 3: firmware**
@@ -629,7 +640,7 @@ Nenhum código foi copiado desses projetos do protocolo. O [PROTOCOL.md](PROTOCO
 
 O Rustodin é software livre, sob a [licença MIT](LICENSE-MIT) ou a [licença Apache 2.0](LICENSE-APACHE), a que você preferir. Se você não disser o contrário, suas contribuições são licenciadas da mesma forma.
 
-As fontes Noto em `assets/fonts` têm licença própria, a [SIL Open Font License 1.1](assets/fonts/OFL.txt).
+As fontes Noto em `assets/fonts` têm licença própria, a [SIL Open Font License 1.1](assets/fonts/OFL.txt). Os ícones são [Material Symbols](https://github.com/google/material-design-icons), do Google, sob a Apache License 2.0.
 
 <div align="center">
 

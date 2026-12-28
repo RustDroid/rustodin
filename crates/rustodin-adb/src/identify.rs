@@ -7,6 +7,8 @@ use rustodin_core::{
     Confidence, ConnectionMode, DeviceFact, DeviceProfile, FirmwareVersion, Source,
 };
 
+use crate::AdbDevice;
+
 /// Parses the `[key]: [value]` lines of `getprop`.
 #[must_use]
 pub fn parse_properties(output: &str) -> HashMap<String, String> {
@@ -44,6 +46,28 @@ pub fn parse_storage(output: &str) -> Option<(u64, u64)> {
     Some((kib(1)?, kib(3)?))
 }
 
+/// What the list of devices alone says.
+pub(crate) fn from_list(device: &AdbDevice) -> DeviceProfile {
+    let mut profile = DeviceProfile::new(device.state.mode());
+    if let Some(model) = device.model_number() {
+        profile.set(
+            DeviceFact::Model,
+            model.as_str(),
+            Source::AdbProperty,
+            Confidence::High,
+        );
+    }
+    if let Some(codename) = &device.codename {
+        profile.set(
+            DeviceFact::Codename,
+            codename,
+            Source::AdbProperty,
+            Confidence::High,
+        );
+    }
+    profile
+}
+
 #[must_use]
 pub fn profile_from(
     mode: ConnectionMode,
@@ -62,7 +86,13 @@ pub fn profile_from(
         (DeviceFact::Manufacturer, &["ro.product.manufacturer"]),
         (
             DeviceFact::Model,
-            &["ro.product.model", "ro.product.vendor.model"],
+            // The first one comes from the bootloader. A custom recovery made
+            // for several models may give the number of another one.
+            &[
+                "ro.boot.em.model",
+                "ro.product.model",
+                "ro.product.vendor.model",
+            ],
         ),
         (
             DeviceFact::Codename,

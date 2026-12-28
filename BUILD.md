@@ -64,6 +64,8 @@ packaging/linux/rpm.sh target/
 packaging/linux/appimage.sh x86_64 Rustodin-x86_64.AppImage
 ```
 
+On Arch, `makepkg` in `packaging/arch` builds the commit that is checked out.
+
 The AppImage script downloads two tools of the AppImage project and checks their SHA-256.
 
 ### macOS
@@ -81,3 +83,4 @@ Signing and notarization: [release.md](docs/development/release.md).
 | :--- | :--- |
 | `ERRORS.md`, `guides/README.md` | `python3 scripts/generate_docs.py` |
 | Logo, banner, icons | `python3 scripts/branding.py` |
+| Icons of the window | `python3 scripts/icons.py`, with the two files that it asks for |

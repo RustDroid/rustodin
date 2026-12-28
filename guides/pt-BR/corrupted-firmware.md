@@ -14,7 +14,7 @@ O arquivo não confere com a própria soma de verificação ou não pode ser lid
 |---|---|
 | MD5 do pacote | Qualquer mudança depois que o arquivo foi empacotado |
 | Estrutura LZ4 e da imagem | Dano dentro de uma imagem |
-| SHA-256 na aba Firmware | Se duas cópias são idênticas |
+| SHA-256 na página Firmware | Se duas cópias são idênticas |
 
 > [!WARNING]
 > Nunca renomeie o arquivo nem tire o final `.md5` para passar pela verificação. O dano continua lá.

@@ -2,7 +2,7 @@ use std::io::{ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::time::Duration;
 
-use rustodin_core::{ConnectionMode, DeviceProfile};
+use rustodin_core::{ConnectionMode, DeviceProfile, ModelNumber, catalog};
 use rustodin_diagnostics::{Coded, ErrorCode};
 use serde::Serialize;
 
@@ -26,6 +26,8 @@ pub enum AdbError {
     Cancelled,
     #[error("unexpected answer from the ADB server: {0}")]
     Protocol(String),
+    #[error("the package could not be read: {0}")]
+    Package(std::io::Error),
 }
 
 impl Coded for AdbError {
@@ -38,6 +40,7 @@ impl Coded for AdbError {
             Self::NotInstalled => ErrorCode::AdbMissing,
             Self::Download(_) => ErrorCode::AdbDownload,
             Self::Cancelled => ErrorCode::SysCancelled,
+            Self::Package(_) => ErrorCode::IoRead,
         }
     }
 }
@@ -77,10 +80,70 @@ impl AdbState {
     }
 }
 
+/// One line of the list of devices.
+///
+/// The names are the ones a device gives when it connects, so they are there
+/// even in modes in which it answers no questions.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AdbDevice {
     pub serial: String,
     pub state: AdbState,
+    /// `SM_G780G`. The server replaces the punctuation.
+    pub model: Option<String>,
+    /// `r8q`
+    pub codename: Option<String>,
+}
+
+impl AdbDevice {
+    #[must_use]
+    pub fn new(serial: impl Into<String>, state: AdbState) -> Self {
+        Self {
+            serial: serial.into(),
+            state,
+            model: None,
+            codename: None,
+        }
+    }
+
+    /// Reads a line of `host:devices-l`, such as
+    /// `R5CT1234XYZ  device usb:1-4 product:r8qxx model:SM_G780G device:r8q transport_id:2`.
+    fn parse(line: &str) -> Option<Self> {
+        let mut words = line.split_whitespace();
+        let serial = words.next()?;
+        let state = AdbState::parse(words.next()?);
+        let field = |name: &str| {
+            line.split_whitespace()
+                .find_map(|word| word.strip_prefix(name))
+                .filter(|value| !value.is_empty())
+                .map(str::to_owned)
+        };
+        Some(Self {
+            serial: serial.to_owned(),
+            state,
+            model: field("model:"),
+            codename: field("device:"),
+        })
+    }
+
+    /// The model number, if the device gives one of Samsung's.
+    #[must_use]
+    pub fn model_number(&self) -> Option<ModelNumber> {
+        let model = self.model.as_deref()?.replacen('_', "-", 1);
+        // Without the hyphen it could be the number of any other brand.
+        (model.contains('-') || catalog::find(&model).is_some())
+            .then(|| ModelNumber::parse(&model))
+            .flatten()
+    }
+
+    /// Custom recoveries identify themselves on USB as Google, so there the
+    /// names are the only way to recognize a Samsung.
+    #[must_use]
+    pub fn is_samsung(&self) -> bool {
+        let known = |name: &String| catalog::by_codename(name).next().is_some();
+        self.model_number().is_some()
+            || (matches!(self.state, AdbState::Recovery | AdbState::Sideload)
+                && self.codename.as_ref().is_some_and(known))
+    }
 }
 
 /// Restarts offered by the ADB reboot service.
@@ -90,6 +153,8 @@ pub enum RebootTarget {
     System,
     Recovery,
     Download,
+    /// The recovery, already waiting for a package.
+    Sideload,
 }
 
 impl RebootTarget {
@@ -99,6 +164,7 @@ impl RebootTarget {
             Self::Recovery => "recovery",
             // Samsung's own name for this mode. `bootloader` also ends there.
             Self::Download => "download",
+            Self::Sideload => "sideload",
         }
     }
 }
@@ -136,21 +202,15 @@ impl Client {
 
     pub fn devices(&self) -> Result<Vec<AdbDevice>, AdbError> {
         Ok(self
-            .query("host:devices")?
+            .query("host:devices-l")?
             .lines()
-            .filter_map(|line| line.split_once('\t'))
-            .map(|(serial, state)| AdbDevice {
-                serial: serial.to_owned(),
-                state: AdbState::parse(state.trim()),
-            })
+            .filter_map(AdbDevice::parse)
             .collect())
     }
 
-    /// Runs one of the fixed, read-only commands used for identification.
-    fn shell(&self, serial: &str, command: &str) -> Result<String, AdbError> {
-        let mut stream = self.transport(serial)?;
-        send(&mut stream, &format!("shell:{command}"))?;
-        expect_okay(&mut stream)?;
+    /// Runs one of the fixed commands of this crate. None of them writes.
+    pub(crate) fn shell(&self, serial: &str, command: &str) -> Result<String, AdbError> {
+        let stream = self.open(serial, &format!("shell:{command}"))?;
         let mut output = Vec::new();
         stream
             .take(MAX_OUTPUT)
@@ -159,14 +219,33 @@ impl Client {
         Ok(String::from_utf8_lossy(&output).into_owned())
     }
 
+    /// Starts a service whose end is the device going away. Returns what it
+    /// says until then, which is usually nothing.
+    pub(crate) fn last_words(&self, serial: &str, service: &str) -> Result<String, AdbError> {
+        let stream = self.open(serial, service)?;
+        let mut output = Vec::new();
+        // Leaving early could stop the command. Not hearing anything is fine.
+        let _ = stream.take(MAX_OUTPUT).read_to_end(&mut output);
+        Ok(String::from_utf8_lossy(&output).trim().to_owned())
+    }
+
     /// Reads everything the Device Information tab shows.
     pub fn identify(&self, device: &AdbDevice) -> Result<DeviceProfile, AdbError> {
         match device.state {
             AdbState::Unauthorized => return Err(AdbError::Unauthorized),
             AdbState::Offline => return Err(AdbError::Offline),
+            // Nothing can be asked in this mode.
+            AdbState::Sideload => return Ok(identify::from_list(device)),
             _ => {}
         }
-        let properties = self.shell(&device.serial, "getprop")?;
+        let properties = match self.shell(&device.serial, "getprop") {
+            Ok(text) => text,
+            // The recovery of Samsung has no shell.
+            Err(AdbError::Refused(_)) if device.state == AdbState::Recovery => {
+                return Ok(identify::from_list(device));
+            }
+            Err(error) => return Err(error),
+        };
         // Recovery images often lack these two. Their absence is not an error.
         let battery = self
             .shell(&device.serial, "dumpsys battery")
@@ -174,18 +253,30 @@ impl Client {
         let storage = self
             .shell(&device.serial, "df -k /data")
             .unwrap_or_default();
-        Ok(identify::profile_from(
-            device.state.mode(),
-            &properties,
-            &battery,
-            &storage,
-        ))
+        let mut profile =
+            identify::profile_from(device.state.mode(), &properties, &battery, &storage);
+        for (fact, value) in identify::from_list(device).facts {
+            profile.facts.entry(fact).or_insert(value);
+        }
+        Ok(profile)
     }
 
     pub fn reboot(&self, serial: &str, target: RebootTarget) -> Result<(), AdbError> {
+        let answer = self.last_words(serial, &format!("reboot:{}", target.argument()))?;
+        // The answer to a refused restart is a sentence. Until Android 9 only
+        // a rooted system goes straight to the sideload.
+        if answer.contains("root") || answer.contains("failed") {
+            return Err(AdbError::Refused(answer));
+        }
+        Ok(())
+    }
+
+    /// Connects to a service of a device.
+    pub(crate) fn open(&self, serial: &str, service: &str) -> Result<TcpStream, AdbError> {
         let mut stream = self.transport(serial)?;
-        send(&mut stream, &format!("reboot:{}", target.argument()))?;
-        expect_okay(&mut stream)
+        send(&mut stream, service)?;
+        expect_okay(&mut stream)?;
+        Ok(stream)
     }
 
     fn transport(&self, serial: &str) -> Result<TcpStream, AdbError> {
@@ -254,9 +345,51 @@ fn read_text(stream: &mut TcpStream) -> Result<String, AdbError> {
     Ok(String::from_utf8_lossy(&text).into_owned())
 }
 
-fn broken(error: &std::io::Error) -> AdbError {
+pub(crate) fn broken(error: &std::io::Error) -> AdbError {
     match error.kind() {
         ErrorKind::ConnectionRefused => AdbError::NoServer(error.to_string()),
         _ => AdbError::Protocol(error.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_list_of_devices_gives_the_names() {
+        let line = "R5CT1234XYZ            sideload usb:1-4 product:r8qxx model:SM_G780G \
+                    device:r8q transport_id:2";
+        let device = AdbDevice::parse(line).unwrap();
+        assert_eq!(device.serial, "R5CT1234XYZ");
+        assert_eq!(device.state, AdbState::Sideload);
+        assert_eq!(device.codename.as_deref(), Some("r8q"));
+        assert_eq!(device.model_number().unwrap().as_str(), "SM-G780G");
+        assert!(device.is_samsung());
+        let bare = AdbDevice::parse("ABC\tunauthorized transport_id:1").unwrap();
+        assert_eq!(bare, AdbDevice::new("ABC", AdbState::Unauthorized));
+        assert_eq!(AdbDevice::parse(""), None);
+    }
+
+    #[test]
+    fn other_brands_are_not_taken_for_a_samsung() {
+        let device = |model: &str, codename: &str, state| AdbDevice {
+            model: Some(model.into()),
+            codename: Some(codename.into()),
+            ..AdbDevice::new("X", state)
+        };
+        for (model, codename) in [
+            ("Pixel_5", "redfin"),
+            ("M2101K6G", "sweet"),
+            ("sdk_gphone64_x86_64", "emu64xa"),
+            ("LM_G710", "judyln"),
+        ] {
+            for state in [AdbState::Device, AdbState::Recovery] {
+                assert!(!device(model, codename, state).is_samsung(), "{model}");
+            }
+        }
+        // A custom recovery with a name of its own.
+        assert!(device("twrp_r8q", "r8q", AdbState::Recovery).is_samsung());
+        assert!(!device("twrp_r8q", "r8q", AdbState::Device).is_samsung());
     }
 }

@@ -2,15 +2,14 @@
 
 use eframe::egui::{
     Align2, Color32, CornerRadius, FontId, Grid, Label, OpenUrl, Pos2, Rect, RichText, Role,
-    ScrollArea, Sense, Shape, Stroke, StrokeKind, TextEdit, Ui, WidgetInfo, pos2, text::LayoutJob,
-    vec2,
+    ScrollArea, Sense, Shape, Stroke, Ui, WidgetInfo, pos2, text::LayoutJob, vec2,
 };
 use rustodin_core::Lang;
 use rustodin_guides::{Block, Category, Diagram, Guide, NoteKind, Span, Target, find, search};
 
 use crate::gui::Rustodin;
-use crate::theme::{Tone, bold};
-use crate::widgets::{empty, group, icon, is_dark, mono, notice};
+use crate::theme::{Tone, bold, colors};
+use crate::widgets::{Look, button, empty, field, group, icon, mono, notice};
 
 #[derive(Debug, Default)]
 pub(crate) struct GuidePanel {
@@ -51,7 +50,7 @@ impl Rustodin {
     fn guide_list(&mut self, ui: &mut Ui) {
         let lang = self.lang;
         let hint = format!("{} {}", icon::SEARCH, lang.t("gui.guide.search"));
-        let field = TextEdit::singleline(&mut self.guide.query)
+        let field = field(&mut self.guide.query)
             .hint_text(hint)
             .desired_width(f32::INFINITY);
         let response = ui.add(field).accessible_name(lang.t("gui.guide.search"));
@@ -105,13 +104,10 @@ impl Rustodin {
     fn read_guide(&mut self, ui: &mut Ui, guide: &'static Guide) {
         let lang = self.lang;
         ui.horizontal(|ui| {
-            if ui
-                .button(format!("◀ {}", lang.t("gui.guide.back")))
-                .clicked()
-            {
+            if button(ui, Look::Tonal, icon::BACK, lang.t("gui.guide.back")).clicked() {
                 self.guide.path.pop();
             }
-            if ui.button(lang.t("gui.guide.all")).clicked() {
+            if button(ui, Look::Tonal, "", lang.t("gui.guide.all")).clicked() {
                 self.guide.path.clear();
             }
             ui.weak(lang.t(guide.category.key()));
@@ -214,7 +210,7 @@ fn show_spans(ui: &mut Ui, spans: &[Span], target: &mut Option<Target>) {
                 Span::Text(text) => {
                     let (circle, rest) = verdict_circle(text);
                     if let Some(tone) = circle {
-                        ui.label(RichText::new(icon::DOT).color(tone.ink(is_dark(ui))));
+                        ui.label(RichText::new(icon::DOT).color(tone.ink(colors(ui))));
                     }
                     ui.label(rest);
                 }
@@ -271,11 +267,12 @@ fn show_diagram(ui: &mut Ui, diagram: &Diagram) {
 
     let font = FontId::proportional(12.5);
     let ink = ui.visuals().text_color();
+    let inside = colors(ui).on_primary_container;
     let galleys: Vec<_> = diagram
         .nodes
         .iter()
         .map(|text| {
-            let mut job = LayoutJob::simple(text.clone(), font.clone(), ink, node_width - 14.0);
+            let mut job = LayoutJob::simple(text.clone(), font.clone(), inside, node_width - 16.0);
             job.halign = eframe::egui::Align::Center;
             ui.painter().layout_job(job)
         })
@@ -314,9 +311,9 @@ fn show_diagram(ui: &mut Ui, diagram: &Diagram) {
         })
         .collect();
 
-    let dark = is_dark(ui);
+    let scheme = colors(ui);
     let painter = ui.painter_at(area.expand(2.0));
-    let line = Stroke::new(1.5, Tone::Grey.ink(dark));
+    let line = Stroke::new(1.5, Tone::Grey.ink(scheme));
     for edge in &diagram.edges {
         let (from, to) = (rects[edge.from], rects[edge.to]);
         let (start, end) = if horizontal {
@@ -334,13 +331,7 @@ fn show_diagram(ui: &mut Ui, diagram: &Diagram) {
         }
     }
     for (rect, galley) in rects.iter().zip(galleys) {
-        painter.rect(
-            *rect,
-            CornerRadius::same(5),
-            Tone::Blue.fill(dark),
-            Stroke::new(1.0, Tone::Blue.ink(dark)),
-            StrokeKind::Inside,
-        );
+        painter.rect_filled(*rect, CornerRadius::same(14), scheme.primary_container);
         // Centered text is positioned by its middle.
         let at = pos2(rect.center().x, rect.center().y - galley.size().y / 2.0);
         painter.galley(at, galley, Color32::PLACEHOLDER);

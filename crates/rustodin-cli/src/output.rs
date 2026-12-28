@@ -4,7 +4,7 @@ use std::io::{IsTerminal, Write, stderr};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use rustodin_app::{App, Event, OperationReport, ProgressUpdate, StepOutcome};
-use rustodin_core::{FirmwareFact, Lang, Sanitizer, format};
+use rustodin_core::{AppState, FirmwareFact, Lang, Sanitizer, format};
 use rustodin_diagnostics::Diagnosis;
 use rustodin_validator::{Outcome, Report, Verdict};
 
@@ -58,6 +58,7 @@ pub(crate) fn open(lang: Option<Lang>, verbose: bool) -> (App, Arc<Mutex<Outcome
     let outcomes = Arc::new(Mutex::new(Outcomes::default()));
     let shared = Arc::clone(&outcomes);
     let mut progress = ProgressLine::default();
+    let mut waited = false;
     // Known only after the settings are read, which happens below.
     let language = Arc::new(OnceLock::new());
     let known = Arc::clone(&language);
@@ -72,7 +73,14 @@ pub(crate) fn open(lang: Option<Lang>, verbose: bool) -> (App, Arc<Mutex<Outcome
             }
         }
         Event::Finished(_) => progress.clear(),
-        Event::Changed(_) => {}
+        Event::Changed(snapshot) => {
+            let waiting = snapshot.state == AppState::Waiting;
+            if waiting && !waited {
+                let lang = known.get().copied().unwrap_or_default();
+                eprintln!("{}…", lang.t("log.sideload_wait"));
+            }
+            waited = waiting;
+        }
     }));
     app.adjust(|settings| {
         settings.language = lang.or(settings.language);
@@ -98,8 +106,9 @@ impl ProgressLine {
             return;
         }
         self.last = Some(step);
+        let about = if update.approximate { "~" } else { "" };
         let mut line = format!(
-            "{:5.1}%  {}",
+            "{about}{:5.1}%  {}",
             fraction * 100.0,
             format::clock(update.elapsed)
         );
@@ -208,7 +217,11 @@ pub(crate) fn operation(report: &OperationReport, lang: Lang) {
             report.partitions.join(", ")
         );
     }
-    let result = if report.success { "PASS" } else { "FAIL" };
+    let result = match (report.success, report.confirmed) {
+        (true, true) => "PASS",
+        (true, false) => "SENT",
+        (false, _) => "FAIL",
+    };
     println!(
         "\n{result}: {} · {} · {}",
         lang.t(report.operation.key()),
