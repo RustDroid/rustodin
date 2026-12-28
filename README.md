@@ -275,14 +275,14 @@ Every analysis ends in one of four states:
 </div>
 
 > [!NOTE]
-> **Only a test version for Windows is published**, on the [Releases page](https://github.com/RustDroid/rustodin/releases). The other packages are built by CI for testing and are available, to signed-in GitHub users, as artifacts of each [Packages run](https://github.com/RustDroid/rustodin/actions/workflows/packages.yml).
+> **Only test versions for Windows and Arch Linux are published**, on the [Releases page](https://github.com/RustDroid/rustodin/releases). The other packages are built by CI for testing and are available, to signed-in GitHub users, as artifacts of each [Packages run](https://github.com/RustDroid/rustodin/actions/workflows/packages.yml).
 
 | Platform | Architecture | Package | Download |
 |---|---|---|---|
 | Windows | x86-64 | Installer `.exe`, portable `.zip` | Test version: [download](https://github.com/RustDroid/rustodin/releases) |
 | Windows | ARM64 | Installer `.exe`, portable `.zip` | Not released |
 | Linux | x86-64, ARM64 | AppImage, `.deb`, `.rpm`, `.tar.gz` | Not released |
-| Arch Linux | x86-64 | `.pkg.tar.zst`, or [PKGBUILD](packaging/arch/PKGBUILD) | Not released |
+| Arch Linux | x86-64 | `.pkg.tar.zst`, or [PKGBUILD](packaging/arch/PKGBUILD) | Test version: [download](https://github.com/RustDroid/rustodin/releases) |
 | macOS | Apple Silicon, Intel | `.dmg` | Not released |
 
 <details>

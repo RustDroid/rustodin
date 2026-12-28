@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.1.0-alpha.3] - 2026-12-28
+
+Test version, published for Windows x86-64 and Arch Linux x86-64. Nothing was tested on a physical device.
+
 ### Added
 
 - ADB Sideload: choose the package, confirm once, and Rustodin restarts the device, sends the package and copies the installation logs. It is off in Download Mode. Also in the command line, as `sideload` and `reboot sideload`.
