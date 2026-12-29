@@ -11,7 +11,7 @@ Um recovery é feito para um modelo e, às vezes, para uma versão do Android. S
 ## Como o Rustodin ajuda
 
 - A análise mostra se a imagem tem o bloco de assinatura da Samsung.
-- Com o bootloader bloqueado, uma imagem sem assinatura aparece como incompatível.
-- Com o estado do bloqueio desconhecido, o resultado é não verificado.
+- Quando o Android informa que o bootloader está bloqueado, ou não informa nada, a análise pede a sua atenção.
+- Sistemas modificados costumam informar que ele está bloqueado em aparelhos desbloqueados. Continue só se você mesmo fez o desbloqueio. Um aparelho bloqueado de verdade recusa a imagem.
 
 Veja [o que o desbloqueio exige](unlock-requirements.md).

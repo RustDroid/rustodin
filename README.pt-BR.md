@@ -38,7 +38,7 @@ Uma ferramenta de firmware multiplataforma para aparelhos Samsung Galaxy, feita 
 </div>
 
 > [!CAUTION]
-> **Versão de desenvolvimento.** O motor de gravação passa nos testes com o simulador interno e **não foi validado em aparelhos reais**. A gravação em aparelhos físicos vem desligada e é marcada como experimental.
+> **Versão de desenvolvimento.** O motor de gravação passa nos testes com o simulador interno e **não foi validado com firmware completo em aparelhos reais**. Até agora, só um recovery e um vbmeta foram gravados em [um aparelho físico](COMPATIBILITY.md#tested-devices). A gravação em aparelhos físicos vem desligada e é marcada como experimental.
 
 <details>
 <summary><b>Índice</b></summary>
@@ -103,7 +103,7 @@ O que muda é tudo em volta desse botão. O Rustodin lê o firmware antes de toc
 
 ## ✨ Recursos
 
-**Legenda:** ✅ Implementado e testado no CI · 🧪 Experimental, sem validação em aparelho real · 🟡 Parcial · 📋 Planejado
+**Legenda:** ✅ Implementado e testado no CI · 🧪 Experimental, com pouca ou nenhuma validação em aparelho real · 🟡 Parcial · 📋 Planejado
 
 <table>
 <tr>
@@ -246,7 +246,7 @@ Toda análise termina em um de quatro estados:
 | Linux | ❌ | ✅ | 🧪 |
 | macOS | ❌ | ✅ | 🧪 |
 | Código-fonte disponível | ❌ | ✅ | ✅ |
-| Validado em aparelhos reais | ✅ | ✅ | ❌ |
+| Validado em aparelhos reais | ✅ | ✅ | 🟡 |
 | Interface nativa | ✅ | ✅ | ✅ |
 | Tema escuro | ❔ | ❌ | ✅ |
 | Detecção automática do firmware | ❔ | ❌ | ✅ |
@@ -376,13 +376,18 @@ rustodin-cli explain FW-BOOT-002
 
 ## 📱 Aparelhos suportados
 
-**Nenhum aparelho foi validado ainda.** Um modelo só entra na lista depois que alguém conclui as etapas do [relatório de compatibilidade](https://github.com/RustDroid/rustodin/issues/new?template=device_compatibility.yml) no próprio aparelho, com os logs.
+**Nenhum aparelho foi validado com firmware completo ainda.** Para incluir o seu, preencha o [relatório de compatibilidade](https://github.com/RustDroid/rustodin/issues/new?template=device_compatibility.yml). Os passos que só leem já bastam.
+
+| Modelo | Bootloader | Sistema | Nível | O que foi testado |
+|---|---|---|---|---|
+| Galaxy A01, `SM-A015M` | `A015MUBS5CWI3` | Linux | Parcial | Recovery e vbmeta. O aparelho iniciou depois |
 
 | Nível | Significado |
 |---|---|
-| Confirmado | Gravação concluída e conferida em aparelho real, com log publicado |
+| Confirmado | Firmware completo gravado em aparelho real, com log publicado |
+| Parcial | Algumas imagens gravadas e o aparelho iniciou; nada se sabe sobre as outras |
 | Somente leitura | Detecção, identificação e leitura do PIT confirmadas, sem tentativa de gravação |
-| Simulado | Funciona apenas com o simulador. **É onde tudo está hoje.** |
+| Simulado | Funciona apenas com o simulador. **É onde o firmware completo está hoje.** |
 | Bloqueado | O aparelho ou a política dele recusa operações no Download Mode |
 
 A matriz está em [COMPATIBILITY.md](COMPATIBILITY.md).
@@ -589,10 +594,10 @@ Um item só é marcado quando o trabalho terminou **e** os testes dele passam no
 **Fase 4: gravação**
 
 - [x] Simulação sem gravação
-- [ ] Motor de gravação, funciona com o simulador e espera validação em aparelho real
+- [ ] Motor de gravação, gravou um recovery e um vbmeta em um aparelho e espera validação com firmware completo
 - [x] Acompanhamento do progresso
 - [x] Diagnóstico de erros
-- [ ] Validação em aparelhos reais
+- [ ] Validação em aparelhos reais, iniciada com um aparelho
 
 **Fase 5: distribuição**
 

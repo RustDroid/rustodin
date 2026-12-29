@@ -139,9 +139,13 @@ fn a_custom_image_asks_for_attention_and_is_not_blocked() {
         fixture.device.facts.clear();
         let report = fixture.report();
         assert_eq!(report.verdict, Verdict::Attention, "{:#?}", report.checks);
-        // A device that says it is locked refuses the image.
+        // Modified systems say "locked" on unlocked devices, so it only warns.
         let locked = single_image(name).with(DeviceFact::BootloaderLock, "locked");
-        assert_eq!(locked.report().verdict, Verdict::Incompatible);
+        let report = locked.report();
+        assert_eq!(report.verdict, Verdict::Attention, "{:#?}", report.checks);
+        let check = report.get(CheckId::Signature).unwrap();
+        assert_eq!(check.outcome, Outcome::Attention);
+        assert_eq!(check.code, Some(ErrorCode::DevLocked));
     }
 }
 

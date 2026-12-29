@@ -279,8 +279,8 @@ fixes = ["Charge to at least 50%"]
 
 ["DEV-006"]
 name = "Locked bootloader"
-what = "The bootloader is locked, so the device refuses images that Samsung did not sign."
-causes = ["The official unlock was not done", "The manufacturer or carrier does not allow unlocking this model"]
+what = "With a locked bootloader, the device refuses images that Samsung did not sign. Android said that it is locked, or did not say anything."
+causes = ["The official unlock was not done", "A modified system says that it is locked, although it is not", "The manufacturer or carrier does not allow unlocking this model"]
 fixes = ["Use official firmware", "Read in the guide what the official unlock requires and what it erases"]
 
 ["DEV-007"]

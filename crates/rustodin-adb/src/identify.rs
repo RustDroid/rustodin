@@ -142,14 +142,16 @@ pub fn profile_from(
             baseband.split(',').next().unwrap_or(baseband),
         );
     }
-    if let Some(locked) = first(&["ro.boot.flash.locked"]) {
-        set(
-            DeviceFact::BootloaderLock,
-            if locked == "0" { "unlocked" } else { "locked" },
-        );
-    }
     if let Some(csc) = csc(&first) {
         set(DeviceFact::Csc, &csc);
+    }
+    if let Some((state, confidence)) = bootloader_lock(&first) {
+        profile.set(
+            DeviceFact::BootloaderLock,
+            state,
+            Source::AdbProperty,
+            confidence,
+        );
     }
     if let Some(version) = profile.bootloader() {
         let revision = version.bootloader.to_string();
@@ -189,6 +191,25 @@ pub fn profile_from(
         );
     }
     profile
+}
+
+/// What Android says about the lock of the bootloader.
+///
+/// Modified systems often say "locked" on an unlocked device, to please apps
+/// that check it, and may forget one of the properties. Nothing gains from
+/// saying "unlocked" on a locked one, so that answer wins.
+fn bootloader_lock<'a>(
+    first: &impl Fn(&[&str]) -> Option<&'a String>,
+) -> Option<(&'static str, Confidence)> {
+    let locked = first(&["ro.boot.flash.locked"]);
+    let says = |key: &str, value: &str| first(&[key]).is_some_and(|v| v == value);
+    let unlocked = locked.is_some_and(|v| v == "0")
+        || says("ro.boot.vbmeta.device_state", "unlocked")
+        || says("ro.boot.verifiedbootstate", "orange");
+    if unlocked {
+        return Some(("unlocked", Confidence::High));
+    }
+    locked.map(|_| ("locked", Confidence::Medium))
 }
 
 /// `60101` is One UI 6.1.1.
@@ -253,6 +274,29 @@ mod tests {
             None,
             "absent stays unavailable"
         );
+    }
+
+    #[test]
+    fn one_unlocked_answer_is_worth_more_than_a_locked_one() {
+        let lock = |properties: &str| {
+            let profile = profile_from(ConnectionMode::AndroidAdb, properties, "", "");
+            let value = profile.get(DeviceFact::BootloaderLock)?;
+            Some((value.value.clone(), value.confidence))
+        };
+        let locked = "[ro.boot.flash.locked]: [1]\n";
+        let unlocked = Some(("unlocked".to_owned(), Confidence::High));
+        assert_eq!(lock(""), None);
+        assert_eq!(
+            lock(locked),
+            Some(("locked".to_owned(), Confidence::Medium))
+        );
+        assert_eq!(lock("[ro.boot.flash.locked]: [0]"), unlocked);
+        for forgotten in [
+            "[ro.boot.verifiedbootstate]: [orange]",
+            "[ro.boot.vbmeta.device_state]: [unlocked]",
+        ] {
+            assert_eq!(lock(&format!("{locked}{forgotten}")), unlocked);
+        }
     }
 
     #[test]

@@ -2,15 +2,18 @@
 
 ## Tested devices
 
-**None yet.** The flash engine has only met the simulator. This table gets a row when someone tests a physical device and publishes the log.
+**One device so far, and only with small images.** No complete firmware was flashed on a physical device yet.
 
-| Model | Android | Bootloader | System and driver | Level | Report |
+| Model | Android | Bootloader | System and driver | Level | What was tested |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| | | | | | |
+| Galaxy A01, `SM-A015M` | Not informed | `A015MUBS5CWI3` | Linux | Partial | A recovery and a vbmeta image were flashed. Their SHA-256 was checked afterwards, and the device started. **Complete firmware was not tested** |
+
+The row of the `SM-A015M` was reported by a member of the project in December 2026. Its log is not public yet.
 
 | Level | Meaning |
 | :--- | :--- |
-| Confirmed | A flash finished, the device started, and the log is public |
+| Confirmed | A complete firmware was flashed, the device started, and the log is public |
+| Partial | Some images were flashed and the device started. Nothing is known about the others |
 | Read-only | Detection, identification and reading of the partition table work. Nothing was written |
 | Simulated | Works only with the simulator |
 | Blocked | The device or its policy refuses Download Mode operations |
@@ -51,7 +54,7 @@ Each check has one of four results: passed, attention, failed or unknown. The ve
 
 Official firmware that is intact and blocked only because it was not recognized as being for the device can be accepted, after several warnings. [How that is decided](ARCHITECTURE.md#the-one-exception-to-a-blocked-flash).
 
-A recovery or vbmeta image on its own names no model, so that check asks for attention and does not block. If the device reports a locked bootloader, an image without Samsung's signature is still blocked, because the device would refuse it.
+A recovery or vbmeta image on its own names no model, so that check asks for attention and does not block. When Android says that the bootloader is locked, the analysis warns and leaves the decision to you, because modified systems often say so on an unlocked device. If it really is locked, the device refuses the image.
 
 No verdict means "safe". 🟢 says that no known incompatibility was found.
 

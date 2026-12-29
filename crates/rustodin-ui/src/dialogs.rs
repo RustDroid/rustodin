@@ -44,7 +44,8 @@ pub(crate) enum Dialog {
         /// Only asked when the file seems to be for another device.
         checked: bool,
     },
-    /// Shown before a custom recovery or vbmeta, until the user hides it.
+    /// Shown before a custom recovery or vbmeta, until the user hides it. It
+    /// always comes back when Android says that the bootloader is locked.
     CustomImage {
         hide: bool,
     },
@@ -571,6 +572,13 @@ impl Rustodin {
             icon::WARNING,
             lang.t("gui.custom_image.title"),
         );
+        let locked = self.snapshot.says_locked();
+        if locked {
+            notice(ui, Tone::Amber, icon::WARNING, |ui| {
+                ui.label(lang.t("gui.custom_image.locked"));
+            });
+            ui.add_space(4.0);
+        }
         for key in [
             "gui.custom_image.unlocked",
             "gui.custom_image.knox",
@@ -579,7 +587,9 @@ impl Rustodin {
             ui.label(format!("• {}", lang.t(key)));
             ui.add_space(3.0);
         }
-        tick(ui, hide, lang.t("gui.custom_image.hide"));
+        if !locked {
+            tick(ui, hide, lang.t("gui.custom_image.hide"));
+        }
         footer(ui, |ui| {
             let go = button(
                 ui,

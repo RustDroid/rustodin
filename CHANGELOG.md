@@ -4,6 +4,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Security
+
+- The technical log no longer keeps what a device says about itself before the session, only its length. It showed the first 32 bytes of that answer, which can hold part of the unique number of the device. Error messages about the connection showed it too. **Do not publish technical logs saved by 0.1.0-alpha.4 or older.**
+
+### Changed
+
+- A bootloader that Android says is locked no longer blocks a recovery or vbmeta image. Modified systems often say so on unlocked devices. Rustodin warns, always, and a device that is really locked refuses the image.
+- When any property of Android says that the bootloader is unlocked, that answer wins.
+- The simulated device refuses unsigned boot and recovery images, except in the scenario of the unlocked bootloader.
+- The first physical device is in the [list of tested devices](COMPATIBILITY.md#tested-devices): a recovery and a vbmeta image on an `SM-A015M`. Complete firmware was not tested yet.
+
 ## [0.1.0-alpha.4] - 2026-12-28
 
 Test version, published for Windows, Linux and macOS, on x86-64 and ARM64. No flash was validated on a physical device.

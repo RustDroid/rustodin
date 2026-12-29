@@ -324,10 +324,10 @@ fn an_unrecognized_official_firmware_needs_every_confirmation() {
     window.until("flash", |w| w.state() == AppState::Completed);
 }
 
-#[test]
-fn the_warning_about_custom_images_can_be_hidden() {
-    let mut window = Window::english();
-    window.simulate(Scenario::UnlockedBootloader);
+/// A recovery without a signature, analyzed for a simulated device.
+fn with_custom_image(settings: Settings, scenario: Scenario) -> Window {
+    let mut window = Window::open(settings, [1180.0, 780.0]);
+    window.simulate(scenario);
     window.send(Command::Reset);
     window.until("reset", |w| w.snapshot().firmware.is_empty());
     let image = window.dir.path().join("recovery.img");
@@ -339,6 +339,13 @@ fn the_warning_about_custom_images_can_be_hidden() {
         !w.snapshot().firmware.is_empty() && !w.state().is_busy()
     });
     window.analyze();
+    window
+}
+
+#[test]
+fn the_warning_about_custom_images_can_be_hidden() {
+    let settings = settings(Lang::EnUs, Preference::Light);
+    let mut window = with_custom_image(settings, Scenario::UnlockedBootloader);
     let start = |window: &mut Window| {
         window
             .harness
@@ -355,6 +362,27 @@ fn the_warning_about_custom_images_can_be_hidden() {
     window.settle();
     start(&mut window);
     window.harness.get_by_label("Start the simulated flash?");
+}
+
+/// Modified systems say so on unlocked devices, so it must not block. The
+/// warning comes back even for who hid it.
+#[test]
+fn a_bootloader_said_to_be_locked_warns_and_does_not_block() {
+    let settings = Settings {
+        hide_image_warning: true,
+        ..settings(Lang::PtBr, Preference::Light)
+    };
+    let mut window = with_custom_image(settings, Scenario::Success);
+    window
+        .harness
+        .key_press_modifiers(Modifiers::COMMAND, Key::Enter);
+    window.settle();
+    window
+        .harness
+        .get_by_label_contains("O Android informa que o bootloader");
+    window.screenshot("custom-image-locked-light-pt");
+    window.click("Entendi, continuar");
+    window.harness.get_by_label("Iniciar o flash simulado?");
 }
 
 #[test]

@@ -8,7 +8,7 @@ use std::time::Duration;
 use rustodin_pit::{BinaryType, Pit};
 use rustodin_protocol::{CONTROL_LEN, Transport, TransportError, TransportKind, wire};
 
-use crate::{MODEL, Scenario, VERSION, partition_table};
+use crate::{MODEL, Scenario, UNIT, VERSION, partition_table};
 
 /// What a partition received.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -44,6 +44,9 @@ struct State {
     announced: Option<u64>,
     written: BTreeMap<String, Written>,
     pending: Vec<u8>,
+    /// Whether the image that is arriving is a boot image in which no signer
+    /// block was seen. `None` before its first block.
+    unsigned: Option<bool>,
     violations: Vec<String>,
     connected: bool,
     silent: bool,
@@ -93,6 +96,7 @@ impl SimulatedDevice {
                 announced: None,
                 written: BTreeMap::new(),
                 pending: Vec::new(),
+                unsigned: None,
                 violations: Vec::new(),
                 connected: true,
                 silent: false,
@@ -142,6 +146,7 @@ impl SimulatedDevice {
         state.phase = Phase::Idle;
         state.outbox.clear();
         state.pending.clear();
+        state.unsigned = None;
         state.part_len = 128 * 1024;
         state.image_bytes = 0;
         state.connected = true;
@@ -268,8 +273,9 @@ impl State {
                 self.outbox.push_back(wire::HELLO_REPLY.to_vec());
             }
             (Phase::Idle, wire::INFO) => {
-                let text =
-                    format!("@#MODEL={MODEL};VENDOR=RUSTODIN;SALES=SIM;VER={VERSION};DID=00;@#");
+                let text = format!(
+                    "@#MODEL={MODEL};UN={UNIT};VENDOR=RUSTODIN;SALES=SIM;VER={VERSION};DID=00;@#"
+                );
                 self.outbox.push_back(text.into_bytes());
             }
             (Phase::Idle | Phase::Ended | Phase::Closed, _)
@@ -365,6 +371,10 @@ impl State {
         if self.keep_data {
             self.pending.extend_from_slice(data);
         }
+        let unsigned = self
+            .unsigned
+            .unwrap_or_else(|| data.starts_with(b"ANDROID!"));
+        self.unsigned = Some(unsigned && !data.windows(11).any(|w| w == b"SignerVer02"));
         let failing = self.image_bytes > self.fail_after;
         match self.scenario {
             Scenario::Disconnect if failing => {
@@ -426,6 +436,12 @@ impl State {
             && last == 1
             && self.image_bytes > self.fail_after
         {
+            self.fail(-5);
+            return;
+        }
+        let unsigned = last == 1 && self.unsigned.take() == Some(true);
+        if unsigned && self.scenario != Scenario::UnlockedBootloader {
+            // A locked bootloader refuses what Samsung did not sign.
             self.fail(-5);
             return;
         }

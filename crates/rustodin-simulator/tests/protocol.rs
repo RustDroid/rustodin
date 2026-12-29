@@ -30,6 +30,28 @@ fn send(session: &mut Session, file: &str, data: &[u8]) -> Result<(), ProtocolEr
 }
 
 #[test]
+fn only_an_unlocked_device_takes_an_unsigned_recovery() {
+    let mut image = vec![0u8; 3 * MIB];
+    image[..8].copy_from_slice(b"ANDROID!");
+    let locked = SimulatedDevice::new(Scenario::Success);
+    let answer = send(&mut open(&locked), "recovery.img", &image);
+    assert!(
+        matches!(
+            answer,
+            Err(ProtocolError::Refused {
+                failure: DeviceFailure(-5),
+                ..
+            })
+        ),
+        "{answer:?}"
+    );
+    assert!(locked.written().is_empty());
+    let unlocked = SimulatedDevice::new(Scenario::UnlockedBootloader);
+    send(&mut open(&unlocked), "recovery.img", &image).unwrap();
+    assert!(unlocked.written()["RECOVERY"].complete);
+}
+
+#[test]
 fn images_arrive_byte_for_byte() {
     // Sizes around every boundary: one byte, one part, one sequence.
     for device in [

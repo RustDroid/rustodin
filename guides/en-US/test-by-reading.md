@@ -3,7 +3,7 @@
 This test shows whether Rustodin can talk to your device. Every step only reads: nothing is written and no data is erased.
 
 > [!NOTE]
-> Rustodin was not validated on real devices yet. Every result helps, an error included.
+> Rustodin was tried on a single real device so far. Every result helps, an error included.
 
 ## Before you begin
 

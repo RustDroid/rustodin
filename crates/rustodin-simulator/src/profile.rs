@@ -6,6 +6,9 @@ use rustodin_pit::{BinaryType, Pit, PitEntry, PitVersion};
 use crate::Scenario;
 
 pub const MODEL: &str = "SM-T000X";
+
+/// Number of the simulated unit. Like a real one, it must not reach a log.
+pub const UNIT: &str = "CESIMULATED0001";
 /// Version of the generated sample firmware.
 pub const VERSION: &str = "T000XXXU3BWK5";
 

@@ -263,7 +263,7 @@ not_selected = "Nenhum pacote que apaga dados foi selecionado. Mesmo assim, faç
 [check.signature]
 title = "Assinatura"
 bootloader_decides = "O Rustodin não confere a assinatura da Samsung. O bootloader faz isso durante a gravação."
-locked = "A imagem não tem o bloco de assinatura da Samsung e o bootloader está bloqueado, então o aparelho vai recusá-la."
+locked = "A imagem não tem o bloco de assinatura da Samsung, e o Android informa que o bootloader está bloqueado. Se ele estiver mesmo, o aparelho vai recusar a imagem. Sistemas modificados costumam informar isso em aparelhos desbloqueados, então continue só se você fez o desbloqueio."
 unlocked = "A imagem não tem o bloco de assinatura da Samsung. Ela só funciona com o bootloader desbloqueado e altera de forma permanente o bit de garantia Knox."
 unknown_lock = "A imagem não tem o bloco de assinatura da Samsung, e o estado do bootloader é desconhecido."
 
@@ -293,6 +293,7 @@ session = "Sessão aberta: protocolo versão {version}, blocos de {part} bytes"
 pit_read = "Tabela de partições lida: {count} partições"
 sent = "Enviados {bytes} bytes"
 received = "Recebidos {bytes} bytes"
+received_private = "Recebidos {bytes} bytes antes da sessão. Eles não são mostrados, porque podem identificar o aparelho"
 saved = "Salvo em {file}"
 folder = "{count} arquivos de firmware encontrados em {folder}"
 extracting = "Extraindo {file} para {folder}"

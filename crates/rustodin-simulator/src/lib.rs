@@ -13,7 +13,7 @@ mod samples;
 pub mod usbip;
 
 pub use device::{SimulatedDevice, SimulatedTransport, Written};
-pub use profile::{MODEL, VERSION, partition_table, profile};
+pub use profile::{MODEL, UNIT, VERSION, partition_table, profile};
 pub use samples::{SampleSet, write_samples};
 
 use serde::{Deserialize, Serialize};

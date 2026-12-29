@@ -7,7 +7,7 @@ There are no dates. An item is finished when it works and its tests pass in CI. 
 Nothing else matters as much. Until it is done, flashing stays experimental and off by default.
 
 1. **Reading.** Detect Download Mode, open the session and read the partition table on devices of different generations and on each system.
-2. **Small writes.** Flash the same official recovery that is already installed, on a device that its owner can afford to lose.
+2. **Small writes.** Flash the same official recovery that is already installed, on a device that its owner can afford to lose. A recovery and a vbmeta image worked on [one device](COMPATIBILITY.md#tested-devices).
 3. **Complete firmware.** Flash the same official release that is installed.
 4. **Publish.** Each result goes to [COMPATIBILITY.md](COMPATIBILITY.md) with its log.
 

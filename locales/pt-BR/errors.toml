@@ -279,8 +279,8 @@ fixes = ["Carregue até pelo menos 50%"]
 
 ["DEV-006"]
 name = "Bootloader bloqueado"
-what = "O bootloader está bloqueado, então o aparelho recusa imagens que não sejam assinadas pela Samsung."
-causes = ["O desbloqueio oficial não foi feito", "O fabricante ou a operadora não permite o desbloqueio neste modelo"]
+what = "Com o bootloader bloqueado, o aparelho recusa imagens que não sejam assinadas pela Samsung. O Android informou que ele está bloqueado, ou não informou nada."
+causes = ["O desbloqueio oficial não foi feito", "Um sistema modificado informa que ele está bloqueado, mesmo sem estar", "O fabricante ou a operadora não permite o desbloqueio neste modelo"]
 fixes = ["Use firmware oficial", "Leia no guia o que o desbloqueio oficial exige e o que ele apaga"]
 
 ["DEV-007"]

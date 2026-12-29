@@ -764,11 +764,12 @@ Severity: warning. Trying again: after fixing the cause. Guide: [Prepare the com
 
 ### DEV-006
 
-**Locked bootloader.** The bootloader is locked, so the device refuses images that Samsung did not sign.
+**Locked bootloader.** With a locked bootloader, the device refuses images that Samsung did not sign. Android said that it is locked, or did not say anything.
 
 Possible causes:
 
 - The official unlock was not done
+- A modified system says that it is locked, although it is not
 - The manufacturer or carrier does not allow unlocking this model
 
 What to do:

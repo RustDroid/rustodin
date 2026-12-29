@@ -3,7 +3,7 @@
 This is the complete path, from the first check to the first start. Do not skip the analysis.
 
 > [!WARNING]
-> Writing to physical devices is experimental in Rustodin and is off by default. It has not been validated on real hardware. To learn the steps without a device, turn on the simulator in **Settings**.
+> Writing to physical devices is experimental in Rustodin and is off by default. No complete firmware was flashed on a real device yet. To learn the steps without a device, turn on the simulator in **Settings**.
 
 ```mermaid
 flowchart TD

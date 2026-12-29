@@ -3,7 +3,7 @@
 Este teste mostra se o Rustodin conversa com o seu aparelho. Todos os passos só leem: nada é gravado e nenhum dado é apagado.
 
 > [!NOTE]
-> O Rustodin ainda não foi validado em aparelhos reais. Qualquer resultado ajuda, inclusive um erro.
+> O Rustodin foi testado em um único aparelho real até agora. Qualquer resultado ajuda, inclusive um erro.
 
 ## Antes de começar
 

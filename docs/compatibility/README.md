@@ -1,6 +1,6 @@
 # Testing a device
 
-No physical device was tested yet, so every report counts. Steps 1 to 4 **only read**. They do not change the device.
+Only [one physical device](../../COMPATIBILITY.md#tested-devices) was tested so far, so every report counts. Steps 1 to 4 **only read**. They do not change the device.
 
 > [!NOTE]
 > Reports and exports leave out serial numbers and IMEIs. Read them before you publish, all the same.
@@ -28,6 +28,6 @@ Then fill in the [device report](https://github.com/RustDroid/rustodin/issues/ne
 ## Writing
 
 > [!CAUTION]
-> Flashing a physical device with Rustodin was never tested. It may leave the device unable to start. Do it only with a device you can lose, with its complete official firmware and Odin or Smart Switch at hand.
+> Rustodin never flashed a complete firmware on a physical device. It may leave the device unable to start. Do it only with a device you can lose, with its complete official firmware and Odin or Smart Switch at hand.
 
 If you decide to do it, start with the release that is already installed, run the dry run first, and publish the complete log whatever the result is.

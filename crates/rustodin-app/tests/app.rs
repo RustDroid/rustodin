@@ -5,10 +5,10 @@
 use std::sync::{Arc, Mutex};
 
 use rustodin_app::{App, Event, FlashOptions, Found, StepOutcome};
-use rustodin_core::{AppState, DeviceFact, Slot};
+use rustodin_core::{AppState, DeviceFact, Lang, Slot};
 use rustodin_diagnostics::{DeviceCondition, ErrorCode};
 use rustodin_logging::LogHub;
-use rustodin_simulator::{Scenario, SimulatedDevice, write_samples};
+use rustodin_simulator::{Scenario, SimulatedDevice, UNIT, write_samples};
 use rustodin_storage::{Operation, OperationResult, Paths, Settings, Storage};
 use rustodin_usb::OtherPhone;
 use rustodin_validator::Verdict;
@@ -345,9 +345,33 @@ fn settings_changes_are_saved() {
 }
 
 #[test]
+fn the_technical_log_does_not_tell_which_unit_it_is() {
+    let dir = tempfile::tempdir().unwrap();
+    let storage = Storage::new(Paths::at(dir.path().join("data")));
+    let log = LogHub::default();
+    let mut app = App::new(storage, log.clone(), Box::new(|_| {}));
+    app.adjust(|settings| settings.technical_log = true);
+    let device = SimulatedDevice::new(Scenario::Success);
+    app.enter_simulator(Scenario::Success, device);
+    app.query_download_info();
+    assert!(app.read_pit());
+
+    let records = log.view().records;
+    let count = |key: &str| records.iter().filter(|r| r.key == key).count();
+    assert_eq!(count("log.received_private"), 1);
+    assert!(count("log.received") > 1, "the replies are still there");
+    let bytes = format!("{:02x?}", &UNIT.as_bytes()[..4]);
+    let bytes = bytes.trim_matches(['[', ']']);
+    for record in &records {
+        let line = record.line(Lang::EnUs, true);
+        assert!(!line.contains(UNIT) && !line.contains(bytes), "{line}");
+    }
+}
+
+#[test]
 fn both_reports_can_be_saved_on_their_own() {
     let (dir, mut app, _, _) = loaded(Scenario::IncompatibleFirmware);
-    app.adjust(|settings| settings.language = Some(rustodin_core::Lang::EnUs));
+    app.adjust(|settings| settings.language = Some(Lang::EnUs));
     let file = dir.path().join("report.txt");
     app.analyze_with_device();
 

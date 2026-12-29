@@ -11,7 +11,7 @@ A recovery is built for one model and sometimes for one version of Android. If a
 ## How Rustodin helps
 
 - The analysis shows whether an image carries Samsung's signature block.
-- With a locked bootloader, an unsigned image is reported as incompatible.
-- With an unknown lock state, the result is not verified.
+- When Android says that the bootloader is locked, or says nothing about it, the analysis asks for your attention.
+- Modified systems often say that it is locked on an unlocked device. Go on only if you unlocked it yourself. A device that is really locked refuses the image.
 
 See [what unlocking requires](unlock-requirements.md).

@@ -509,13 +509,17 @@ fn user_data(context: &Context<'_>) -> Option<Check> {
 
 /// Only a missing signer block is evidence of anything. Its presence is not,
 /// because the signature itself is not verified here.
+///
+/// A bootloader that is said to be locked does not block the image. Only
+/// Android says so, and modified systems say it on unlocked devices as well.
+/// The device itself refuses the image when it is really locked.
 fn signature(context: &Context<'_>) -> Option<Check> {
     if !context.firmware.is_custom_image() {
         return answer(CheckId::Signature, Outcome::Pass, "bootloader_decides").some();
     }
     let result = match context.device_text(DeviceFact::BootloaderLock) {
         Some("locked") => {
-            answer(CheckId::Signature, Outcome::Fail, "locked").code(ErrorCode::DevLocked)
+            answer(CheckId::Signature, Outcome::Attention, "locked").code(ErrorCode::DevLocked)
         }
         Some(_) => answer(CheckId::Signature, Outcome::Attention, "unlocked"),
         None => answer(CheckId::Signature, Outcome::Attention, "unknown_lock")

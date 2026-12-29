@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use rustodin_core::{
-    AppState, ConnectionMode, DeviceProfile, FirmwareFact, FirmwareKind, Slot, Sourced,
+    AppState, ConnectionMode, DeviceFact, DeviceProfile, FirmwareFact, FirmwareKind, Slot, Sourced,
 };
 use rustodin_diagnostics::{Diagnosis, ErrorCode};
 use rustodin_firmware::{FirmwareSet, Fit, Integrity, OtaPackage, Package, Target};
@@ -78,6 +78,14 @@ impl Snapshot {
     #[must_use]
     pub fn target(&self) -> Option<Target> {
         self.device.as_deref().and_then(Target::of)
+    }
+
+    /// Whether Android said that the bootloader is locked, which is not always
+    /// true on a modified system.
+    #[must_use]
+    pub fn says_locked(&self) -> bool {
+        let device = self.device.as_deref();
+        device.and_then(|d| d.text(DeviceFact::BootloaderLock)) == Some("locked")
     }
 
     #[must_use]

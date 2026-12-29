@@ -39,8 +39,13 @@ impl fmt::Display for DeviceFailure {
 pub enum ProtocolError {
     #[error(transparent)]
     Transport(#[from] TransportError),
-    #[error("unexpected handshake reply: {0:02x?}")]
-    Handshake(Vec<u8>),
+    /// Only the length, because the reply may be a piece of the description of
+    /// the device, which identifies one unit.
+    #[error("unexpected handshake reply with {0} bytes")]
+    Handshake(usize),
+    /// Only the length, for the same reason.
+    #[error("the device described itself with {0} bytes that make no sense")]
+    Description(usize),
     #[error("the device answered {received:02x?} to command 0x{command:02x}")]
     UnexpectedReply { command: u32, received: Vec<u8> },
     #[error("the device refused command 0x{command:02x} with code {failure}")]

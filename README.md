@@ -38,7 +38,7 @@ A cross-platform firmware tool for Samsung Galaxy devices, built with Rust.
 </div>
 
 > [!CAUTION]
-> **Pre-release software.** The flash engine passes its tests against the built-in device simulator and has **not been validated on real hardware**. Writing to a physical device is off by default and marked experimental.
+> **Pre-release software.** The flash engine passes its tests against the built-in device simulator and has **not been validated with complete firmware on real hardware**. So far, only a recovery and a vbmeta image were flashed on [one physical device](COMPATIBILITY.md#tested-devices). Writing to a physical device is off by default and marked experimental.
 
 <details>
 <summary><b>Table of contents</b></summary>
@@ -103,7 +103,7 @@ What changes is everything around that button. Rustodin reads the firmware befor
 
 ## ✨ Features
 
-**Legend:** ✅ Implemented and tested in CI · 🧪 Experimental, not validated on hardware · 🟡 Partial · 📋 Planned
+**Legend:** ✅ Implemented and tested in CI · 🧪 Experimental, with little or no validation on hardware · 🟡 Partial · 📋 Planned
 
 <table>
 <tr>
@@ -246,7 +246,7 @@ Every analysis ends in one of four states:
 | Linux | ❌ | ✅ | 🧪 |
 | macOS | ❌ | ✅ | 🧪 |
 | Source available | ❌ | ✅ | ✅ |
-| Validated on real devices | ✅ | ✅ | ❌ |
+| Validated on real devices | ✅ | ✅ | 🟡 |
 | Native GUI | ✅ | ✅ | ✅ |
 | Dark mode | ❔ | ❌ | ✅ |
 | Firmware auto detection | ❔ | ❌ | ✅ |
@@ -376,13 +376,18 @@ rustodin-cli explain FW-BOOT-002
 
 ## 📱 Supported Devices
 
-**No device has been validated yet.** A model is listed only after someone completes the steps in [the compatibility report](https://github.com/RustDroid/rustodin/issues/new?template=device_compatibility.yml) on their own hardware, with logs.
+**No device has been validated with complete firmware yet.** To add yours, fill in [the compatibility report](https://github.com/RustDroid/rustodin/issues/new?template=device_compatibility.yml). Steps that only read are enough.
+
+| Model | Bootloader | System | Level | What was tested |
+|---|---|---|---|---|
+| Galaxy A01, `SM-A015M` | `A015MUBS5CWI3` | Linux | Partial | Recovery and vbmeta. The device started afterwards |
 
 | Level | Meaning |
 |---|---|
-| Confirmed | Flash completed and verified on hardware, with a published log |
+| Confirmed | Complete firmware flashed on hardware, with a published log |
+| Partial | Some images flashed and the device started; nothing is known about the others |
 | Read-only | Detection, identification and PIT reading confirmed; no write attempted |
-| Simulated | Works with the simulator only. **This is where everything is today.** |
+| Simulated | Works with the simulator only. **This is where complete firmware is today.** |
 | Blocked | The device or its policy refuses Download Mode operations |
 
 The matrix lives in [COMPATIBILITY.md](COMPATIBILITY.md).
@@ -587,10 +592,10 @@ A box is checked only when the work is finished **and** its tests pass in CI.
 **Phase 4: Flashing**
 
 - [x] Dry Run simulator
-- [ ] Flash engine, works with the simulator and waits for hardware validation
+- [ ] Flash engine, flashed a recovery and a vbmeta on one device and waits for validation with complete firmware
 - [x] Progress monitoring
 - [x] Error diagnostics
-- [ ] Hardware validation
+- [ ] Hardware validation, started with one device
 
 **Phase 5: Distribution**
 

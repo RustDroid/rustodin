@@ -263,7 +263,7 @@ not_selected = "No package that erases data was selected. A backup is still reco
 [check.signature]
 title = "Signature"
 bootloader_decides = "Rustodin does not check Samsung's signature. The bootloader does that during the flash."
-locked = "The image has no Samsung signature block and the bootloader is locked, so the device will refuse it."
+locked = "The image has no Samsung signature block, and Android says that the bootloader is locked. If it really is, the device will refuse the image. Modified systems often say this on an unlocked device, so go on only if you unlocked it."
 unlocked = "The image has no Samsung signature block. It only works with the bootloader unlocked, and changes the Knox warranty bit permanently."
 unknown_lock = "The image has no Samsung signature block, and the state of the bootloader is unknown."
 
@@ -293,6 +293,7 @@ session = "Session open: protocol version {version}, blocks of {part} bytes"
 pit_read = "Partition table read: {count} partitions"
 sent = "Sent {bytes} bytes"
 received = "Received {bytes} bytes"
+received_private = "Received {bytes} bytes before the session. They are not shown, because they may identify the device"
 saved = "Saved to {file}"
 folder = "{count} firmware files found in {folder}"
 extracting = "Extracting {file} to {folder}"

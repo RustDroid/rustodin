@@ -704,15 +704,17 @@ impl App {
         Ok(Box::new(Traced::new(
             self.transport()?,
             move |event: TraceEvent| {
-                let key = match event.direction {
-                    Direction::Sent => "log.sent",
-                    Direction::Received => "log.received",
+                let key = match (event.direction, &event.head) {
+                    (Direction::Sent, _) => "log.sent",
+                    (Direction::Received, Some(_)) => "log.received",
+                    (Direction::Received, None) => "log.received_private",
                 };
-                log.write(
-                    RecordBuilder::new(Level::Trace, Module::Protocol, key)
-                        .arg("bytes", event.len)
-                        .details(format!("{:02x?}", event.head)),
-                );
+                let mut record =
+                    RecordBuilder::new(Level::Trace, Module::Protocol, key).arg("bytes", event.len);
+                if let Some(head) = event.head {
+                    record = record.details(format!("{head:02x?}"));
+                }
+                log.write(record);
             },
         )))
     }

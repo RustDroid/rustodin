@@ -32,10 +32,7 @@ impl Link {
     pub fn device_info(&mut self) -> Result<DownloadInfo, ProtocolError> {
         self.transport.write(wire::INFO, HELLO_TIMEOUT)?;
         let reply = self.transport.read(1024, HELLO_TIMEOUT)?;
-        DownloadInfo::parse(&reply).ok_or(ProtocolError::UnexpectedReply {
-            command: 0,
-            received: reply,
-        })
+        DownloadInfo::parse(&reply).ok_or(ProtocolError::Description(reply.len()))
     }
 
     /// Performs the handshake and opens a session.
@@ -53,7 +50,7 @@ impl Link {
             }
         }
         if reply != wire::HELLO_REPLY {
-            return Err(ProtocolError::Handshake(reply));
+            return Err(ProtocolError::Handshake(reply.len()));
         }
         Session::begin(self.transport)
     }

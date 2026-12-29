@@ -575,7 +575,9 @@ impl Rustodin {
 
     /// Opens the summary the user must confirm. Nothing is written before that.
     pub(crate) fn ask_to_start(&mut self) {
-        if self.snapshot.firmware.is_custom_image() && !self.settings.hide_image_warning {
+        // The part about a locked bootloader is always worth reading.
+        let warn = !self.settings.hide_image_warning || self.snapshot.says_locked();
+        if self.snapshot.firmware.is_custom_image() && warn {
             self.dialogs.push(Dialog::CustomImage { hide: false });
         } else {
             self.confirm(false);
