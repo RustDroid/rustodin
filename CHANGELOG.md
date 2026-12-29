@@ -13,7 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - A bootloader that Android says is locked no longer blocks a recovery or vbmeta image. Modified systems often say so on unlocked devices. Rustodin warns, always, and a device that is really locked refuses the image.
 - When any property of Android says that the bootloader is unlocked, that answer wins.
 - The simulated device refuses unsigned boot and recovery images, except in the scenario of the unlocked bootloader.
-- The first physical device is in the [list of tested devices](COMPATIBILITY.md#tested-devices): a recovery and a vbmeta image on an `SM-A015M`. Complete firmware was not tested yet.
+- The first physical device is in the [list of tested devices](COMPATIBILITY.md#tested-devices): a recovery, a vbmeta image and the latest official firmware on an `SM-A015M`, with the command line on Linux.
 
 ## [0.1.0-alpha.4] - 2026-12-28
 

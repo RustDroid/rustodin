@@ -8,7 +8,7 @@ Nothing else matters as much. Until it is done, flashing stays experimental and 
 
 1. **Reading.** Detect Download Mode, open the session and read the partition table on devices of different generations and on each system.
 2. **Small writes.** Flash the same official recovery that is already installed, on a device that its owner can afford to lose. A recovery and a vbmeta image worked on [one device](COMPATIBILITY.md#tested-devices).
-3. **Complete firmware.** Flash the same official release that is installed.
+3. **Complete firmware.** Flash the same official release that is installed. The latest official firmware worked on [one device](COMPATIBILITY.md#tested-devices).
 4. **Publish.** Each result goes to [COMPATIBILITY.md](COMPATIBILITY.md) with its log.
 
 [How to help](docs/compatibility/README.md)

@@ -2,18 +2,18 @@
 
 ## Tested devices
 
-**One device so far, and only with small images.** No complete firmware was flashed on a physical device yet.
+**One device so far**, flashed with the command line on Linux. The window, Windows and macOS were not tested with a physical device yet.
 
 | Model | Android | Bootloader | System and driver | Level | What was tested |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| Galaxy A01, `SM-A015M` | Not informed | `A015MUBS5CWI3` | Linux | Partial | A recovery and a vbmeta image were flashed. Their SHA-256 was checked afterwards, and the device started. **Complete firmware was not tested** |
+| Galaxy A01, `SM-A015M` | Not informed | `A015MUBS5CWI3` | Linux | Partial | A recovery and a vbmeta image, whose SHA-256 was checked afterwards. Then the latest official firmware, with the `CSC` that erases the data. The device started both times |
 
-The row of the `SM-A015M` was reported by a member of the project in December 2026. Its log is not public yet.
+The row of the `SM-A015M` was reported by a member of the project in December 2026. The bootloader is the one installed in the first test. The exact version of the official firmware was not informed, and the log is not public yet. That is why the level is not Confirmed.
 
 | Level | Meaning |
 | :--- | :--- |
 | Confirmed | A complete firmware was flashed, the device started, and the log is public |
-| Partial | Some images were flashed and the device started. Nothing is known about the others |
+| Partial | A flash finished and the device started, but only some images were tested or the log is not public |
 | Read-only | Detection, identification and reading of the partition table work. Nothing was written |
 | Simulated | Works only with the simulator |
 | Blocked | The device or its policy refuses Download Mode operations |

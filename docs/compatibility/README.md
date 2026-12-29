@@ -28,6 +28,6 @@ Then fill in the [device report](https://github.com/RustDroid/rustodin/issues/ne
 ## Writing
 
 > [!CAUTION]
-> Rustodin never flashed a complete firmware on a physical device. It may leave the device unable to start. Do it only with a device you can lose, with its complete official firmware and Odin or Smart Switch at hand.
+> Rustodin flashed official firmware on a single physical device so far. It may leave the device unable to start. Do it only with a device you can lose, with its complete official firmware and Odin or Smart Switch at hand.
 
 If you decide to do it, start with the release that is already installed, run the dry run first, and publish the complete log whatever the result is.

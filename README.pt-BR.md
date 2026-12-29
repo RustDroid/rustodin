@@ -38,7 +38,7 @@ Uma ferramenta de firmware multiplataforma para aparelhos Samsung Galaxy, feita 
 </div>
 
 > [!CAUTION]
-> **Versão de desenvolvimento.** O motor de gravação passa nos testes com o simulador interno e **não foi validado com firmware completo em aparelhos reais**. Até agora, só um recovery e um vbmeta foram gravados em [um aparelho físico](COMPATIBILITY.md#tested-devices). A gravação em aparelhos físicos vem desligada e é marcada como experimental.
+> **Versão de desenvolvimento.** O motor de gravação passa nos testes com o simulador interno e foi usado em **[um único aparelho físico](COMPATIBILITY.md#tested-devices)** até agora, pela linha de comando no Linux. A gravação em aparelhos físicos vem desligada e é marcada como experimental.
 
 <details>
 <summary><b>Índice</b></summary>
@@ -376,18 +376,18 @@ rustodin-cli explain FW-BOOT-002
 
 ## 📱 Aparelhos suportados
 
-**Nenhum aparelho foi validado com firmware completo ainda.** Para incluir o seu, preencha o [relatório de compatibilidade](https://github.com/RustDroid/rustodin/issues/new?template=device_compatibility.yml). Os passos que só leem já bastam.
+**Só um aparelho foi gravado até agora**, e o log dele ainda não é público. Para incluir o seu, preencha o [relatório de compatibilidade](https://github.com/RustDroid/rustodin/issues/new?template=device_compatibility.yml). Os passos que só leem já bastam.
 
 | Modelo | Bootloader | Sistema | Nível | O que foi testado |
 |---|---|---|---|---|
-| Galaxy A01, `SM-A015M` | `A015MUBS5CWI3` | Linux | Parcial | Recovery e vbmeta. O aparelho iniciou depois |
+| Galaxy A01, `SM-A015M` | `A015MUBS5CWI3` | Linux | Parcial | Recovery, vbmeta e o firmware oficial mais recente. O aparelho iniciou depois |
 
 | Nível | Significado |
 |---|---|
 | Confirmado | Firmware completo gravado em aparelho real, com log publicado |
-| Parcial | Algumas imagens gravadas e o aparelho iniciou; nada se sabe sobre as outras |
+| Parcial | A gravação terminou e o aparelho iniciou, mas só algumas imagens foram testadas ou o log não é público |
 | Somente leitura | Detecção, identificação e leitura do PIT confirmadas, sem tentativa de gravação |
-| Simulado | Funciona apenas com o simulador. **É onde o firmware completo está hoje.** |
+| Simulado | Funciona apenas com o simulador. **É onde todos os outros aparelhos estão hoje.** |
 | Bloqueado | O aparelho ou a política dele recusa operações no Download Mode |
 
 A matriz está em [COMPATIBILITY.md](COMPATIBILITY.md).
@@ -594,7 +594,7 @@ Um item só é marcado quando o trabalho terminou **e** os testes dele passam no
 **Fase 4: gravação**
 
 - [x] Simulação sem gravação
-- [ ] Motor de gravação, gravou um recovery e um vbmeta em um aparelho e espera validação com firmware completo
+- [ ] Motor de gravação, gravou firmware oficial em um aparelho e espera outros
 - [x] Acompanhamento do progresso
 - [x] Diagnóstico de erros
 - [ ] Validação em aparelhos reais, iniciada com um aparelho

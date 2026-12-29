@@ -3,7 +3,7 @@
 Este é o caminho completo, da primeira conferência à primeira inicialização. Não pule a análise.
 
 > [!WARNING]
-> A gravação em aparelhos físicos é experimental no Rustodin e vem desativada. Nenhum firmware completo foi gravado em um aparelho real ainda. Para aprender as etapas sem um aparelho, ligue o simulador em **Ajustes**.
+> A gravação em aparelhos físicos é experimental no Rustodin e vem desativada. Ela funcionou em um único aparelho real até agora, um Galaxy A01. Para aprender as etapas sem um aparelho, ligue o simulador em **Ajustes**.
 
 ```mermaid
 flowchart TD
