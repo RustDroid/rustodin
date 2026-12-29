@@ -1,0 +1,93 @@
+  Partições: ABOOT, SBL1, RPM, TZ, DEVCFG, CMNLIB, CMNLIB64, KEYMASTER, APDP, MSADP, APNHLOS, SEC, DSP, BKSECAPP, VK, BOOT, DTBO, RECOVERY, SUPER, USERDATA, VBMETA, METADATA, MODEM, CACHE, OMR, PRISM, OPTICS
+
+PASS: Gravação · 5,3 GB · 04:43
+[21:19:00.372] [INFO] #0 USB: Aparelho encontrado em 04E8:685D [001:23]: Download Mode
+[21:19:00.372] [DEBUG] #0 APP: Estado: Disconnected -> Connected
+[21:19:00.402] [INFO] #0 APP: Modelo: SM-A015M
+[21:19:00.402] [DEBUG] #0 APP: Estado: Connected -> LoadingFirmware
+[21:19:00.419] [INFO] #1 FIRMWARE: BL_A015MUBS5CWI3_CL24347433_QB71318140_REV00_user_low_ship_MULTI_CERT.tar.md5 reconhecido como BL
+[21:19:00.589] [INFO] #1 FIRMWARE: AP_A015MUBS5CWI3_CL24347433_QB71318140_REV00_user_low_ship_MULTI_CERT_meta_RKEY_OS12.tar.md5 reconhecido como AP
+[21:19:00.595] [INFO] #1 FIRMWARE: CP_A015MUBS5CWI3_CP25041914_CL24347433_QB71318140_REV00_user_low_ship_MULTI_CERT.tar.md5 reconhecido como CP
+[21:19:00.598] [INFO] #1 FIRMWARE: CSC_OWO_A015MOWO5CWI3_CL24347433_QB71317241_REV00_user_low_ship_MULTI_CERT.tar.md5 reconhecido como CSC
+[21:19:00.598] [DEBUG] #0 APP: Estado: LoadingFirmware -> Connected
+[21:19:00.598] [DEBUG] #0 APP: Estado: Connected -> Validating
+[21:19:00.598] [INFO] #2 FIRMWARE: Verificando BL_A015MUBS5CWI3_CL24347433_QB71318140_REV00_user_low_ship_MULTI_CERT.tar.md5
+[21:19:00.656] [SUCCESS] #2 FIRMWARE: BL: soma de verificação confere | MD5 1ed8ad6967c6dd4cee9198a063e0ac65
+[21:19:00.656] [INFO] #2 FIRMWARE: Verificando AP_A015MUBS5CWI3_CL24347433_QB71318140_REV00_user_low_ship_MULTI_CERT_meta_RKEY_OS12.tar.md5
+[21:19:09.259] [SUCCESS] #2 FIRMWARE: AP: soma de verificação confere | MD5 3cfd7f98c93ac16d101c678534be7f92
+[21:19:09.259] [INFO] #2 FIRMWARE: Verificando CP_A015MUBS5CWI3_CP25041914_CL24347433_QB71318140_REV00_user_low_ship_MULTI_CERT.tar.md5
+[21:19:09.369] [SUCCESS] #2 FIRMWARE: CP: soma de verificação confere | MD5 90f01feeeb57eb2dd27ec27f0b625135
+[21:19:09.369] [INFO] #2 FIRMWARE: Verificando CSC_OWO_A015MOWO5CWI3_CL24347433_QB71317241_REV00_user_low_ship_MULTI_CERT.tar.md5
+[21:19:09.644] [SUCCESS] #2 FIRMWARE: CSC: soma de verificação confere | MD5 4ae15131ec581c566ec0fb2300147e72
+[21:19:09.646] [WARNING] #0 VALIDATOR (Análise de compatibilidade): Compatibilidade: NÃO VERIFICADO
+[21:19:09.646] [DEBUG] #0 VALIDATOR: Partições: A tabela de partições do aparelho ainda não foi lida.
+[21:19:09.646] [DEBUG] #0 VALIDATOR: Região (CSC): O aparelho informa ZTO e o firmware é OWO. Recursos da operadora podem mudar e os dados podem ser apagados. [FW-CSC-001]
+[21:19:09.646] [DEBUG] #0 VALIDATOR: Dados do usuário: O pacote selecionado normalmente apaga tudo no aparelho. Faça backup antes. [FW-DATA-001]
+[21:19:09.646] [DEBUG] #0 VALIDATOR: Versão do Android: Uma das versões é desconhecida.
+[21:19:09.646] [DEBUG] #0 VALIDATOR: Patch de segurança: Uma das datas é desconhecida.
+[21:19:09.646] [DEBUG] #0 VALIDATOR: Bateria: O nível é desconhecido. Confira se está em pelo menos 50%.
+[21:19:09.646] [DEBUG] #0 APP: Estado: Validating -> Ready
+[21:19:09.646] [DEBUG] #0 APP: Estado: Ready -> Preparing
+[21:19:09.691] [INFO] #3 APP: O computador não vai suspender sozinho enquanto a gravação durar
+[21:19:09.691] [INFO] #3 PROTOCOL (Conexão): Conectando ao aparelho
+[21:19:09.695] [DEBUG] #3 PROTOCOL: Sessão aberta: protocolo versão 2, blocos de 1048576 bytes | 0x00020000
+[21:19:09.805] [SUCCESS] #3 PROTOCOL (Leitura da tabela de partições): Tabela de partições lida: 82 partições
+[21:19:09.806] [INFO] #3 FLASH (Preparação): Conferindo todas as imagens antes de gravar
+[21:19:14.157] [DEBUG] #3 APP: Estado: Preparing -> Flashing
+[21:19:14.157] [INFO] #3 FLASH (Transferência): Gravando ABOOT (1,8 MB) | aboot.mbn.lz4
+[21:19:14.355] [SUCCESS] #3 FLASH (Transferência): ABOOT confirmada pelo aparelho
+[21:19:14.355] [INFO] #3 FLASH (Transferência): Gravando SBL1 (389,5 KB) | sbl1.mbn.lz4
+[21:19:14.502] [SUCCESS] #3 FLASH (Transferência): SBL1 confirmada pelo aparelho
+[21:19:14.502] [INFO] #3 FLASH (Transferência): Gravando RPM (165,6 KB) | rpm.mbn.lz4
+[21:19:14.648] [SUCCESS] #3 FLASH (Transferência): RPM confirmada pelo aparelho
+[21:19:14.648] [INFO] #3 FLASH (Transferência): Gravando TZ (1,5 MB) | tz.mbn.lz4
+[21:19:14.840] [SUCCESS] #3 FLASH (Transferência): TZ confirmada pelo aparelho
+[21:19:14.840] [INFO] #3 FLASH (Transferência): Gravando DEVCFG (37,7 KB) | devcfg.mbn.lz4
+[21:19:14.986] [SUCCESS] #3 FLASH (Transferência): DEVCFG confirmada pelo aparelho
+[21:19:14.986] [INFO] #3 FLASH (Transferência): Gravando CMNLIB (201,4 KB) | cmnlib_30.mbn.lz4
+[21:19:15.132] [SUCCESS] #3 FLASH (Transferência): CMNLIB confirmada pelo aparelho
+[21:19:15.132] [INFO] #3 FLASH (Transferência): Gravando CMNLIB64 (259,3 KB) | cmnlib64_30.mbn.lz4
+[21:19:15.277] [SUCCESS] #3 FLASH (Transferência): CMNLIB64 confirmada pelo aparelho
+[21:19:15.277] [INFO] #3 FLASH (Transferência): Gravando KEYMASTER (312,7 KB) | km4.mbn.lz4
+[21:19:15.425] [SUCCESS] #3 FLASH (Transferência): KEYMASTER confirmada pelo aparelho
+[21:19:15.425] [INFO] #3 FLASH (Transferência): Gravando APDP (13,4 KB) | apdp.mbn.lz4
+[21:19:15.570] [SUCCESS] #3 FLASH (Transferência): APDP confirmada pelo aparelho
+[21:19:15.571] [INFO] #3 FLASH (Transferência): Gravando MSADP (13,4 KB) | msadp.mbn.lz4
+[21:19:15.716] [SUCCESS] #3 FLASH (Transferência): MSADP confirmada pelo aparelho
+[21:19:15.716] [INFO] #3 FLASH (Transferência): Gravando APNHLOS (64,0 MB) | NON-HLOS.bin.lz4
+[21:19:19.026] [SUCCESS] #3 FLASH (Transferência): APNHLOS confirmada pelo aparelho
+[21:19:19.026] [INFO] #3 FLASH (Transferência): Gravando SEC (948 B) | sec.dat.lz4
+[21:19:19.173] [SUCCESS] #3 FLASH (Transferência): SEC confirmada pelo aparelho
+[21:19:19.174] [INFO] #3 FLASH (Transferência): Gravando DSP (16,0 MB) | adspso.bin.lz4
+[21:19:20.967] [SUCCESS] #3 FLASH (Transferência): DSP confirmada pelo aparelho
+[21:19:20.967] [INFO] #3 FLASH (Transferência): Gravando BKSECAPP (44,5 KB) | bksecapp.mbn.lz4
+[21:19:21.112] [SUCCESS] #3 FLASH (Transferência): BKSECAPP confirmada pelo aparelho
+[21:19:21.112] [INFO] #3 FLASH (Transferência): Gravando VK (1,0 MB) | vaultkeeper.mbn.lz4
+[21:19:21.305] [SUCCESS] #3 FLASH (Transferência): VK confirmada pelo aparelho
+[21:19:21.305] [INFO] #3 FLASH (Transferência): Gravando BOOT (64,0 MB) | boot.img.lz4
+[21:19:24.531] [SUCCESS] #3 FLASH (Transferência): BOOT confirmada pelo aparelho
+[21:19:24.531] [INFO] #3 FLASH (Transferência): Gravando DTBO (8,0 MB) | dtbo.img.lz4
+[21:19:25.006] [SUCCESS] #3 FLASH (Transferência): DTBO confirmada pelo aparelho
+[21:19:25.006] [INFO] #3 FLASH (Transferência): Gravando RECOVERY (64,0 MB) | recovery.img.lz4
+[21:19:28.516] [SUCCESS] #3 FLASH (Transferência): RECOVERY confirmada pelo aparelho
+[21:19:28.516] [INFO] #3 FLASH (Transferência): Gravando SUPER (3,6 GB) | super.img.lz4
+[21:22:33.352] [SUCCESS] #3 FLASH (Transferência): SUPER confirmada pelo aparelho
+[21:22:33.353] [INFO] #3 FLASH (Transferência): Gravando USERDATA (1,2 GB) | userdata.img.lz4
+[21:23:38.794] [SUCCESS] #3 FLASH (Transferência): USERDATA confirmada pelo aparelho
+[21:23:38.794] [INFO] #3 FLASH (Transferência): Gravando VBMETA (8,4 KB) | vbmeta.img.lz4
+[21:23:38.974] [SUCCESS] #3 FLASH (Transferência): VBMETA confirmada pelo aparelho
+[21:23:38.974] [INFO] #3 FLASH (Transferência): Gravando METADATA (52,1 KB) | metadata.img.lz4
+[21:23:39.119] [SUCCESS] #3 FLASH (Transferência): METADATA confirmada pelo aparelho
+[21:23:39.119] [INFO] #3 FLASH (Transferência): Gravando MODEM (64,0 MB) | modem.bin.lz4
+[21:23:42.478] [SUCCESS] #3 FLASH (Transferência): MODEM confirmada pelo aparelho
+[21:23:42.478] [INFO] #3 FLASH (Transferência): Gravando CACHE (64,1 KB) | cache.img.lz4
+[21:23:42.624] [SUCCESS] #3 FLASH (Transferência): CACHE confirmada pelo aparelho
+[21:23:42.624] [INFO] #3 FLASH (Transferência): Gravando OMR (44,1 KB) | omr.img.lz4
+[21:23:43.726] [SUCCESS] #3 FLASH (Transferência): OMR confirmada pelo aparelho
+[21:23:43.726] [INFO] #3 FLASH (Transferência): Gravando PRISM (178,9 MB) | prism.img.lz4
+[21:23:52.846] [SUCCESS] #3 FLASH (Transferência): PRISM confirmada pelo aparelho
+[21:23:52.846] [INFO] #3 FLASH (Transferência): Gravando OPTICS (1,2 MB) | optics.img.lz4
+[21:23:53.037] [SUCCESS] #3 FLASH (Transferência): OPTICS confirmada pelo aparelho
+[21:23:53.037] [DEBUG] #3 APP: Estado: Flashing -> Verifying
+[21:23:53.561] [DEBUG] #0 APP: Estado: Verifying -> Completed
+[21:23:53.561] [SUCCESS] #0 FLASH: PASS: Gravação concluída em 04:43

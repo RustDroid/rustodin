@@ -6,9 +6,9 @@
 
 | Model | Android | Bootloader | System and driver | Level | What was tested |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| Galaxy A01, `SM-A015M` | Not informed | `A015MUBS5CWI3` | Linux | Partial | A recovery and a vbmeta image, whose SHA-256 was checked afterwards. Then the latest official firmware, with the `CSC` that erases the data. The device started both times |
+| Galaxy A01, `SM-A015M` | 12 | `A015MUBS5CWI3` | Linux | Confirmed | The complete official firmware: BL, AP, CP and the `CSC` that erases the data. The device confirmed all 27 partitions and started afterwards. [Log](docs/compatibility/sm-a015m-a015mubs5cwi3.txt) |
 
-The row of the `SM-A015M` was reported by a member of the project in December 2026. The bootloader is the one installed in the first test. The exact version of the official firmware was not informed, and the log is not public yet. That is why the level is not Confirmed.
+The row of the `SM-A015M` was reported by a member of the project in December 2026. Before the complete firmware, a recovery and a vbmeta image were flashed on it, and their SHA-256 was checked afterwards. The log is in Portuguese and leaves out the records of single packets.
 
 | Level | Meaning |
 | :--- | :--- |

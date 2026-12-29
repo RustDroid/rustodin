@@ -376,11 +376,11 @@ rustodin-cli explain FW-BOOT-002
 
 ## 📱 Supported Devices
 
-**Only one device was flashed so far**, and its log is not public yet. To add yours, fill in [the compatibility report](https://github.com/RustDroid/rustodin/issues/new?template=device_compatibility.yml). Steps that only read are enough.
+**Only one device was flashed so far.** To add yours, fill in [the compatibility report](https://github.com/RustDroid/rustodin/issues/new?template=device_compatibility.yml). Steps that only read are enough.
 
 | Model | Bootloader | System | Level | What was tested |
 |---|---|---|---|---|
-| Galaxy A01, `SM-A015M` | `A015MUBS5CWI3` | Linux | Partial | Recovery, vbmeta and the latest official firmware. The device started afterwards |
+| Galaxy A01, `SM-A015M` | `A015MUBS5CWI3` | Linux | Confirmed | Recovery, vbmeta and the complete official firmware. The device started afterwards. [Log](docs/compatibility/sm-a015m-a015mubs5cwi3.txt) |
 
 | Level | Meaning |
 |---|---|
