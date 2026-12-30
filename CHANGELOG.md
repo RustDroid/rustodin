@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.1.0-alpha.6] - 2026-12-30
+
+Test version, published for Windows, Linux and macOS, on x86-64 and ARM64. A flash worked on one physical device, an `SM-A015M`, with the command line on Linux and an earlier build. On Windows, the window of 0.1.0-alpha.5 read a physical `SM-G781B` and its partition table, and wrote nothing. No other device was tried.
+
 ### Changed
 
 - The partition check says when the device keeps a second copy of a partition, which a flash leaves as it is.
