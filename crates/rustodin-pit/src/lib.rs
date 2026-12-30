@@ -119,6 +119,8 @@ impl PitEntry {
             (PitVersion::V2, 3) => "SPI",
             (PitVersion::V2, 4) => "IDE",
             (PitVersion::V2, 5) => "NAND x16",
+            // Named in the fork of Heimdall that Grimler keeps.
+            (PitVersion::V2, 8) => "UFS",
             _ => "?",
         }
     }

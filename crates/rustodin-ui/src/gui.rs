@@ -378,10 +378,14 @@ impl Rustodin {
     fn handle(&mut self, ctx: &Context, message: Message) {
         match message {
             Message::App(Event::Changed(snapshot)) => {
-                // Progress belongs to one state. Only the end of a flash keeps
-                // it, so that the bar does not go back to zero for a moment.
-                let same = snapshot.state == self.snapshot.state;
-                if !same && snapshot.state != AppState::Verifying {
+                // Progress belongs to one state. The end of a flash keeps it, so
+                // that the bar does not go back to zero for a moment, and so does
+                // an interrupted one, which stopped somewhere.
+                let goes_on = matches!(
+                    snapshot.state,
+                    AppState::Verifying | AppState::RecoveryRequired
+                );
+                if snapshot.state != self.snapshot.state && !goes_on {
                     self.progress = None;
                 }
                 self.ask_about(snapshot.doubtful.as_ref());
@@ -577,7 +581,7 @@ impl Rustodin {
     pub(crate) fn ask_to_start(&mut self) {
         // The part about a locked bootloader is always worth reading.
         let warn = !self.settings.hide_image_warning || self.snapshot.says_locked();
-        if self.snapshot.firmware.is_custom_image() && warn {
+        if self.snapshot.firmware.has_custom_image() && warn {
             self.dialogs.push(Dialog::CustomImage { hide: false });
         } else {
             self.confirm(false);
@@ -625,6 +629,10 @@ impl Rustodin {
         if !download {
             return Some("gui.hint.download");
         }
+        // A device that came back has to be compared again before Start works.
+        if self.start_blocker() == Some(ErrorCode::SecBlocked) {
+            return Some("gui.hint.analyze");
+        }
         if !snapshot.rehearsed && self.settings.simulator {
             return Some("gui.hint.simulate");
         }
@@ -632,7 +640,8 @@ impl Rustodin {
     }
 
     fn close_requested(&mut self, ctx: &Context) {
-        if ctx.input(|i| i.viewport().close_requested()) && self.state().is_critical() {
+        let writing = self.state().is_critical() && !self.worker_stopped;
+        if ctx.input(|i| i.viewport().close_requested()) && writing {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
             if !self
                 .dialogs

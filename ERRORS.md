@@ -1007,7 +1007,8 @@ Possible causes:
 What to do:
 
 1. Use the official firmware for the exact model
-2. Follow the recovery guide
+2. A custom recovery or vbmeta is only accepted with the bootloader unlocked in the official way
+3. Follow the recovery guide
 
 Severity: critical. Trying again: after recovering the device. Guide: [Messages from the device](guides/en-US/failure-codes.md).
 
@@ -1042,17 +1043,19 @@ Severity: critical. Trying again: after recovering the device. Guide: [Messages 
 
 ### FLASH-006
 
-**Flash interrupted.** The flash stopped before the end. The device may not start until a complete firmware is flashed.
+**Flash interrupted.** The flash stopped before the end, and one partition is incomplete.
 
 Possible causes:
 
-- Cable disconnected
+- Cable disconnected or loose
+- The device stopped answering
 - Power loss on the computer or the device
 
 What to do:
 
 1. Do not turn the device off if it still shows progress
-2. Enter Download Mode again and flash complete, correct firmware
+2. Enter Download Mode again and flash the same files to the end
+3. If the device does not start, flash the complete official firmware for the exact model
 
 Severity: critical. Trying again: after recovering the device. Guide: [The device does not start](guides/en-US/device-not-booting.md).
 

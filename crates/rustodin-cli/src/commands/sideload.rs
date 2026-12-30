@@ -30,17 +30,17 @@ pub(super) fn run(app: &mut App, file: &Path, confirm: bool, logs: bool) -> Exit
             .iter()
             .filter_map(|fact| Some((lang.t(fact.key()), device.text(*fact)?.to_owned())))
             .collect();
-        println!("\n{}", lang.t(device.mode.key()));
+        out!("\n{}", lang.t(device.mode.key()));
         output::pairs(&rows);
     }
     let fit = snapshot.sideload_fit().unwrap_or(Fit::Unknown);
     let devices = package.origin.made_for(snapshot.target().as_ref());
-    println!("\n{}\n", lang.tf(fit.key(), &[("devices", &devices)]));
+    out!("\n{}\n", lang.tf(fit.key(), &[("devices", &devices)]));
     if fit == Fit::OtherDevice {
         return Exit::NotCompatible;
     }
     if !confirm {
-        println!("{}", lang.t("cli.sideload_confirm"));
+        out!("{}", lang.t("cli.sideload_confirm"));
         return Exit::Success;
     }
     let Some(report) = app.sideload(true) else {
@@ -48,7 +48,7 @@ pub(super) fn run(app: &mut App, file: &Path, confirm: bool, logs: bool) -> Exit
     };
     output::operation(&report, lang);
     if let Some(folder) = &report.logs {
-        println!("{}", folder.display());
+        out!("{}", folder.display());
     }
     if report.success {
         Exit::Success
@@ -71,9 +71,9 @@ fn describe(package: &OtaPackage, lang: rustodin_core::Lang) {
     }
     output::pairs(&rows);
     if package.wipes {
-        println!("{}", lang.t("cli.wipes"));
+        out!("{}", lang.t("cli.wipes"));
     }
     if !package.signed {
-        println!("{}", lang.t("cli.unsigned"));
+        out!("{}", lang.t("cli.unsigned"));
     }
 }

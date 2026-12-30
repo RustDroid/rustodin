@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use rustodin_app::{App, FlashOptions, scan_devices};
-use rustodin_core::{FirmwareKind, ModelNumber};
+use rustodin_core::{ConnectionMode, FirmwareKind, Lang, ModelNumber};
 use rustodin_diagnostics::ErrorCode;
 use rustodin_simulator::SimulatedDevice;
 use rustodin_validator::Verdict;
@@ -21,7 +21,7 @@ fn prepare(app: &mut App, firmware: &Firmware, extra: Option<PathBuf>) -> Option
         }
     }
     if let Some(model) = &firmware.model {
-        app.set_manual_model(model.as_str());
+        app.set_manual_model(model);
     }
     let mut paths = firmware.paths.clone();
     // Loaded last, so that it replaces the table inside the firmware.
@@ -38,10 +38,13 @@ fn doubts(app: &App) -> bool {
             ("file", file.name.as_str()),
             ("devices", file.made_for.as_str()),
         ];
-        eprintln!("{}", lang.tf("cli.doubtful", &args));
+        err!("{}", lang.tf("cli.doubtful", &args));
     }
     doubtful.is_some()
 }
+
+/// Names of images in one message.
+const SHOWN: usize = 5;
 
 /// Whether nothing would be left out. Writing only some of the files can leave a
 /// device that does not start.
@@ -60,16 +63,50 @@ fn uses_every_file(app: &App, firmware: &Firmware) -> bool {
         .extras
         .iter()
         .filter(|package| firmware.paths.contains(&package.path));
-    let unused: Vec<_> = duplicates.map(|(_, p)| p).chain(extras).collect();
-    for package in &unused {
-        eprintln!(
-            "{}",
-            app.settings()
-                .lang()
-                .tf("cli.unused_file", &[("file", &package.file_name())])
-        );
+    let lang = app.settings().lang();
+    let mut complete = true;
+    for (_, package) in duplicates {
+        complete = false;
+        let args = [("file", package.file_name())];
+        err!("{}", tell(lang, "cli.unused_file", &args));
     }
-    unused.is_empty()
+    for package in extras {
+        complete = false;
+        let names = package.images.iter().map(|image| image.name.as_str());
+        let names: Vec<&str> = names.take(SHOWN).collect();
+        let more = if package.images.len() > SHOWN {
+            "…"
+        } else {
+            ""
+        };
+        let args = [
+            ("file", package.file_name()),
+            ("images", names.join(", ") + more),
+        ];
+        err!("{}", tell(lang, "cli.unknown_file", &args));
+    }
+    complete
+}
+
+fn tell(lang: Lang, key: &str, args: &[(&str, String)]) -> String {
+    let args: Vec<_> = args.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    lang.tf(key, &args)
+}
+
+/// Why there is no model to compare with the one that was typed.
+fn explain_unknown_model(app: &App) {
+    let lang = app.settings().lang();
+    let snapshot = app.snapshot();
+    let last = snapshot.last_problem.as_ref().map(|problem| problem.code);
+    let key = match snapshot.device.as_ref().map(|device| device.mode) {
+        // That was already explained.
+        None if last == Some(ErrorCode::UsbMultiple) => return,
+        None => "cli.flash_no_device",
+        Some(ConnectionMode::Download) if app.session_used() => "cli.flash_used",
+        Some(ConnectionMode::Download) => "cli.flash_silent",
+        Some(_) => "cli.flash_other_mode",
+    };
+    err!("{}", lang.t(key));
 }
 
 const fn stopped_by(why: ErrorCode) -> Exit {
@@ -128,7 +165,7 @@ pub(super) fn analyze(app: &mut App, firmware: &Firmware, as_json: bool) -> Exit
                 })
             })
             .collect();
-        println!(
+        out!(
             "{:#}",
             json!({ "verdict": report.verdict, "files": files, "checks": checks })
         );
@@ -176,26 +213,22 @@ pub(super) fn flash(
         return stopped_by(why);
     }
     if doubts(app) {
-        eprintln!("{}", lang.t("cli.doubtful_flash"));
+        err!("{}", lang.t("cli.doubtful_flash"));
         return Exit::NotCompatible;
     }
     if !uses_every_file(app, firmware) {
         return Exit::Failure;
     }
-    let confirmed = match (
-        &hardware,
-        app.snapshot().device.as_ref().and_then(|d| d.model()),
-    ) {
+    let model = app.snapshot().device.as_ref().and_then(|d| d.model());
+    let confirmed = match (&hardware, model) {
         (Some(typed), Some(model)) if *typed == model => true,
-        (Some(typed), model) => {
-            let known = model.map_or_else(|| "?".to_owned(), |m| m.to_string());
-            eprintln!(
-                "{}",
-                lang.tf(
-                    "cli.confirm_mismatch",
-                    &[("typed", typed.as_str()), ("model", &known)]
-                )
-            );
+        (Some(typed), Some(model)) => {
+            let args = [("typed", typed.to_string()), ("model", model.to_string())];
+            err!("{}", tell(lang, "cli.confirm_mismatch", &args));
+            return Exit::Failure;
+        }
+        (Some(_), None) => {
+            explain_unknown_model(app);
             return Exit::Failure;
         }
         (None, _) => false,

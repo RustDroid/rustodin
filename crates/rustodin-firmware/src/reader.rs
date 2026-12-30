@@ -181,5 +181,8 @@ pub fn check_open_image(
             reason,
         })?;
     }
-    reader.drain(job)
+    let len = reader.drain(job)?;
+    // The size of some LZ4 images is only known now.
+    crate::package::ensure_whole(&image.name, image.promised_len, len)?;
+    Ok(len)
 }

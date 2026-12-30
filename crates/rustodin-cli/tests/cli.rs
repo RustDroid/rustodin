@@ -104,6 +104,17 @@ fn exit_codes_tell_scripts_what_happened() {
     );
     // Nothing is connected to the test machine.
     assert_eq!(code(&["flash", &folder]), Some(1));
+    let confirmed = ["--experimental-hardware", "--confirm", "SM-S918B"];
+    let output = cli(
+        home.path(),
+        &[&["flash", folder.as_str()][..], &confirmed].concat(),
+    );
+    assert_eq!(output.status.code(), Some(1));
+    let said = String::from_utf8_lossy(&output.stderr).into_owned();
+    assert!(
+        said.contains("No device in Download Mode was found"),
+        "{said}"
+    );
 }
 
 #[test]
@@ -217,13 +228,85 @@ fn one_file_for_another_phone_stops_the_whole_command() {
     }
     let (code, said) = run("dry-run", &[&named]);
     assert!(code != Some(3) && said.contains(doubt), "{code:?} {said}");
-    // It is loaded after the others, and may find its slot taken.
+    // It is loaded after the others, and goes along with the recovery.
     let (code, said) = run("dry-run", &[&right, &named]);
-    assert_eq!(code, Some(1), "{said}");
-    assert!(said.contains("vbmeta-r9q.img would be left out"), "{said}");
+    assert_eq!(code, Some(0), "{said}");
+    assert!(
+        said.contains("Images read to the end and checked: 2"),
+        "{said}"
+    );
 
     let requests = phone::lock(&phone).requests.clone();
     assert!(!requests.iter().any(|r| r.starts_with("reboot:")));
+}
+
+#[test]
+fn a_recovery_and_its_vbmeta_are_written_together() {
+    let home = tempfile::tempdir().unwrap();
+    let save = |name: &str, data: &[u8]| {
+        let path = home.path().join(name);
+        std::fs::write(&path, data).unwrap();
+        path.display().to_string()
+    };
+    let image = ramdisk::build_for_tests("", true);
+    let recovery = save("OrangeFox.img", &image);
+    let vbmeta = save("vbmeta.img", &avb::build_for_tests(&[]));
+    let flash = |files: &[&str]| {
+        let scenario = ["--simulate", "unlocked-bootloader"];
+        let output = cli(
+            home.path(),
+            &[&["flash"][..], files, &scenario[..]].concat(),
+        );
+        let said = text(&output) + &String::from_utf8_lossy(&output.stderr);
+        (output.status.code(), said)
+    };
+    let (code, said) = flash(&[&recovery, &vbmeta]);
+    assert_eq!(code, Some(0), "{said}");
+    assert!(said.contains("RECOVERY, VBMETA"), "{said}");
+
+    // Half of a file, as an interrupted download leaves it.
+    let half = save("half.img", &image[..image.len() / 2]);
+    let (code, said) = flash(&[&half]);
+    assert_eq!(code, Some(1), "{said}");
+    assert!(said.contains("FW-008") && !said.contains("PASS"), "{said}");
+
+    // Nobody can tell where this one goes.
+    let mut package = tar::Builder::new(Vec::new());
+    let mut header = tar::Header::new_ustar();
+    header.set_size(image.len() as u64);
+    package
+        .append_data(&mut header, "OrangeFox/recovery.img", image.as_slice())
+        .unwrap();
+    let folder = save("folder.tar", &package.into_inner().unwrap());
+    let (code, said) = flash(&[&folder]);
+    assert_eq!(code, Some(1), "{said}");
+    let expected = "which partition folder.tar is for";
+    assert!(
+        said.contains(expected) && said.contains("OrangeFox/recovery.img"),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_report_tells_about_the_last_operation() {
+    let home = tempfile::tempdir().unwrap();
+    let folder = samples(home.path(), false);
+    let failed = cli(home.path(), &["flash", &folder, "--simulate", "disconnect"]);
+    assert_eq!(failed.status.code(), Some(1));
+    // Something that does no work comes between them.
+    cli(home.path(), &["guide"]);
+    let file = home.path().join("report.txt").display().to_string();
+    assert!(cli(home.path(), &["report", &file]).status.success());
+    let report = std::fs::read_to_string(&file).unwrap();
+    for part in [
+        "FAIL Simulated flash",
+        "FLASH-006",
+        "Partition table read",
+        "AP: AP_",
+    ] {
+        assert!(report.contains(part), "{part} in {report}");
+    }
+    assert!(!report.contains(" 0 B "), "{report}");
 }
 
 #[test]

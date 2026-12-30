@@ -9,7 +9,8 @@ pub fn bytes(count: u64) -> String {
     const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
     let mut value = count as f64;
     let mut unit = 0;
-    while value >= 1024.0 && unit < UNITS.len() - 1 {
+    // One decimal would turn 1023.95 KB into 1024.0 KB.
+    while value >= 1023.95 && unit < UNITS.len() - 1 {
         value /= 1024.0;
         unit += 1;
     }
@@ -71,6 +72,7 @@ mod tests {
         assert_eq!(bytes(0), "0 B");
         assert_eq!(bytes(1023), "1023 B");
         assert_eq!(bytes(1536), "1.5 KB");
+        assert_eq!(bytes(1024 * 1024 - 1), "1.0 MB");
         assert_eq!(bytes(7 * 1024 * 1024 * 1024), "7.0 GB");
         assert_eq!(bytes(u64::MAX), "16777216.0 TB");
     }

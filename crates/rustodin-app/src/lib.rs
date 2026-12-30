@@ -10,6 +10,7 @@ mod comparison;
 mod device;
 mod events;
 mod firmware;
+mod interrupt;
 mod operations;
 mod sideload;
 mod snapshot;
@@ -18,6 +19,7 @@ pub use app::{App, Sink};
 pub use comparison::{ComparisonRow, Relation};
 pub use device::{Found, scan_devices, scan_usb};
 pub use events::{Event, FlashOptions, OperationReport, ProgressUpdate, StepOutcome, StepReport};
+pub use interrupt::protect_writes;
 pub use sideload::SideloadBlocker;
 pub use snapshot::{Doubtful, DoubtfulFile, SlotView, Snapshot};
 

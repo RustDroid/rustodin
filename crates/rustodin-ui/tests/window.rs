@@ -248,7 +248,7 @@ fn a_disconnection_is_explained() {
     window.until_shown("FAIL · Simulated flash");
     window.click("See the error");
     window.harness.get_by_label("What to do");
-    let warning = "The device may not start until";
+    let warning = "the device may not start until";
     assert!(
         window
             .harness

@@ -3,6 +3,7 @@
 
 use std::fmt::Write as _;
 
+use chrono::{DateTime, Local};
 use rustodin_core::{DeviceFact, DeviceProfile, Lang, Sanitizer};
 
 use crate::Diagnosis;
@@ -15,6 +16,10 @@ pub struct SupportReport<'a> {
     pub firmware: Vec<(String, String)>,
     pub verdict: Option<String>,
     pub diagnosis: Option<&'a Diagnosis>,
+    /// The last operation, even if it was in another session.
+    pub operation: Option<String>,
+    /// When the log begins. Its lines only have the time.
+    pub since: Option<DateTime<Local>>,
     pub log: Vec<String>,
 }
 
@@ -68,9 +73,16 @@ impl SupportReport<'_> {
             line(format!("## {}", lang.t("report.problem")));
             line(diagnosis.render(lang, sanitizer));
         }
+        if let Some(operation) = &self.operation {
+            line(String::new());
+            line(format!("## {}", lang.t("report.operation")));
+            line(operation.clone());
+        }
         if !self.log.is_empty() {
             line(String::new());
-            line(format!("## {}", lang.t("report.log")));
+            let since = self.since.map(|at| at.format(", %Y-%m-%d").to_string());
+            let since = since.unwrap_or_default();
+            line(format!("## {}{since}", lang.t("report.log")));
             for entry in &self.log {
                 line(entry.clone());
             }

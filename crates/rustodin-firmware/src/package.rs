@@ -34,6 +34,8 @@ pub struct Image {
     pub compression: Compression,
     /// Bytes after decompression, when known without decoding.
     pub image_len: Option<u64>,
+    /// Bytes that the header of the image says it has, at least.
+    pub promised_len: Option<u64>,
     pub content: Format,
     /// False for folders such as `meta-data/`, which are never written.
     pub flashable: bool,
@@ -147,6 +149,19 @@ impl Package {
         self.images.iter().filter(|i| i.flashable)
     }
 
+    /// Whether both have an image for the same partition, by the names.
+    #[must_use]
+    pub fn overlaps(&self, other: &Self) -> bool {
+        let names = |package: &Self| -> Vec<String> {
+            let images = package.flashable();
+            images
+                .map(|image| classify::plain_name(&image.name).to_owned())
+                .collect()
+        };
+        let theirs = names(other);
+        names(self).iter().any(|name| theirs.contains(name))
+    }
+
     /// Total size after decompression; `None` if any image does not record it.
     #[must_use]
     pub fn expanded_len(&self) -> Option<u64> {
@@ -209,12 +224,22 @@ impl Package {
             let read = ImageReader::open(&self.path, image)?
                 .read_block(&mut head)
                 .unwrap_or(0);
-            let content = Format::of(&head[..read]);
+            let head = &head[..read];
+            let content = Format::of(head);
+            let promised = match content {
+                Format::Boot | Format::VendorBoot => boot::promised_len(head),
+                Format::Vbmeta => avb::promised_len(head),
+                _ => None,
+            };
+            if let Some(found) = image.image_len {
+                ensure_whole(&image.name, promised, found)?;
+            }
             let is_pit = content == Format::Pit
                 && classify::plain_name(&image.name)
                     .to_ascii_lowercase()
                     .ends_with(".pit");
             self.images[index].content = content;
+            self.images[index].promised_len = promised;
             if is_pit || (content == Format::Pit && self.images.len() == 1) {
                 self.pit = self.load_pit(index)?;
                 // A PIT is read for reference. Rustodin does not repartition.
@@ -649,6 +674,24 @@ impl Probe {
     }
 }
 
+/// A file cut by an interrupted download still begins like a good one, and a
+/// loose image has no checksum. What its header promises is all there is to
+/// compare with.
+pub(crate) fn ensure_whole(
+    image: &str,
+    promised: Option<u64>,
+    found: u64,
+) -> Result<(), FirmwareError> {
+    match promised {
+        Some(expected) if found < expected => Err(FirmwareError::Short {
+            image: image.to_owned(),
+            expected,
+            found,
+        }),
+        _ => Ok(()),
+    }
+}
+
 fn single_image(path: &Path, len: u64, format: Format) -> Image {
     Image {
         name: path
@@ -667,6 +710,7 @@ fn single_image(path: &Path, len: u64, format: Format) -> Image {
         } else {
             Some(len)
         },
+        promised_len: None,
         content: format,
         flashable: true,
     }
@@ -738,6 +782,7 @@ fn list_tar(path: &Path) -> Result<Vec<Image>, FirmwareError> {
         images.push(Image {
             compression: Compression::None,
             image_len: Some(stored_len),
+            promised_len: None,
             content: Format::Unknown,
             flashable: !name.contains('/'),
             name,

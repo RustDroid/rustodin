@@ -340,7 +340,9 @@ impl Rustodin {
                     "gui.confirm.type_word"
                 };
                 ui.label(lang.tf(ask, &[("model", &word)]));
-                ui.add(field(typed).hint_text(word.clone()).desired_width(180.0))
+                // Without the word itself as a hint, which looks like it was typed.
+                let hint = lang.t("gui.confirm.hint");
+                ui.add(field(typed).hint_text(hint).desired_width(180.0))
                     .accessible_name(lang.t("gui.confirm.title"));
             }
         });

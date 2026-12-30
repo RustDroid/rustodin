@@ -180,7 +180,7 @@ fn model(context: &Context<'_>) -> Option<Check> {
     }
     let custom = context.firmware.is_custom_image()
         || (models.is_empty() && context.firmware.is_single_partition());
-    if custom && let Some((_, package)) = context.firmware.packages().next() {
+    if custom && let Some(package) = most_telling(context.firmware, target.as_ref()) {
         return image_model(context.identity, package, target.as_ref()).some();
     }
     let (Some(device), Some(firmware)) = (device, models.first()) else {
@@ -210,6 +210,19 @@ fn model(context: &Context<'_>) -> Option<Check> {
         DeviceIdentity::Manual => answer(CheckId::Model, Outcome::Attention, "manual"),
     })
     .some()
+}
+
+/// The image that says the most about its device, when several go together. A
+/// vbmeta usually says nothing. One that raises a doubt comes first.
+fn most_telling<'a>(set: &'a FirmwareSet, target: Option<&Target>) -> Option<&'a Package> {
+    let packages = set.packages().map(|(_, package)| package);
+    packages.min_by_key(|package| match target.map(|t| package.fit(t)) {
+        Some(Fit::OtherDevice | Fit::Doubtful) => 0,
+        Some(Fit::OtherVariant) => 1,
+        Some(Fit::Named) => 2,
+        Some(Fit::Matches) => 3,
+        Some(Fit::Unknown) | None => 4,
+    })
 }
 
 /// A recovery or a vbmeta that did not come from Samsung. It is made for a
@@ -246,7 +259,7 @@ fn packages(context: &Context<'_>) -> Option<Check> {
     }
     let missing: Vec<&str> = [Slot::Bl, Slot::Ap, Slot::Cp, Slot::Csc]
         .into_iter()
-        .filter(|slot| !context.firmware.slots.contains_key(slot))
+        .filter(|slot| context.firmware.stock(*slot).is_none())
         .map(Slot::label)
         .collect();
     if missing.is_empty() {
@@ -290,13 +303,14 @@ fn integrity(context: &Context<'_>) -> Option<Check> {
 }
 
 fn contents(context: &Context<'_>) -> Option<Check> {
+    let mut borrowed = None;
     for (slot, package) in context.firmware.packages() {
-        if package
-            .kind
-            .value
-            .slot()
-            .is_some_and(|natural| natural != slot)
-        {
+        let elsewhere = package.kind.value.slot().is_some_and(|own| own != slot);
+        if elsewhere && package.kind.value.is_single_partition() {
+            borrowed.get_or_insert((slot, package.kind.value));
+            continue;
+        }
+        if elsewhere {
             return answer(CheckId::Contents, Outcome::Fail, "wrong_slot")
                 .arg("slot", slot)
                 .arg("kind", package.kind.value)
@@ -315,11 +329,17 @@ fn contents(context: &Context<'_>) -> Option<Check> {
                 .some();
         }
     }
-    answer(CheckId::Contents, Outcome::Pass, "pass").some()
+    match borrowed {
+        Some((slot, kind)) => answer(CheckId::Contents, Outcome::Pass, "borrowed")
+            .arg("slot", slot)
+            .arg("kind", kind),
+        None => answer(CheckId::Contents, Outcome::Pass, "pass"),
+    }
+    .some()
 }
 
 fn bootloader(context: &Context<'_>) -> Option<Check> {
-    let writes_bootloader = context.firmware.slots.contains_key(&Slot::Bl);
+    let writes_bootloader = context.firmware.stock(Slot::Bl).is_some();
     let firmware = context
         .firmware_text(FirmwareFact::BootloaderRevision)
         .and_then(|v| v.parse::<u8>().ok());
@@ -434,7 +454,7 @@ fn security_patch(context: &Context<'_>) -> Option<Check> {
 
 /// The device reports `ZTO/OXM`: the active code and the multi-CSC group.
 fn region(context: &Context<'_>) -> Option<Check> {
-    context.firmware.slots.get(&Slot::Csc)?;
+    context.firmware.stock(Slot::Csc)?;
     let Some(firmware) = context.firmware_text(FirmwareFact::Csc) else {
         return answer(CheckId::Region, Outcome::Unknown, "unknown_firmware").some();
     };
@@ -499,7 +519,7 @@ fn partition_table(context: &Context<'_>) -> Option<Check> {
 fn user_data(context: &Context<'_>) -> Option<Check> {
     if context.firmware.erases_data() {
         answer(CheckId::UserData, Outcome::Attention, "erased").code(ErrorCode::FwData)
-    } else if context.firmware.slots.contains_key(&Slot::Csc) {
+    } else if context.firmware.stock(Slot::Csc).is_some() {
         answer(CheckId::UserData, Outcome::Pass, "kept")
     } else {
         answer(CheckId::UserData, Outcome::Pass, "not_selected")
@@ -514,7 +534,7 @@ fn user_data(context: &Context<'_>) -> Option<Check> {
 /// Android says so, and modified systems say it on unlocked devices as well.
 /// The device itself refuses the image when it is really locked.
 fn signature(context: &Context<'_>) -> Option<Check> {
-    if !context.firmware.is_custom_image() {
+    if !context.firmware.has_custom_image() {
         return answer(CheckId::Signature, Outcome::Pass, "bootloader_decides").some();
     }
     let result = match context.device_text(DeviceFact::BootloaderLock) {

@@ -13,7 +13,7 @@ use rustodin_diagnostics::{
     Coded, DeviceCondition, Diagnosis, ErrorCode, Severity, Stage, SupportReport,
 };
 use rustodin_firmware::{FirmwareSet, Integrity, OtaPackage};
-use rustodin_logging::{Level, LogHub, Module, RecordBuilder};
+use rustodin_logging::{Level, LogHub, LogRecord, LogView, Module, RecordBuilder};
 use rustodin_pit::Pit;
 use rustodin_protocol::{Direction, DownloadInfo, Link, Session, TraceEvent, Traced, Transport};
 use rustodin_simulator::{Scenario, SimulatedDevice};
@@ -23,6 +23,12 @@ use rustodin_validator::{Context, DeviceIdentity, Report, Verdict, evaluate};
 
 use crate::device::Presence;
 use crate::{Doubtful, Event, Found, Snapshot};
+
+/// Key of the first record of a session. Versions that did not write it could
+/// leave the number of the unit in the log.
+const STARTED: &str = "log.started";
+/// Lines of the log in a support report.
+const REPORT_LINES: usize = 400;
 
 /// Receives everything the application announces.
 pub type Sink = Box<dyn FnMut(Event) + Send>;
@@ -71,6 +77,13 @@ impl fmt::Debug for App {
     }
 }
 
+impl Drop for App {
+    fn drop(&mut self) {
+        // Also after a panic in the middle of a write. Nothing continues it.
+        crate::interrupt::follow(AppState::Disconnected);
+    }
+}
+
 impl App {
     /// Opens the application with the data of the current user, writing the log
     /// of this session to disk.
@@ -83,6 +96,11 @@ impl App {
         }
         let log = LogHub::new(sanitizer);
         let session = log.open_session(&paths.logs());
+        log.write(
+            RecordBuilder::new(Level::Info, Module::App, STARTED)
+                .arg("version", crate::VERSION)
+                .arg("system", std::env::consts::OS),
+        );
         let mut app = Self::new(Storage::new(paths), log, sink);
         if let Err(error) = session {
             app.problem(Diagnosis::new(
@@ -269,6 +287,7 @@ impl App {
         }
         match self.machine.go(state) {
             Ok(transition) => {
+                crate::interrupt::follow(state);
                 self.log.write(
                     RecordBuilder::new(Level::Debug, Module::App, "log.state")
                         .arg("from", format!("{:?}", transition.from))
@@ -873,8 +892,15 @@ impl App {
     #[must_use]
     pub fn support_report(&self) -> String {
         let lang = self.settings.lang();
-        let records = self.log.view().records;
-        let recent = records.len().saturating_sub(400);
+        let mut records = self.log.view().records;
+        if !records.iter().any(|r| is_work(r)) {
+            // Asking for help usually comes after closing the program, or after
+            // another run of the command line.
+            let mut earlier = self.last_work();
+            earlier.append(&mut records);
+            records = earlier;
+        }
+        let recent = records.len().saturating_sub(REPORT_LINES);
         SupportReport {
             version: crate::VERSION,
             device: self.device.as_deref(),
@@ -888,12 +914,40 @@ impl App {
                 .as_ref()
                 .map(|r| lang.t(r.verdict.key()).to_owned()),
             diagnosis: self.last_problem.as_deref(),
+            operation: self.storage.history().first().map(|e| e.describe(lang)),
+            since: records.get(recent).map(|r| r.at),
             log: records[recent..]
                 .iter()
                 .map(|r| r.line(lang, true))
                 .collect(),
         }
         .render(lang, &self.log.sanitizer())
+    }
+
+    /// The log of the last session that talked to a device or read a firmware
+    /// to the end.
+    fn last_work(&self) -> Vec<Arc<LogRecord>> {
+        const LOOK_AT: usize = 30;
+        let current = self.log.session_path();
+        let earlier = self.storage.log_sessions().into_iter();
+        earlier
+            .filter(|path| Some(path) != current.as_ref())
+            .take(LOOK_AT)
+            .filter_map(|path| LogView::load(&path).ok())
+            .map(|session| session.records)
+            .find(|records| {
+                records.first().is_some_and(|r| r.key == STARTED)
+                    && records.iter().any(|r| is_work(r))
+            })
+            .unwrap_or_default()
+    }
+
+    /// Whether the connected device already had its session. It takes only one
+    /// for each visit to Download Mode.
+    #[must_use]
+    pub fn session_used(&self) -> bool {
+        matches!(&self.presence, Presence::Download(usb)
+            if self.simulator.is_none() && self.storage.had_session(&usb.location()))
     }
 
     pub(crate) fn begin_cancellable(&self) {
@@ -908,6 +962,10 @@ impl App {
     pub(crate) fn coded_failure(&mut self, error: &(impl Coded + std::error::Error), stage: Stage) {
         self.fail(Diagnosis::of(error, stage));
     }
+}
+
+fn is_work(record: &LogRecord) -> bool {
+    matches!(record.module, Module::Flash | Module::Protocol)
 }
 
 fn ask(transport: Box<dyn Transport>) -> Result<DownloadInfo, Diagnosis> {

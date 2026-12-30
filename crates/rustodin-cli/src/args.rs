@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use clap::{Args as ClapArgs, Parser, Subcommand, ValueEnum};
 use rustodin_adb::RebootTarget;
-use rustodin_core::{Lang, ModelNumber};
+use rustodin_core::{Lang, ModelNumber, catalog};
 use rustodin_simulator::Scenario;
 
 /// Inspect, check and install firmware on Samsung Galaxy devices.
@@ -141,9 +141,9 @@ pub(crate) struct Firmware {
     /// Files, folders or ZIPs.
     #[arg(required = true)]
     pub paths: Vec<PathBuf>,
-    /// Model to compare with when the device does not report it.
-    #[arg(long, value_parser = parse_model)]
-    pub model: Option<ModelNumber>,
+    /// Model or codename to compare with when the device does not report it.
+    #[arg(long, value_parser = parse_device)]
+    pub model: Option<String>,
     /// Ask a device in Download Mode for its model first, even if that is off
     /// in the settings.
     #[arg(long, conflicts_with = "simulate")]
@@ -182,6 +182,16 @@ fn parse_model(text: &str) -> Result<ModelNumber, String> {
     ModelNumber::parse(text).ok_or_else(|| "expected a model such as SM-S918B".to_owned())
 }
 
+/// A model, or a codename such as `r8q`.
+fn parse_device(text: &str) -> Result<String, String> {
+    let known = catalog::by_codename(text).next().is_some();
+    if known || ModelNumber::parse(text).is_some() {
+        Ok(text.to_owned())
+    } else {
+        Err("expected a model such as SM-S918B or a codename such as dm3q".to_owned())
+    }
+}
+
 fn parse_scenario(text: &str) -> Result<Scenario, String> {
     Scenario::from_name(text).ok_or_else(|| {
         let names: Vec<&str> = Scenario::ALL.iter().map(|s| s.name()).collect();
@@ -197,6 +207,17 @@ mod tests {
     #[test]
     fn the_command_line_is_consistent() {
         Args::command().debug_assert();
+    }
+
+    #[test]
+    fn a_codename_is_enough_to_compare_and_not_to_confirm() {
+        let parse = |line: &str| Args::try_parse_from(line.split(' '));
+        for model in ["SM-G781B", "r8q", "R8Q"] {
+            let line = format!("rustodin-cli analyze fw --model {model}");
+            assert!(parse(&line).is_ok(), "{model}");
+        }
+        assert!(parse("rustodin-cli analyze fw --model nothing").is_err());
+        assert!(parse("rustodin-cli flash fw --experimental-hardware --confirm r8q").is_err());
     }
 
     #[test]

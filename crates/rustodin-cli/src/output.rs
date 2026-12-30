@@ -17,7 +17,7 @@ pub(crate) fn pairs(rows: &[(&str, String)]) {
         .unwrap_or(0);
     for (label, value) in rows {
         let gap = width - label.chars().count();
-        println!("  {label}:{:gap$} {value}", "");
+        out!("  {label}:{:gap$} {value}", "");
     }
 }
 
@@ -42,7 +42,7 @@ pub(crate) fn columns(rows: &[Vec<String>]) {
                 line.push_str(&" ".repeat(widths[index] - cell.chars().count() + 1));
             }
         }
-        println!("{}", line.trim_end());
+        out!("{}", line.trim_end());
     }
 }
 
@@ -77,7 +77,7 @@ pub(crate) fn open(lang: Option<Lang>, verbose: bool) -> (App, Arc<Mutex<Outcome
             let waiting = snapshot.state == AppState::Waiting;
             if waiting && !waited {
                 let lang = known.get().copied().unwrap_or_default();
-                eprintln!("{}…", lang.t("log.sideload_wait"));
+                err!("{}…", lang.t("log.sideload_wait"));
             }
             waited = waiting;
         }
@@ -119,14 +119,15 @@ impl ProgressLine {
             line.push_str(&format!("  {item}"));
         }
         let width = line.chars().count();
-        eprint!("\r{line}{}", " ".repeat(self.width.saturating_sub(width)));
-        let _ = stderr().flush();
+        let blank = " ".repeat(self.width.saturating_sub(width));
+        let mut screen = stderr();
+        let _ = write!(screen, "\r{line}{blank}").and_then(|()| screen.flush());
         self.width = width;
     }
 
     fn clear(&mut self) {
         if self.width > 0 {
-            eprint!("\r{}\r", " ".repeat(self.width));
+            let _ = write!(stderr(), "\r{}\r", " ".repeat(self.width));
             self.width = 0;
         }
         self.last = None;
@@ -143,12 +144,12 @@ pub(crate) const fn verdict_icon(verdict: Verdict) -> &'static str {
 }
 
 pub(crate) fn compatibility(report: &Report, lang: Lang) {
-    println!(
+    out!(
         "{} {}",
         verdict_icon(report.verdict),
         lang.t(report.verdict.key())
     );
-    println!("{}\n", lang.t(report.verdict.meaning_key()));
+    out!("{}\n", lang.t(report.verdict.meaning_key()));
     for check in &report.checks {
         let mark = match check.outcome {
             Outcome::Pass => "✔",
@@ -157,7 +158,7 @@ pub(crate) fn compatibility(report: &Report, lang: Lang) {
             Outcome::Unknown => "?",
         };
         let code = check.code.map(|c| format!(" [{c}]")).unwrap_or_default();
-        println!(
+        out!(
             "  {mark} {}: {}{code}",
             check.title(lang),
             check.explanation(lang)
@@ -167,7 +168,7 @@ pub(crate) fn compatibility(report: &Report, lang: Lang) {
 
 pub(crate) fn firmware(app: &App, lang: Lang) {
     let snapshot = app.snapshot();
-    println!("{}", lang.t("cli.files"));
+    out!("{}", lang.t("cli.files"));
     let mut rows = Vec::new();
     for (slot, package) in snapshot.firmware.packages() {
         rows.push(vec![
@@ -195,9 +196,9 @@ pub(crate) fn firmware(app: &App, lang: Lang) {
             Some((lang.t(fact.key()), format!("{} ({origin})", value.value)))
         })
         .collect();
-    println!("\n{}", lang.t("cli.firmware"));
+    out!("\n{}", lang.t("cli.firmware"));
     pairs(&facts);
-    println!();
+    out!();
 }
 
 pub(crate) fn operation(report: &OperationReport, lang: Lang) {
@@ -208,10 +209,10 @@ pub(crate) fn operation(report: &OperationReport, lang: Lang) {
             StepOutcome::Failed => "✘",
             StepOutcome::NeedsHardware => "…",
         };
-        println!("  {mark} {}", step.text(lang));
+        out!("  {mark} {}", step.text(lang));
     }
     if !report.partitions.is_empty() {
-        println!(
+        out!(
             "\n  {}: {}",
             lang.t("cli.partitions"),
             report.partitions.join(", ")
@@ -222,7 +223,7 @@ pub(crate) fn operation(report: &OperationReport, lang: Lang) {
         (true, false) => "SENT",
         (false, _) => "FAIL",
     };
-    println!(
+    out!(
         "\n{result}: {} · {} · {}",
         lang.t(report.operation.key()),
         lang.bytes(report.bytes),
@@ -239,8 +240,8 @@ pub(crate) fn problems(outcomes: &Mutex<Outcomes>, lang: Lang, sanitizer: &Sanit
     for diagnosis in &outcomes.problems {
         if !seen.contains(&diagnosis.code) {
             seen.push(diagnosis.code);
-            eprintln!("{}", diagnosis.render(lang, sanitizer));
-            eprintln!("rustodin-cli guide {}\n", diagnosis.code.guide());
+            err!("{}", diagnosis.render(lang, sanitizer));
+            err!("rustodin-cli guide {}\n", diagnosis.code.guide());
         }
     }
     !seen.is_empty()

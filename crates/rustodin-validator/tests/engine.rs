@@ -2,7 +2,7 @@
 
 use rustodin_core::{Confidence, DeviceFact, DeviceProfile, Lang, Slot, Source};
 use rustodin_diagnostics::ErrorCode;
-use rustodin_firmware::{FirmwareSet, Job, Package, ramdisk};
+use rustodin_firmware::{FirmwareSet, Job, Package, avb, ramdisk};
 use rustodin_pit::Pit;
 use rustodin_simulator::{Scenario, partition_table, profile, write_samples};
 use rustodin_validator::{
@@ -125,6 +125,67 @@ fn single_image(name: &str) -> Fixture {
         .firmware
         .place(Package::analyze(&path, Job::quiet()).unwrap());
     fixture
+}
+
+/// A recovery and the vbmeta that goes with it usually come in two files.
+#[test]
+fn images_of_different_partitions_go_together() {
+    let mut fixture = Fixture::new();
+    let stock = std::mem::take(&mut fixture.firmware);
+    let save = |name: &str, data: &[u8]| {
+        let path = fixture.dir.path().join(name);
+        std::fs::write(&path, data).unwrap();
+        Package::analyze(&path, Job::quiet()).unwrap()
+    };
+    let recovery = || save("OrangeFox.img", &ramdisk::build_for_tests("", true));
+    let vbmeta = || save("vbmeta.img", &avb::build_for_tests(&[]));
+    for images in [[recovery(), vbmeta()], [vbmeta(), recovery()]] {
+        fixture.firmware = FirmwareSet::new();
+        for image in images {
+            fixture.firmware.place(image);
+        }
+        let slots: Vec<Slot> = fixture.firmware.packages().map(|(slot, _)| slot).collect();
+        assert_eq!(slots, [Slot::Ap, Slot::UserData]);
+        assert!(!fixture.firmware.erases_data());
+        let report = fixture.report();
+        assert_eq!(report.verdict, Verdict::Attention, "{:#?}", report.checks);
+        assert_eq!(
+            report.get(CheckId::Contents).unwrap().outcome,
+            Outcome::Pass
+        );
+        let mapping = map_images(&fixture.firmware, fixture.pit.as_ref().unwrap());
+        let mut partitions: Vec<_> = mapping.planned.iter().map(|p| &p.partition).collect();
+        partitions.sort();
+        assert_eq!(partitions, ["RECOVERY", "VBMETA"]);
+
+        // The same file is not a second one, and another recovery is.
+        assert_eq!(fixture.firmware.slots.len(), 2);
+        fixture.firmware.place(recovery());
+        assert!(fixture.firmware.duplicates.is_empty());
+        let other = save("TWRP.img", &ramdisk::build_for_tests("a=b", true));
+        fixture.firmware.place(other);
+        assert_eq!(fixture.firmware.duplicates.len(), 1);
+        assert_eq!(fixture.firmware.slots.len(), 2);
+    }
+
+    // The package that owns the slot takes it back.
+    let modem = stock.slots[&Slot::Cp].clone();
+    fixture.firmware = FirmwareSet::new();
+    fixture.firmware.assign(Slot::Cp, vbmeta());
+    fixture.firmware.place(modem);
+    assert_eq!(fixture.firmware.slots.len(), 1);
+    assert!(fixture.firmware.stock(Slot::Cp).is_some());
+    assert_eq!(fixture.firmware.duplicates[0].0, Slot::Ap);
+
+    // Next to a firmware the user has to choose the slot.
+    let mut both = stock;
+    both.place(vbmeta());
+    assert_eq!(both.duplicates.len(), 1);
+    both.assign(Slot::UserData, vbmeta());
+    assert!(both.duplicates.is_empty());
+    fixture.firmware = both;
+    let report = fixture.report();
+    assert!(report.verdict.allows_flash(), "{:#?}", report.reasons());
 }
 
 #[test]

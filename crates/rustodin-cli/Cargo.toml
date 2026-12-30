@@ -25,6 +25,7 @@ rustodin-validator.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+tar.workspace = true
 tempfile.workspace = true
 zip.workspace = true
 

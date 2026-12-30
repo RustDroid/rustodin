@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use rustodin_app::{App, Event, FlashOptions, Found, StepOutcome};
 use rustodin_core::{AppState, DeviceFact, Lang, Slot};
-use rustodin_diagnostics::{DeviceCondition, ErrorCode};
+use rustodin_diagnostics::{DeviceCondition, Diagnosis, ErrorCode};
 use rustodin_logging::LogHub;
 use rustodin_simulator::{Scenario, SimulatedDevice, UNIT, write_samples};
 use rustodin_storage::{Operation, OperationResult, Paths, Settings, Storage};
@@ -158,6 +158,7 @@ fn a_dry_run_without_a_device_says_what_is_missing() {
     let report = app.dry_run().unwrap();
     assert!(report.steps.iter().any(|s| s.key == "step.no_pit"));
     assert!(report.steps.iter().any(|s| s.key == "step.images"));
+    assert!(report.bytes > 1024 * 1024, "what was read is counted");
 }
 
 #[test]
@@ -250,13 +251,45 @@ fn a_damaged_file_is_blocked_before_contact() {
     let (_dir, mut app, events, device) = loaded(Scenario::CorruptFile);
     assert!(app.flash(GO).is_none());
     assert_eq!(device.image_bytes(), 0);
+    let codes: Vec<ErrorCode> = problems(&events).iter().map(|d| d.code).collect();
+    assert_eq!(codes, [ErrorCode::FwChecksum], "said once");
+}
+
+fn problems(events: &Events) -> Vec<Diagnosis> {
+    let events = events.lock().unwrap();
+    let problems = events.iter().filter_map(|event| match event {
+        Event::Problem(diagnosis) => Some(diagnosis.clone()),
+        _ => None,
+    });
+    problems.collect()
+}
+
+#[test]
+fn a_refusal_says_why() {
+    let (_dir, mut app, events, device) = loaded(Scenario::IncompatibleFirmware);
+    // Before the analysis, and when it is already known.
+    for _ in 0..2 {
+        assert!(app.flash(GO).is_none());
+        let last = problems(&events).pop().unwrap();
+        assert_eq!(last.code, ErrorCode::SecBlocked);
+        let why = last.context.iter().find(|(key, _)| key == "context.reason");
+        assert!(
+            why.is_some_and(|(_, text)| text.contains("SM-T000Y")),
+            "{last:?}"
+        );
+    }
+    let report = app.dry_run().unwrap();
     assert!(
-        events
-            .lock()
-            .unwrap()
+        report
+            .steps
             .iter()
-            .any(|e| matches!(e, Event::Problem(d) if d.code == ErrorCode::FwChecksum))
+            .any(|s| s.key.starts_with("check.model."))
     );
+    assert_eq!(device.image_bytes(), 0);
+}
+
+fn text_of(app: &App, key: &str) -> &'static str {
+    app.settings().lang().t(key)
 }
 
 #[test]
@@ -277,7 +310,16 @@ fn an_interrupted_write_requires_recovery_and_is_not_hidden() {
             DeviceCondition::WriteStarted { .. }
         ));
         assert!(!device.rebooted());
-        assert_eq!(app.storage().history()[0].code, Some(problem.code));
+        // What had already been sent is not hidden either.
+        assert!(report.bytes > 0, "{scenario:?}");
+        let history = app.storage().history();
+        assert_eq!(history[0].code, Some(problem.code));
+        assert_eq!(history[0].bytes, report.bytes);
+        let text = app.support_report();
+        assert!(text.contains(&format!(
+            "FAIL {}",
+            text_of(&app, "operation.simulated_flash")
+        )));
         // The program is still usable afterwards.
         assert!(app.analyze().is_some());
     }

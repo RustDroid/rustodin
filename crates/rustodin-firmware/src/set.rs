@@ -38,6 +38,10 @@ impl FirmwareSet {
     ///
     /// A folder usually holds both `CSC` and `HOME_CSC`. `HOME_CSC` keeps user
     /// data, so it wins, and the other is kept as an alternative.
+    ///
+    /// Images of a single partition all belong in AP. The name of the image
+    /// decides where it is written, whatever the slot, so a second one borrows
+    /// a slot that is free, as people do in Odin.
     pub fn place(&mut self, package: Package) -> Placed {
         if let Some(pit) = &package.pit {
             self.pit
@@ -50,9 +54,29 @@ impl FirmwareSet {
             self.extras.push(package);
             return Placed::Extra;
         };
+        if let Some(placed) = self.share(&package) {
+            return match placed {
+                Placed::Duplicate(slot) => {
+                    self.duplicates.push((slot, package));
+                    placed
+                }
+                Placed::Slot(slot) => {
+                    self.slots.insert(slot, package);
+                    placed
+                }
+                other => other,
+            };
+        }
         if let Some(current) = self.slots.get(&slot) {
             if package.path == current.path {
                 self.slots.insert(slot, package);
+                return Placed::Slot(slot);
+            }
+            if let Some(natural) = current.kind.value.slot().filter(|s| *s != slot) {
+                // It was only borrowed.
+                if let Some(guest) = self.slots.insert(slot, package) {
+                    self.duplicates.push((natural, guest));
+                }
                 return Placed::Slot(slot);
             }
             let upgrade = current.kind.value == FirmwareKind::Csc
@@ -70,14 +94,43 @@ impl FirmwareSet {
         Placed::Slot(slot)
     }
 
+    /// Where an image of a single partition goes when only such images were
+    /// selected. Next to a firmware, which has its own images of everything,
+    /// it does not get a slot by itself.
+    fn share(&self, package: &Package) -> Option<Placed> {
+        if !package.kind.value.is_single_partition() || !self.is_single_partition() {
+            return None;
+        }
+        if let Some((slot, _)) = self.packages().find(|(_, p)| p.path == package.path) {
+            return Some(Placed::Slot(slot));
+        }
+        // Only one image can be the last one written to a partition.
+        if let Some((slot, _)) = self.packages().find(|(_, p)| p.overlaps(package)) {
+            return Some(Placed::Duplicate(slot));
+        }
+        let free = |slot: &Slot| !self.slots.contains_key(slot);
+        let mut slots = [Slot::Ap, Slot::UserData, Slot::Cp].into_iter();
+        slots.find(free).map(Placed::Slot)
+    }
+
+    /// The package of a slot, unless it is an image of a single partition that
+    /// borrowed it.
+    #[must_use]
+    pub fn stock(&self, slot: Slot) -> Option<&Package> {
+        self.slots
+            .get(&slot)
+            .filter(|package| !package.kind.value.is_single_partition())
+    }
+
     /// Loads a package into the slot the user chose, replacing what was there.
     pub fn assign(&mut self, slot: Slot, package: Package) {
         if let Some(pit) = &package.pit {
             self.pit
                 .get_or_insert_with(|| (package.path.clone(), pit.clone()));
         }
-        self.duplicates
-            .retain(|(s, p)| *s != slot || p.path != package.path);
+        self.duplicates.retain(|(_, p)| p.path != package.path);
+        // The same file in two slots would be written twice.
+        self.slots.retain(|_, p| p.path != package.path);
         self.slots.insert(slot, package);
     }
 
@@ -145,11 +198,19 @@ impl FirmwareSet {
                 .all(|p| p.kind.value.is_single_partition())
     }
 
-    /// A single partition without Samsung's signer block, such as a custom
-    /// recovery.
+    /// Whether some image of a single partition has no signer block of Samsung,
+    /// such as a custom recovery.
+    #[must_use]
+    pub fn has_custom_image(&self) -> bool {
+        self.slots
+            .values()
+            .any(|p| p.kind.value.is_single_partition() && p.signed != Some(true))
+    }
+
+    /// Such images, and nothing from a firmware.
     #[must_use]
     pub fn is_custom_image(&self) -> bool {
-        self.is_single_partition() && self.slots.values().any(|p| p.signed != Some(true))
+        self.is_single_partition() && self.has_custom_image()
     }
 
     /// Whether everything here looks like an official release: intact packages

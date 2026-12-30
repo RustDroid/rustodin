@@ -30,6 +30,18 @@ pub fn footer(tail: &[u8]) -> Option<FooterLocation> {
     })
 }
 
+/// Bytes that a vbmeta image says it has: the header and the two blocks after
+/// it. A shorter image was cut.
+#[must_use]
+pub fn promised_len(vbmeta: &[u8]) -> Option<u64> {
+    if !vbmeta.starts_with(b"AVB0") {
+        return None;
+    }
+    (HEADER_LEN as u64)
+        .checked_add(be64(vbmeta, 12)?)?
+        .checked_add(be64(vbmeta, 20)?)
+}
+
 /// Collects the property descriptors of a vbmeta block.
 #[must_use]
 pub fn properties(vbmeta: &[u8]) -> Option<BTreeMap<String, String>> {
@@ -190,6 +202,10 @@ mod tests {
             let _ = properties(&bad);
         }
         assert!(properties(&good[..100]).is_none());
+        let mut endless = good.clone();
+        endless[12..20].copy_from_slice(&u64::MAX.to_be_bytes());
+        assert_eq!(promised_len(&endless), None);
+        assert_eq!(promised_len(&good), Some(good.len() as u64));
     }
 
     #[test]

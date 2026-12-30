@@ -17,6 +17,7 @@ No device is needed, and no test touches a real one.
 | Flash with failures in the middle | `crates/rustodin-flash/tests/flash.rs` |
 | Compatibility rules | `crates/rustodin-validator/tests/engine.rs` |
 | Whole operations | `crates/rustodin-app/tests/app.rs` |
+| Ctrl+C and closing the terminal in the middle of a write | `crates/rustodin-app/tests/interrupt.rs` |
 | Command line | `crates/rustodin-cli/tests/cli.rs` |
 | USB, with an emulated device on the bus of Linux | `crates/rustodin-usb/src/emulated.rs`, `crates/rustodin-cli/tests/emulated.rs` |
 | The real window | `crates/rustodin-ui/tests/window.rs` |

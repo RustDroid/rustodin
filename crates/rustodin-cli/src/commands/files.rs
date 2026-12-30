@@ -13,7 +13,7 @@ use crate::output;
 
 fn report(error: &FirmwareError, lang: Lang) -> Exit {
     let code = error.code();
-    eprintln!("{code}: {}\n{error}", code.text(lang).name);
+    err!("{code}: {}\n{error}", code.text(lang).name);
     Exit::Failure
 }
 
@@ -22,7 +22,7 @@ pub(super) fn inspect(path: &Path, check: bool, lang: Lang) -> Exit {
         Ok(package) => package,
         Err(error) => return report(&error, lang),
     };
-    println!(
+    out!(
         "{}  {}  {}\n",
         package.kind.value,
         package.format.label(),
@@ -59,7 +59,7 @@ pub(super) fn inspect(path: &Path, check: bool, lang: Lang) -> Exit {
     }
     output::columns(&rows);
     if !package.facts.is_empty() {
-        println!();
+        out!();
         let facts: Vec<(&str, String)> = package
             .facts
             .iter()
@@ -90,7 +90,7 @@ pub(super) fn pit(app: &mut App, file: Option<&Path>, save: Option<&Path>, lang:
             Exit::Success
         }
         Ok(_) => {
-            eprintln!("{}", lang.t("cli.no_pit"));
+            err!("{}", lang.t("cli.no_pit"));
             Exit::Failure
         }
         Err(error) => report(&error, lang),
@@ -98,9 +98,11 @@ pub(super) fn pit(app: &mut App, file: Option<&Path>, save: Option<&Path>, lang:
 }
 
 fn print_pit(pit: &Pit, lang: Lang) {
-    println!(
+    out!(
         "{} {}  {:?}\n",
-        pit.gang_name, pit.project_name, pit.version
+        pit.gang_name,
+        pit.project_name,
+        pit.version
     );
     let head = [
         "ID",
@@ -127,8 +129,8 @@ pub(super) fn hash(files: &[PathBuf], lang: Lang) -> Exit {
     for path in files {
         match hash_file(path, Job::quiet()) {
             Ok(hashes) => {
-                println!("{}", path.display());
-                println!("  MD5     {}\n  SHA-256 {}", hashes.md5, hashes.sha256);
+                out!("{}", path.display());
+                out!("  MD5     {}\n  SHA-256 {}", hashes.md5, hashes.sha256);
             }
             Err(error) => exit = report(&error, lang),
         }
@@ -140,12 +142,12 @@ pub(super) fn samples(folder: &Path, corrupt: bool) -> Exit {
     match rustodin_simulator::write_samples(folder, corrupt) {
         Ok(set) => {
             for path in set.all() {
-                println!("{}", path.display());
+                out!("{}", path.display());
             }
             Exit::Success
         }
         Err(error) => {
-            eprintln!("{error}");
+            err!("{error}");
             Exit::Failure
         }
     }

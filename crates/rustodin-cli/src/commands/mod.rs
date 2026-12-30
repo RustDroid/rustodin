@@ -30,7 +30,19 @@ impl From<Exit> for ExitCode {
 pub(crate) fn run(args: Args) -> Exit {
     let (mut app, outcomes) = output::open(args.lang, args.verbose);
     let lang = app.settings().lang();
+    // The line with the progress is not finished.
+    let held = move || err!("\n{}", lang.t("log.held"));
+    if let Err(error) = rustodin_app::protect_writes(held) {
+        err!("{error}");
+    }
     let app = &mut app;
+    let restarts = matches!(
+        args.command,
+        Command::Flash {
+            no_reboot: false,
+            ..
+        }
+    );
     let exit = match args.command {
         Command::Devices {
             json,
@@ -77,10 +89,15 @@ pub(crate) fn run(args: Args) -> Exit {
         Command::History { json } => reading::history(app, json, lang),
         Command::Report { output } => reading::report(app, &output, lang),
     };
+    // After a flash that worked the device leaves by itself.
+    let left = restarts && exit == Exit::Success;
+    if app.session_used() && !left {
+        err!("{}\n", lang.t("cli.session_used"));
+    }
     let sanitizer = app.log().sanitizer();
     if args.verbose {
         for record in app.log().view().records {
-            eprintln!("{}", record.line(lang, true));
+            err!("{}", record.line(lang, true));
         }
     }
     let failed = output::problems(&outcomes, lang, &sanitizer);

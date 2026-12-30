@@ -1,7 +1,8 @@
 use rustodin_adb::RebootTarget;
 use rustodin_app::{App, scan_devices};
-use rustodin_core::DeviceFact;
 use rustodin_core::privacy::mask;
+use rustodin_core::{DeviceFact, Lang};
+use rustodin_diagnostics::Coded;
 use serde_json::json;
 
 use super::Exit;
@@ -26,17 +27,17 @@ pub(super) fn list(app: &mut App, json: bool, query: bool, show_serial: bool) ->
                 .collect();
             json!({ "mode": device.mode, "facts": facts })
         });
-        println!(
+        out!(
             "{:#}",
             json!({ "usb": found.usb, "adb": found.adb.len(), "device": facts })
         );
         return Exit::Success;
     }
     if found.usb.is_empty() && snapshot.device.is_none() {
-        println!("{}", lang.t("cli.no_device"));
+        out!("{}", lang.t("cli.no_device"));
     }
     for device in &found.usb {
-        println!(
+        out!(
             "{}  {:04x}:{:04x}",
             device.location(),
             device.vendor,
@@ -44,13 +45,13 @@ pub(super) fn list(app: &mut App, json: bool, query: bool, show_serial: bool) ->
         );
     }
     if let Some(error) = &found.usb_error {
-        eprintln!("USB: {error}");
+        err!("USB: {}", explain(error, lang));
     }
     if let Some(error) = &found.adb_error {
-        eprintln!("ADB: {error}");
+        err!("ADB: {}", explain(error, lang));
     }
     if let Some(device) = &snapshot.device {
-        println!("\n{}", lang.t(device.mode.key()));
+        out!("\n{}", lang.t(device.mode.key()));
         let rows: Vec<(&str, String)> = DeviceFact::ALL
             .iter()
             .filter_map(|fact| {
@@ -65,6 +66,11 @@ pub(super) fn list(app: &mut App, json: bool, query: bool, show_serial: bool) ->
         output::pairs(&rows);
     }
     Exit::Success
+}
+
+fn explain(error: &(impl Coded + std::error::Error), lang: Lang) -> String {
+    let code = error.code();
+    format!("{} [{code}] {error}", code.text(lang).name)
 }
 
 pub(super) fn reboot(app: &mut App, target: RebootTarget) -> Exit {

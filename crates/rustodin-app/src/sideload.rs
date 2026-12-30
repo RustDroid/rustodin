@@ -208,7 +208,8 @@ impl App {
         self.begin_cancellable();
         let _awake = self.stay_awake();
         self.expecting_restart = true;
-        let result = self.sideload_steps(&package, &device, operation);
+        let mut read = 0;
+        let result = self.sideload_steps(&package, &device, operation, &mut read);
         self.device_lock = None;
         self.log.end_operation();
         // Where the device is now, only the next look at it can tell.
@@ -251,7 +252,8 @@ impl App {
             confirmed: sent.as_ref().is_some_and(|s| s.installed.is_some()),
             steps: sent.as_ref().map(|s| s.steps.clone()).unwrap_or_default(),
             partitions: Vec::new(),
-            bytes: sent.as_ref().map_or(0, |s| s.bytes),
+            // A recovery may read the package more than once.
+            bytes: sent.as_ref().map_or(read.min(package.len), |s| s.bytes),
             elapsed: start.elapsed(),
             problem: problem.clone(),
             logs: sent.and_then(|s| s.logs),
@@ -271,16 +273,17 @@ impl App {
         package: &OtaPackage,
         device: &AdbDevice,
         operation: u64,
+        read: &mut u64,
     ) -> Result<Sent, Box<Diagnosis>> {
-        let read = |e: std::io::Error| {
+        let unreadable = |e: std::io::Error| {
             Box::new(Diagnosis::new(
                 ErrorCode::IoRead,
                 Stage::Preparation,
                 e.to_string(),
             ))
         };
-        let mut file = File::open(&package.path).map_err(read)?;
-        if file.metadata().map_err(read)?.len() != package.len {
+        let mut file = File::open(&package.path).map_err(unreadable)?;
+        if file.metadata().map_err(unreadable)?.len() != package.len {
             return Err(Box::new(Diagnosis::new(
                 ErrorCode::IoChanged,
                 Stage::Preparation,
@@ -310,7 +313,7 @@ impl App {
                 .arg("file", package.file_name())
                 .arg("size", format::bytes(package.len)),
         );
-        let sent = self.send_package(package, &device, &mut file)?;
+        let sent = self.send_package(package, &device, &mut file, read)?;
         self.go(AppState::Verifying);
         self.log.write(
             self.info(Module::Adb, "log.sideload_done")
@@ -431,6 +434,7 @@ impl App {
         package: &OtaPackage,
         device: &AdbDevice,
         file: &mut File,
+        read: &mut u64,
     ) -> Result<Sideloaded, Box<Diagnosis>> {
         let adb = self.adb;
         let start = Instant::now();
@@ -448,6 +452,7 @@ impl App {
             if sent > 0 {
                 self.go(AppState::Flashing);
             }
+            *read = sent;
             let elapsed = start.elapsed();
             if elapsed.saturating_sub(last) >= Duration::from_millis(100) {
                 last = elapsed;

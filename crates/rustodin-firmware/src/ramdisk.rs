@@ -12,11 +12,11 @@ use lz4_flex::frame::FrameDecoder;
 use lzma_rust2::{LzmaReader, XzReader};
 
 use crate::avb::Fingerprint;
+use crate::boot::PAGE_SIZES;
 use crate::origin::is_known;
 
 /// Covers the headers of every version.
 const HEAD: usize = 4096;
-const PAGE_SIZES: std::ops::RangeInclusive<u64> = 2048..=65536;
 /// Compressed and decompressed bytes read before giving up.
 const MAX_PACKED: u64 = 256 * 1024 * 1024;
 const MAX_UNPACKED: u64 = 1024 * 1024 * 1024;

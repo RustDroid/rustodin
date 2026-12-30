@@ -8,12 +8,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - The technical log no longer keeps what a device says about itself before the session, only its length. It showed the first 32 bytes of that answer, which can hold part of the unique number of the device. Error messages about the connection showed it too. **Do not publish technical logs saved by 0.1.0-alpha.4 or older.**
 
+### Added
+
+- Two or more images of single partitions can go in one flash, such as a recovery and its vbmeta, without joining them in a TAR.
+- `--model` in the command line also takes a codename, such as `r8q`.
+- The support report has the last operation and, when the current session has nothing to show, the log of the last one that worked with a device.
+
 ### Changed
 
+- When a flash is refused, the message says which checks failed.
+- The command line says what to do when the model of the device is not known: no device, another mode, a session that was already used or a device that does not answer.
 - A bootloader that Android says is locked no longer blocks a recovery or vbmeta image. Modified systems often say so on unlocked devices. Rustodin warns, always, and a device that is really locked refuses the image.
 - When any property of Android says that the bootloader is unlocked, that answer wins.
 - The simulated device refuses unsigned boot and recovery images, except in the scenario of the unlocked bootloader.
 - The first physical device is in the [list of tested devices](COMPATIBILITY.md#tested-devices): a recovery, a vbmeta image and the complete official firmware on an `SM-A015M`, with the command line on Linux.
+
+### Fixed
+
+- Ctrl+C, closing the terminal or ending the program in the middle of a write no longer stops it halfway. Rustodin says so and goes on to the end, because an incomplete partition can leave the device unable to start.
+- An incomplete recovery, boot or vbmeta image, such as the one from an interrupted download, is refused when it is opened. It was written, and Rustodin said PASS.
+- A failed flash showed 0 B, in the window and in the history. It shows what had been sent.
+- A dry run without a device showed 0 B, and passed with no image to check.
+- The window can be closed after an internal failure during a flash.
+- When the device comes back after a lost cable, the window says to analyze again. It said to click Start, which was blocked.
+- The restart after a flash is no longer reported as a lost cable.
+- Storage of the type UFS is named in the partition table of newer devices.
 
 ## [0.1.0-alpha.4] - 2026-12-28
 

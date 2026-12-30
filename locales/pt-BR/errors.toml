@@ -365,7 +365,7 @@ fixes = ["Confira o firmware", "Se o erro se repetir com o firmware correto, pro
 name = "Imagem recusada na autenticação"
 what = "O aparelho não aceitou a assinatura de uma imagem."
 causes = ["Imagem modificada com o bootloader bloqueado", "Bootloader mais antigo que o permitido", "Firmware de outro modelo"]
-fixes = ["Use o firmware oficial do modelo exato", "Siga o guia de recuperação"]
+fixes = ["Use o firmware oficial do modelo exato", "Um recovery ou vbmeta personalizado só é aceito com o bootloader desbloqueado de forma oficial", "Siga o guia de recuperação"]
 
 ["FLASH-004"]
 name = "Tamanho recusado pelo aparelho"
@@ -381,9 +381,9 @@ fixes = ["Troque o cabo e a porta USB", "Siga o guia de recuperação"]
 
 ["FLASH-006"]
 name = "Gravação interrompida"
-what = "A gravação parou antes do fim. O aparelho pode não iniciar até que um firmware completo seja gravado."
-causes = ["Cabo desconectado", "Falta de energia no computador ou no aparelho"]
-fixes = ["Não desligue o aparelho se ele ainda mostrar progresso", "Entre no Download Mode de novo e grave um firmware completo e correto"]
+what = "A gravação parou antes do fim, e uma partição ficou incompleta."
+causes = ["Cabo desconectado ou com mau contato", "O aparelho parou de responder", "Falta de energia no computador ou no aparelho"]
+fixes = ["Não desligue o aparelho se ele ainda mostrar progresso", "Entre no Download Mode de novo e grave os mesmos arquivos até o fim", "Se o aparelho não iniciar, grave o firmware oficial completo do modelo exato"]
 
 ["FLASH-007"]
 name = "Falha ao ler a imagem durante a gravação"

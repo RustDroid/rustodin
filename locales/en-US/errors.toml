@@ -365,7 +365,7 @@ fixes = ["Check the firmware", "If the error persists with the right firmware, c
 name = "Image rejected by authentication"
 what = "The device did not accept the signature of an image."
 causes = ["Modified image with a locked bootloader", "Bootloader older than allowed", "Firmware for another model"]
-fixes = ["Use the official firmware for the exact model", "Follow the recovery guide"]
+fixes = ["Use the official firmware for the exact model", "A custom recovery or vbmeta is only accepted with the bootloader unlocked in the official way", "Follow the recovery guide"]
 
 ["FLASH-004"]
 name = "Size refused by the device"
@@ -381,9 +381,9 @@ fixes = ["Try another cable and USB port", "Follow the recovery guide"]
 
 ["FLASH-006"]
 name = "Flash interrupted"
-what = "The flash stopped before the end. The device may not start until a complete firmware is flashed."
-causes = ["Cable disconnected", "Power loss on the computer or the device"]
-fixes = ["Do not turn the device off if it still shows progress", "Enter Download Mode again and flash complete, correct firmware"]
+what = "The flash stopped before the end, and one partition is incomplete."
+causes = ["Cable disconnected or loose", "The device stopped answering", "Power loss on the computer or the device"]
+fixes = ["Do not turn the device off if it still shows progress", "Enter Download Mode again and flash the same files to the end", "If the device does not start, flash the complete official firmware for the exact model"]
 
 ["FLASH-007"]
 name = "Failed to read the image during the flash"

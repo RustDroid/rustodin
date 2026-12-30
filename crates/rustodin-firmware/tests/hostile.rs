@@ -9,7 +9,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use lz4_flex::frame::{FrameEncoder, FrameInfo};
 use rustodin_firmware::reader::check_image;
-use rustodin_firmware::{Compression, FirmwareError, Job, Package, hash, scan, zipped};
+use rustodin_firmware::{
+    Compression, FirmwareError, Job, Package, avb, hash, ramdisk, scan, zipped,
+};
 use tempfile::TempDir;
 
 fn header(name: &str, size: u64) -> tar::Header {
@@ -89,6 +91,45 @@ fn a_truncated_archive_is_not_accepted() {
     let mut data = tar(&[("boot.img", &[7; 4096])]);
     data.truncate(2000);
     assert!(inspect(&data).is_err());
+}
+
+/// An interrupted download leaves a file that begins like a good one.
+#[test]
+fn an_image_cut_in_the_middle_is_not_accepted() {
+    let dir = tempfile::tempdir().unwrap();
+    let recovery = ramdisk::build_for_tests("ro.product.device=r8q\n", true);
+    let vbmeta = avb::build_for_tests(&[("com.android.build.system.os_version", "14")]);
+    for (name, whole) in [("recovery.img", recovery), ("vbmeta.img", vbmeta)] {
+        assert!(Package::inspect(&save(&dir, name, &whole)).is_ok());
+        // The padding at the end may be missing.
+        for len in [whole.len() / 2, 300, 100] {
+            let cut = &whole[..len.min(whole.len() - 8)];
+            let short = |found: Result<Package, _>| match found {
+                Err(FirmwareError::Short {
+                    expected, found, ..
+                }) => expected <= whole.len() as u64 && found == cut.len() as u64,
+                _ => false,
+            };
+            assert!(
+                short(Package::inspect(&save(&dir, name, cut))),
+                "{name} {len}"
+            );
+            assert!(
+                short(inspect(&tar(&[(name, cut)]))),
+                "{name} {len} in a TAR"
+            );
+            // The file says how long it is only after it is decoded.
+            let packed = tar(&[(&format!("{name}.lz4"), &lz4(cut, None))]);
+            let path = save(&dir, "AP_packed.tar", &packed);
+            let package = Package::inspect(&path).unwrap();
+            assert_eq!(package.images[0].image_len, None);
+            let checked = check_image(&path, &package.images[0], Job::quiet());
+            assert!(
+                matches!(checked, Err(FirmwareError::Short { .. })),
+                "{name} {len}"
+            );
+        }
+    }
 }
 
 #[test]

@@ -7,9 +7,16 @@ use std::process::ExitCode;
 
 use eframe::egui::{IconData, ViewportBuilder};
 use eframe::{NativeOptions, Renderer};
+use rustodin_core::Lang;
 use rustodin_ui::{ICON, Rustodin};
 
 fn main() -> ExitCode {
+    // The window refuses to close during a write. This covers the terminal that
+    // started it and the end of the desktop session.
+    let held = || eprintln!("Rustodin: {}", Lang::from_environment().t("log.held"));
+    if let Err(error) = rustodin_app::protect_writes(held) {
+        eprintln!("Rustodin: {error}");
+    }
     let mut result = Ok(());
     for renderer in renderers() {
         result = eframe::run_native(
