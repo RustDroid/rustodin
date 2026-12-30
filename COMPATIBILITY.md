@@ -7,11 +7,11 @@
 | Model | Android | Bootloader | System and driver | Level | What was tested |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | Galaxy A01, `SM-A015M` | 12 | `A015MUBS5CWI3` | Linux | Confirmed | The complete official firmware: BL, AP, CP and the `CSC` that erases the data. The device confirmed all 27 partitions and started afterwards. [Log](docs/compatibility/sm-a015m-a015mubs5cwi3.txt) |
-| Galaxy S20 FE 5G, `SM-G781B` | — | `G781BXXSFHXL1` | Windows | Partial | The complete official firmware, 11.1 GB in 5 minutes and 34 seconds. The device confirmed all 42 partitions. Whether it started afterwards was not reported |
+| Galaxy S20 FE 5G, `SM-G781B` | 13 | `G781BXXSFHXL1` | Windows | Partial | The complete official firmware, 11.1 GB in 5 minutes and 34 seconds. The device confirmed all 42 partitions. Whether it started afterwards was not reported |
 
 The row of the `SM-A015M` was reported by a member of the project in December 2026. Before the complete firmware, a recovery and a vbmeta image were flashed on it, and their SHA-256 was checked afterwards. The log is in Portuguese and leaves out the records of single packets.
 
-The row of the `SM-G781B` comes from pictures of the window that a tester sent in December 2026. They show the official files, the progress and the final result.
+The row of the `SM-G781B` comes from the log and the pictures of a tester, with the window of 0.1.0-alpha.7 in December 2026. The log has every partition and the final result. After the flash, the device went back to Download Mode, so nothing shows whether Android starts.
 
 | Level | Meaning |
 | :--- | :--- |
