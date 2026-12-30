@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.1.0-alpha.5] - 2026-12-30
+
+Test version, published for Windows, Linux and macOS, on x86-64 and ARM64. A flash worked on one physical device, an `SM-A015M`, with the command line on Linux and an earlier build. No other device, and neither the window nor another system, was tried with a physical device.
+
 ### Security
 
 - The technical log no longer keeps what a device says about itself before the session, only its length. It showed the first 32 bytes of that answer, which can hold part of the unique number of the device. Error messages about the connection showed it too. **Do not publish technical logs saved by 0.1.0-alpha.4 or older.**
