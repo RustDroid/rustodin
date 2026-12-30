@@ -390,6 +390,8 @@ mod tests {
         }
         // A custom recovery with a name of its own.
         assert!(device("twrp_r8q", "r8q", AdbState::Recovery).is_samsung());
+        let fox = device("SAMSUNG_r8q", "r8q", AdbState::Sideload);
+        assert!(fox.is_samsung() && fox.model_number().is_none());
         assert!(!device("twrp_r8q", "r8q", AdbState::Device).is_samsung());
     }
 }

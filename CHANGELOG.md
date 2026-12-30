@@ -4,6 +4,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- When a Samsung with USB debugging, or in a recovery, is connected and no ADB server is running, Rustodin starts the one this computer has. Without ADB, the Sideload and Device pages say so and have the button to download it.
+- The error `ADB-010`, for a device that offers ADB on the USB bus and that the ADB server does not list. Before, a sideload waited five minutes for it.
+- The button for false positives was used on a physical `SM-G781B`, with the window on Windows. The device confirmed the custom recovery and the patched vbmeta.
+
+### Fixed
+
+- A device in the recovery was called "Android without USB debugging" when ADB was not running on the computer.
+- A device in the ADB Sideload of OrangeFox was not detected without ADB, because its USB number is not one of Samsung's.
+- A Samsung with a recovery or a system that uses the USB numbers of Google was called a device of another brand when ADB was not running.
+- OrangeFox was not recognized as a recovery made from TWRP, so its sideload was not opened with its own command.
+
 ## [0.1.0-alpha.8] - 2026-12-30
 
 Test version, published for Windows, Linux and macOS, on x86-64 and ARM64. A flash worked on two physical devices, with earlier builds: an `SM-A015M` with the command line on Linux, and an `SM-G781B` with the window on Windows. The new button was tried with simulated and emulated devices only.

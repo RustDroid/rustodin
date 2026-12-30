@@ -47,6 +47,9 @@ pub struct UsbDevice {
     pub bus: String,
     pub address: u8,
     pub speed: Option<UsbSpeed>,
+    /// Whether it offers ADB, as Android does with USB debugging and most
+    /// recoveries do. `None` if the system did not tell this time.
+    pub adb: Option<bool>,
     pub name: Option<String>,
     /// Never logged or exported. Used only to notice that a device changed.
     #[serde(skip)]
@@ -63,8 +66,9 @@ impl UsbDevice {
         )
     }
 
-    fn from_info(info: &nusb::DeviceInfo) -> Self {
-        let download = DOWNLOAD_PRODUCTS.contains(&info.product_id());
+    fn from_info(info: &nusb::DeviceInfo, interfaces: &[Interface]) -> Self {
+        let download =
+            info.vendor_id() == SAMSUNG && DOWNLOAD_PRODUCTS.contains(&info.product_id());
         Self {
             vendor: info.vendor_id(),
             product: info.product_id(),
@@ -85,6 +89,8 @@ impl UsbDevice {
                     _ => return None,
                 })
             }),
+            // Download Mode never has it, and every phone has some interface.
+            adb: (!download && !interfaces.is_empty()).then(|| interfaces.contains(&ADB)),
             name: info.product_string().map(str::to_owned),
             serial: info.serial_number().map(str::to_owned),
         }
@@ -110,29 +116,66 @@ pub struct Bus {
 pub fn list() -> Result<Bus, UsbError> {
     let mut bus = Bus::default();
     for info in nusb::list_devices().wait()? {
-        if info.vendor_id() == SAMSUNG {
-            if is_phone(info.product_id(), info.class()) {
-                bus.samsung.push(UsbDevice::from_info(&info));
-            }
-            continue;
-        }
-        let interfaces: Vec<[u8; 3]> = info
+        let interfaces: Vec<Interface> = info
             .interfaces()
             .map(|i| [i.class(), i.subclass(), i.protocol()])
             .collect();
-        if let Some(brand) = other_brand(info.vendor_id(), &interfaces) {
-            let brand = brand
-                .map(str::to_owned)
-                .or_else(|| info.manufacturer_string().map(str::to_owned))
-                .unwrap_or_else(|| format!("USB {:04X}", info.vendor_id()));
-            bus.others.push(OtherPhone {
+        let maker = || info.manufacturer_string().map(str::to_owned);
+        let (vendor, product) = (info.vendor_id(), info.product_id());
+        match phone(vendor, product, info.class(), &interfaces, maker) {
+            Some(Phone::Samsung) => bus.samsung.push(UsbDevice::from_info(&info, &interfaces)),
+            Some(Phone::Other(brand)) => bus.others.push(OtherPhone {
                 brand,
-                vendor: info.vendor_id(),
-                product: info.product_id(),
-            });
+                vendor,
+                product,
+            }),
+            None => {}
         }
     }
     Ok(bus)
+}
+
+/// Class, subclass and protocol.
+type Interface = [u8; 3];
+
+const ADB: Interface = [0xFF, 0x42, 0x01];
+const FASTBOOT: Interface = [0xFF, 0x42, 0x03];
+const PHOTOS: Interface = [0x06, 0x01, 0x01];
+
+#[derive(Debug, PartialEq, Eq)]
+enum Phone {
+    Samsung,
+    Other(String),
+}
+
+/// `None` for everything that is not a phone.
+///
+/// Recoveries and custom systems choose their own numbers. Many use the ones
+/// of Google, and some keep the vendor of Samsung with a product of Google, so
+/// the ADB interface and the name of the maker count too.
+fn phone(
+    vendor: u16,
+    product: u16,
+    class: u8,
+    interfaces: &[Interface],
+    maker: impl FnOnce() -> Option<String>,
+) -> Option<Phone> {
+    if vendor == SAMSUNG {
+        let known = is_phone(product, class) || interfaces.contains(&ADB);
+        return known.then_some(Phone::Samsung);
+    }
+    let brand = other_brand(vendor, interfaces)?;
+    let maker = maker();
+    let samsung = |maker: &String| maker.trim().eq_ignore_ascii_case("samsung");
+    if maker.as_ref().is_some_and(samsung) {
+        return Some(Phone::Samsung);
+    }
+    Some(Phone::Other(
+        brand
+            .map(str::to_owned)
+            .or(maker)
+            .unwrap_or_else(|| format!("USB {vendor:04X}")),
+    ))
 }
 
 /// Phone brands by USB vendor, from the public USB ID database.
@@ -166,10 +209,7 @@ const BRANDS: [(u16, &str); 22] = [
 /// Many of these companies also make keyboards and network cards, so the vendor
 /// alone says nothing. An ADB or fastboot interface does, and so does a photo
 /// transfer interface on a vendor that makes phones. Cameras have one too.
-fn other_brand(vendor: u16, interfaces: &[[u8; 3]]) -> Option<Option<&'static str>> {
-    const ADB: [u8; 3] = [0xFF, 0x42, 0x01];
-    const FASTBOOT: [u8; 3] = [0xFF, 0x42, 0x03];
-    const PHOTOS: [u8; 3] = [0x06, 0x01, 0x01];
+fn other_brand(vendor: u16, interfaces: &[Interface]) -> Option<Option<&'static str>> {
     let brand = BRANDS
         .iter()
         .find(|(id, _)| *id == vendor)
@@ -213,10 +253,33 @@ mod tests {
     }
 
     #[test]
+    fn a_samsung_in_a_recovery_is_still_a_samsung() {
+        const KEYBOARD: Interface = [3, 1, 1];
+        let phone = |vendor, product, interfaces: &[Interface], maker: &str| {
+            super::phone(vendor, product, 0, interfaces, || Some(maker.to_owned()))
+        };
+        // OrangeFox of the r8q: with its menu open, and waiting for a package.
+        let menu = phone(SAMSUNG, 0x6860, &[PHOTOS, ADB], "SAMSUNG");
+        assert_eq!(menu, Some(Phone::Samsung));
+        let waiting = phone(SAMSUNG, 0xD001, &[ADB], "SAMSUNG");
+        assert_eq!(waiting, Some(Phone::Samsung));
+        // Recoveries and systems that only use the numbers of Google.
+        for (product, interface) in [(0xD001, ADB), (0x4EE7, ADB), (0x4EE1, PHOTOS)] {
+            let found = phone(0x18D1, product, &[interface], "samsung");
+            assert_eq!(found, Some(Phone::Samsung), "{product:04X}");
+        }
+        let google = Some(Phone::Other("Google".into()));
+        assert_eq!(phone(0x18D1, 0xD001, &[ADB], "Google"), google);
+        let unknown = Some(Phone::Other("Acme".into()));
+        assert_eq!(phone(0xABCD, 1, &[ADB], "Acme"), unknown);
+        assert_eq!(phone(SAMSUNG, 0x61F5, &[[8, 6, 80]], "Samsung"), None);
+        assert_eq!(phone(0xABCD, 1, &[KEYBOARD], "Samsung"), None);
+    }
+
+    #[test]
     fn listing_works_without_devices() {
         // Runs on CI machines, where the list is simply empty.
         if let Ok(bus) = list() {
-            assert!(bus.samsung.iter().all(|d| d.vendor == SAMSUNG));
             assert!(bus.others.iter().all(|d| d.vendor != SAMSUNG));
         }
     }

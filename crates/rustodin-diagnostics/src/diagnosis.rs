@@ -74,6 +74,8 @@ pub enum DeviceCondition {
     NotContacted,
     /// Only commands that read were sent.
     OnlyRead,
+    /// It was asked to restart or to open the sideload, and nothing else.
+    OnlyRestarted,
     /// Writing started. `completed` lists partitions the device confirmed and
     /// `current` the one that was being written.
     WriteStarted {
@@ -90,6 +92,7 @@ impl DeviceCondition {
         match self {
             Self::NotContacted => lang.t("condition.not_contacted").to_owned(),
             Self::OnlyRead => lang.t("condition.only_read").to_owned(),
+            Self::OnlyRestarted => lang.t("condition.only_restarted").to_owned(),
             Self::Unknown => lang.t("condition.unknown").to_owned(),
             Self::WriteStarted { completed, current } => {
                 let none = lang.t("condition.none");

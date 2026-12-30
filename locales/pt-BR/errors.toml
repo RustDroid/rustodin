@@ -349,6 +349,12 @@ what = "O recovery recusou o pacote ou parou no meio dele."
 causes = ["O pacote é de outro aparelho ou de outra versão", "O recovery não aceita a assinatura do pacote", "O cabo desconectou durante a instalação"]
 fixes = ["Leia a mensagem na tela do aparelho e os logs salvos", "Não reinicie o aparelho antes de saber o que falhou", "Abra o recovery e envie o pacote certo de novo"]
 
+["ADB-010"]
+name = "O ADB não vê o aparelho"
+what = "O aparelho oferece o ADB pela USB, mas o servidor ADB deste computador não o lista."
+causes = ["O Windows não tem o driver ADB para este modo do aparelho", "Outro programa está usando o ADB do aparelho", "O aparelho ainda está iniciando"]
+fixes = ["Reconecte o cabo e espere alguns segundos", "No Windows, escolha o driver ADB no Gerenciador de Dispositivos, como o guia explica", "Feche outros programas que usam o aparelho, como o Smart Switch"]
+
 ["FLASH-001"]
 name = "Gravação recusada pelo aparelho"
 what = "O aparelho recusou um comando durante a gravação."

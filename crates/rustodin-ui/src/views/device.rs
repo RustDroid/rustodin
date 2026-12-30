@@ -36,6 +36,7 @@ impl Rustodin {
         ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
             self.hero(ui, &snapshot);
             ui.add_space(6.0);
+            self.adb_notice(ui, &snapshot);
             if snapshot.device.is_some() {
                 self.device_table(ui, &snapshot);
             } else {
@@ -217,6 +218,8 @@ impl Rustodin {
                 ConnectionMode::Disconnected => "gui.why.no_device",
                 ConnectionMode::Download => "gui.why.download_no_adb",
                 ConnectionMode::AdbUnauthorized => "gui.why.unauthorized",
+                ConnectionMode::AdbWaiting if snapshot.adb_answers => "sideload.why.adb_hidden",
+                ConnectionMode::AdbWaiting => "sideload.why.no_adb",
                 _ => "gui.why.no_adb",
             },
         )
@@ -278,20 +281,28 @@ impl Rustodin {
         });
     }
 
+    /// How far the download of `adb` is. Returns false without one.
+    pub(crate) fn adb_progress(&mut self, ui: &mut Ui) -> bool {
+        let Some(task) = &self.adb_download else {
+            return false;
+        };
+        let done = task.fraction(ui.ctx());
+        ui.add(
+            ProgressBar::new(done)
+                .desired_width(150.0)
+                .show_percentage(),
+        );
+        if button(ui, Look::Tonal, "", self.lang.t("gui.cancel")).clicked() {
+            // The task stops when it is dropped.
+            self.adb_download = None;
+        }
+        true
+    }
+
     /// Offers the download of `adb`, or shows how far it is.
     fn adb_button(&mut self, ui: &mut Ui) {
         let lang = self.lang;
-        if let Some(task) = &self.adb_download {
-            let done = task.fraction(ui.ctx());
-            ui.add(
-                ProgressBar::new(done)
-                    .desired_width(150.0)
-                    .show_percentage(),
-            );
-            if button(ui, Look::Tonal, "", lang.t("gui.cancel")).clicked() {
-                // The task stops when it is dropped.
-                self.adb_download = None;
-            }
+        if self.adb_progress(ui) {
             return;
         }
         let installed;

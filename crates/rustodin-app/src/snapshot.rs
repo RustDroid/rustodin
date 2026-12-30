@@ -39,6 +39,8 @@ pub struct Snapshot {
     pub doubtful: Option<Arc<Doubtful>>,
     /// Package chosen for a sideload.
     pub sideload: Option<Arc<OtaPackage>>,
+    /// Whether the ADB server of this computer answered the last time.
+    pub adb_answers: bool,
     /// Folder of the installation logs copied last.
     pub install_logs: Option<PathBuf>,
 }

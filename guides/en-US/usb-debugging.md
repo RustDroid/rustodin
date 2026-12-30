@@ -18,7 +18,7 @@ USB debugging lets a computer you approve talk to Android. Rustodin uses it to i
 
 ## The ADB program
 
-Rustodin talks to the ADB server that is part of Android platform-tools. It starts the server only when you ask for it.
+Rustodin talks to the ADB server that is part of Android platform-tools. When a Samsung with USB debugging, or in a recovery, is connected and no server is running, Rustodin starts the one this computer has.
 
 If ADB is not on the computer, use **Device > Download ADB**. Rustodin shows the version, the address at Google and the terms before downloading, and uses the file only if it is identical to the expected one. On Linux with ARM64, install the package of the distribution.
 

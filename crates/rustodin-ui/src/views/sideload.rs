@@ -66,11 +66,56 @@ impl Rustodin {
         let Some(blocker) = snapshot.sideload_access() else {
             return;
         };
+        if self.adb_notice(ui, snapshot) {
+            return;
+        }
         notice(ui, tone, mark, |ui| {
             ui.label(bold(lang.t("gui.sideload.off")));
             ui.label(lang.t(blocker.key()));
         });
         ui.add_space(8.0);
+    }
+
+    /// What is missing between a device that offers ADB and this computer,
+    /// with the button that solves it. Returns whether there was anything.
+    pub(crate) fn adb_notice(&mut self, ui: &mut Ui, snapshot: &Snapshot) -> bool {
+        let lang = self.lang;
+        let Some(blocker) = snapshot.sideload_access() else {
+            return false;
+        };
+        let Some(title) = adb_title(blocker) else {
+            return false;
+        };
+        notice(ui, Tone::Amber, icon::PLUG, |ui| {
+            ui.label(bold(lang.t(title)));
+            ui.label(lang.t(blocker.key()));
+            ui.add_space(4.0);
+            ui.horizontal_wrapped(|ui| {
+                // The buttons bring their own colors.
+                ui.visuals_mut().override_text_color = None;
+                if blocker == SideloadBlocker::NoAdb && !self.adb_progress(ui) {
+                    if self.adb_downloadable() {
+                        let text = lang.t("gui.adb.download");
+                        if button(ui, Look::Filled, icon::DOWNLOAD, text).clicked() {
+                            self.offer_adb();
+                        }
+                    } else {
+                        let text = lang.t("gui.tools.start_adb");
+                        if button(ui, Look::Filled, icon::PLUG, text)
+                            .on_hover_text(lang.t("gui.tools.start_adb_hint"))
+                            .clicked()
+                        {
+                            self.send(Command::StartAdb);
+                        }
+                    }
+                }
+                if button(ui, Look::Tonal, icon::BOOK, lang.t("gui.open_guide")).clicked() {
+                    self.open_guide("adb-sideload");
+                }
+            });
+        });
+        ui.add_space(8.0);
+        true
     }
 
     fn package_card(&mut self, ui: &mut Ui, snapshot: &Snapshot) {
@@ -207,9 +252,19 @@ impl Rustodin {
     pub(crate) fn sideload_hint(&self) -> Option<&'static str> {
         match self.snapshot.sideload_blocker() {
             Some(SideloadBlocker::Busy) => None,
-            Some(blocker) => Some(self.lang.t(blocker.key())),
+            // The notice on the page has the rest.
+            Some(blocker) => Some(self.lang.t(adb_title(blocker).unwrap_or(blocker.key()))),
             None => Some(self.lang.t("gui.sideload.ready")),
         }
+    }
+}
+
+/// Title of the notice about ADB, for the reasons that have one.
+const fn adb_title(blocker: SideloadBlocker) -> Option<&'static str> {
+    match blocker {
+        SideloadBlocker::NoAdb => Some("gui.adb.needed"),
+        SideloadBlocker::AdbHidden => Some("gui.adb.hidden"),
+        _ => None,
     }
 }
 

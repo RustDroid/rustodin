@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use rustodin_app::{App, scan_devices};
+use rustodin_app::App;
 use rustodin_core::DeviceFact;
 use rustodin_diagnostics::ErrorCode;
 use rustodin_firmware::{Fit, OtaPackage};
@@ -11,7 +11,7 @@ use crate::output;
 pub(super) fn run(app: &mut App, file: &Path, confirm: bool, logs: bool) -> Exit {
     let lang = app.settings().lang();
     app.adjust(|settings| settings.install_logs = logs);
-    app.observe(&scan_devices(&app.adb()));
+    app.look();
     if app.choose_sideload(file) == Some(ErrorCode::FwOtherDevice) {
         return Exit::NotCompatible;
     }

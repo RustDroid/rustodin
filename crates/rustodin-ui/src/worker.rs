@@ -252,6 +252,9 @@ fn run(
                 if let Some(watcher) = watcher {
                     if watcher.shared.turn.load(Ordering::SeqCst) == turn {
                         app.observe(&found);
+                        if app.start_adb_for_device(&found) {
+                            let _ = watcher.wake.send(true);
+                        }
                     }
                     // The next search happens at its usual time.
                     let paused = app.is_simulating();

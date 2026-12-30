@@ -14,7 +14,7 @@ In a terminal, `rustodin-cli explain CODE` prints one entry, in English or in Po
 | [PIT](#pit-partition-table) | Partition table | 7 |
 | [IO](#io-reading-and-writing-files) | Reading and writing files | 4 |
 | [DEV](#dev-device) | Device | 8 |
-| [ADB](#adb-adb) | ADB | 9 |
+| [ADB](#adb-adb) | ADB | 10 |
 | [FLASH](#flash-transfer) | Transfer | 8 |
 | [SEC](#sec-safety-limits) | Safety limits | 2 |
 | [SYS](#sys-program) | Program | 3 |
@@ -963,6 +963,24 @@ What to do:
 3. Start the recovery and send the right package again
 
 Severity: critical. Trying again: after recovering the device. Guide: [Install a package with ADB Sideload](guides/en-US/adb-sideload.md).
+
+### ADB-010
+
+**ADB does not see the device.** The device offers ADB over USB, but the ADB server of this computer does not list it.
+
+Possible causes:
+
+- Windows has no ADB driver for this mode of the device
+- Another program is using the ADB of the device
+- The device is still starting
+
+What to do:
+
+1. Reconnect the cable and wait a few seconds
+2. On Windows, choose the ADB driver in Device Manager, as the guide explains
+3. Close other programs that use the device, such as Smart Switch
+
+Severity: warning. Trying again: after fixing the cause. Guide: [Install a package with ADB Sideload](guides/en-US/adb-sideload.md).
 
 ## FLASH: Transfer
 

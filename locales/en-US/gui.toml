@@ -384,6 +384,8 @@ hide = "Do not show this warning again"
 go_on = "I understand, continue"
 
 [gui.adb]
+needed = "ADB is missing on this computer"
+hidden = "Waiting for ADB to see the device"
 download = "Download ADB"
 download_hint = "Downloads from Google the program that restarts and identifies the device."
 installed = "ADB is already on this computer: {path}"

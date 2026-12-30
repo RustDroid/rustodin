@@ -19,13 +19,17 @@ use rustodin_logging::{Level, Module, RecordBuilder};
 use rustodin_storage::Operation;
 
 use crate::device::Presence;
-use crate::{App, Event, OperationReport, ProgressUpdate, Snapshot, StepOutcome, StepReport};
+use crate::{
+    App, Event, Found, OperationReport, ProgressUpdate, Snapshot, StepOutcome, StepReport, scan_usb,
+};
 
 /// Time for the restart and for the user to choose the option on the device.
 const ENTER: Duration = Duration::from_secs(5 * 60);
 /// Time for the recovery to be back after the installation.
 const RETURN: Duration = Duration::from_secs(20);
 const POLL: Duration = Duration::from_millis(500);
+/// A device that is on the USB bus for this long and not in ADB needs help.
+const HIDDEN: Duration = Duration::from_secs(20);
 
 /// Why a sideload cannot start.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,6 +40,10 @@ pub enum SideloadBlocker {
     DownloadMode,
     NoDevice,
     NoDebugging,
+    /// The device offers ADB, and no ADB server runs on this computer.
+    NoAdb,
+    /// The ADB server runs and does not list the device.
+    AdbHidden,
     Unauthorized,
     OtherMode,
     NoPackage,
@@ -44,12 +52,14 @@ pub enum SideloadBlocker {
 }
 
 impl SideloadBlocker {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 11] = [
         Self::Busy,
         Self::Simulator,
         Self::DownloadMode,
         Self::NoDevice,
         Self::NoDebugging,
+        Self::NoAdb,
+        Self::AdbHidden,
         Self::Unauthorized,
         Self::OtherMode,
         Self::NoPackage,
@@ -65,6 +75,8 @@ impl SideloadBlocker {
             Self::DownloadMode => "sideload.why.download_mode",
             Self::NoDevice => "sideload.why.no_device",
             Self::NoDebugging => "sideload.why.no_debugging",
+            Self::NoAdb => "sideload.why.no_adb",
+            Self::AdbHidden => "sideload.why.adb_hidden",
             Self::Unauthorized => "sideload.why.unauthorized",
             Self::OtherMode => "sideload.why.other_mode",
             Self::NoPackage => "sideload.why.no_package",
@@ -76,6 +88,8 @@ impl SideloadBlocker {
         match self {
             Self::Busy => ErrorCode::SysState,
             Self::NoDevice => ErrorCode::UsbNotFound,
+            Self::NoAdb => ErrorCode::AdbServer,
+            Self::AdbHidden => ErrorCode::AdbHidden,
             Self::Unauthorized => ErrorCode::AdbUnauthorized,
             Self::NoPackage => ErrorCode::FwNotPackage,
             Self::OtherDevice => ErrorCode::FwOtherDevice,
@@ -103,6 +117,8 @@ impl Snapshot {
             ConnectionMode::Download => Some(SideloadBlocker::DownloadMode),
             ConnectionMode::Disconnected => Some(SideloadBlocker::NoDevice),
             ConnectionMode::AndroidUsb => Some(SideloadBlocker::NoDebugging),
+            ConnectionMode::AdbWaiting if self.adb_answers => Some(SideloadBlocker::AdbHidden),
+            ConnectionMode::AdbWaiting => Some(SideloadBlocker::NoAdb),
             ConnectionMode::AdbUnauthorized => Some(SideloadBlocker::Unauthorized),
             ConnectionMode::Other => Some(SideloadBlocker::OtherMode),
         }
@@ -398,6 +414,7 @@ impl App {
         );
         let deadline = Instant::now() + ENTER;
         let mut left = device.state == AdbState::Recovery;
+        let mut hidden: Option<Instant> = None;
         while Instant::now() < deadline {
             if self.cancel.load(Ordering::Relaxed) {
                 return Err(Box::new(Diagnosis::new(
@@ -408,7 +425,16 @@ impl App {
             }
             thread::sleep(POLL);
             let Ok(list) = adb.devices() else { continue };
-            match same_device(&list, device) {
+            let listed = same_device(&list, device);
+            if listed.is_some() || !offers_adb(&scan_usb()) {
+                hidden = None;
+            } else if hidden.get_or_insert_with(Instant::now).elapsed() > HIDDEN {
+                return Err(late(
+                    ErrorCode::AdbHidden,
+                    "the USB bus shows an ADB device that the server does not list",
+                ));
+            }
+            match listed {
                 Some(found) if found.state == AdbState::Sideload => return Ok(found.clone()),
                 // The restart ended in the menu of TWRP, which does not know
                 // the request of Android.
@@ -422,11 +448,10 @@ impl App {
                 None => left = false,
             }
         }
-        Err(Box::new(Diagnosis::new(
+        Err(late(
             ErrorCode::SideloadWait,
-            Stage::Preparation,
             "the device did not enter the sideload in time",
-        )))
+        ))
     }
 
     fn send_package(
@@ -601,6 +626,18 @@ fn writing(package: &OtaPackage) -> DeviceCondition {
         completed: Vec::new(),
         current: Some(package.file_name()),
     }
+}
+
+/// The device was asked for the sideload and did not get there.
+fn late(code: ErrorCode, why: &str) -> Box<Diagnosis> {
+    Box::new(
+        Diagnosis::new(code, Stage::Preparation, why).on_device(DeviceCondition::OnlyRestarted),
+    )
+}
+
+/// Whether a Samsung device offers ADB on the USB bus.
+fn offers_adb(found: &Found) -> bool {
+    found.usb.iter().any(|usb| usb.adb == Some(true))
 }
 
 /// The device after a restart. Its serial number is the same, except in a few

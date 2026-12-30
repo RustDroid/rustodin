@@ -22,7 +22,7 @@ Rustodin is a Cargo workspace. The desktop application and the command line are 
 | `rustodin-logging` | Structured log, filters, export, session files | core, diagnostics |
 | `rustodin-validator` | Compatibility engine | core, diagnostics, firmware, pit |
 | `rustodin-usb` | Detection, bulk transport, serial transport on Windows | core, diagnostics, protocol |
-| `rustodin-adb` | Client for the local ADB server, the sideload with the logs of the recovery, and the download of ADB on request | core, diagnostics |
+| `rustodin-adb` | Client for the local ADB server, the sideload with the logs of the recovery, the start of the server for a connected device, and the download of ADB on request | core, diagnostics |
 | `rustodin-flash` | Flash plan, transfer, speed and time estimate | core, diagnostics, firmware, pit, protocol, validator |
 | `rustodin-simulator` | A simulated device that speaks the protocol, and sample firmware | core, firmware, pit, protocol |
 | `rustodin-storage` | Settings, history, library, device lock | core, diagnostics, firmware |

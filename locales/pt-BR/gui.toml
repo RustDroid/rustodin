@@ -384,6 +384,8 @@ hide = "Não mostrar este aviso de novo"
 go_on = "Entendi, continuar"
 
 [gui.adb]
+needed = "Falta o ADB neste computador"
+hidden = "Esperando o ADB ver o aparelho"
 download = "Baixar ADB"
 download_hint = "Baixa do site do Google o programa que reinicia e identifica o aparelho."
 installed = "O ADB já está neste computador: {path}"

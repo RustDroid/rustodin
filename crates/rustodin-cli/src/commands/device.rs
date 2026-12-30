@@ -1,5 +1,5 @@
 use rustodin_adb::RebootTarget;
-use rustodin_app::{App, scan_devices};
+use rustodin_app::App;
 use rustodin_core::privacy::mask;
 use rustodin_core::{DeviceFact, Lang};
 use rustodin_diagnostics::Coded;
@@ -9,9 +9,8 @@ use super::Exit;
 use crate::output;
 
 pub(super) fn list(app: &mut App, json: bool, query: bool, show_serial: bool) -> Exit {
-    let found = scan_devices(&app.adb());
     app.adjust(|settings| settings.ask_download_mode |= query);
-    app.observe(&found);
+    let found = app.look();
     let lang = app.settings().lang();
     let snapshot = app.snapshot();
     if json {
@@ -74,7 +73,7 @@ fn explain(error: &(impl Coded + std::error::Error), lang: Lang) -> String {
 }
 
 pub(super) fn reboot(app: &mut App, target: RebootTarget) -> Exit {
-    app.observe(&scan_devices(&app.adb()));
+    app.look();
     app.reboot(target);
     Exit::Success
 }

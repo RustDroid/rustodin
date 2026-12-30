@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use rustodin_adb::{Client, RebootTarget};
+use rustodin_adb::{AdbError, Client, RebootTarget, find_program, start_server};
 use rustodin_core::{
     AppState, Confidence, ConnectionMode, DeviceFact, DeviceProfile, ModelNumber, Sanitizer,
     Source, StateMachine, catalog,
@@ -22,13 +22,15 @@ use rustodin_usb::Stability;
 use rustodin_validator::{Context, DeviceIdentity, Exception, Report, Verdict, evaluate};
 
 use crate::device::Presence;
-use crate::{Doubtful, Event, Found, Snapshot};
+use crate::{Doubtful, Event, Found, Snapshot, scan_devices};
 
 /// Key of the first record of a session. Versions that did not write it could
 /// leave the number of the unit in the log.
 const STARTED: &str = "log.started";
 /// Lines of the log in a support report.
 const REPORT_LINES: usize = 400;
+/// Time for an ADB server that just started to list the connected device.
+const ADB_START: Duration = Duration::from_secs(5);
 
 /// Receives everything the application announces.
 pub type Sink = Box<dyn FnMut(Event) + Send>;
@@ -64,6 +66,11 @@ pub struct App {
     pub(crate) sideload: Option<Arc<OtaPackage>>,
     pub(crate) last_install_logs: Option<PathBuf>,
     pub(crate) adb: Client,
+    /// Whether the ADB server answered the last time.
+    adb_answers: bool,
+    /// The server was started for a device once. More would fight with who
+    /// stops it on purpose.
+    adb_started: bool,
     stability: Stability,
     last_problem: Option<Arc<Diagnosis>>,
     sink: Sink,
@@ -142,6 +149,8 @@ impl App {
             sideload: None,
             last_install_logs: None,
             adb: Client::default(),
+            adb_answers: false,
+            adb_started: false,
             stability: Stability::default(),
             last_problem: None,
             sink,
@@ -240,6 +249,7 @@ impl App {
             other_brand: self.other_brand.clone(),
             doubtful: self.doubtful.clone(),
             sideload: self.sideload.clone(),
+            adb_answers: self.adb_answers,
             install_logs: self.last_install_logs.clone(),
         }
     }
@@ -350,9 +360,20 @@ impl App {
         if self.simulator.is_some() || self.machine.state().is_busy() {
             return;
         }
-        let presence = found.presence();
+        let mut presence = found.presence();
+        presence.complete(&self.presence);
+        let answers = if found.asked_adb {
+            found.adb_error.is_none()
+        } else {
+            self.adb_answers
+        };
+        let news = answers != self.adb_answers;
+        self.adb_answers = answers;
         self.notice_other_brand(&presence, found);
         if presence == self.presence {
+            if news {
+                self.publish();
+            }
             return;
         }
         let had_device = self.presence != Presence::Nothing;
@@ -639,13 +660,61 @@ impl App {
 
     /// Starts the ADB server with the `adb` found on this computer.
     pub fn start_adb(&mut self) {
-        let result = rustodin_adb::find_program(&self.storage.paths().platform_tools())
-            .ok_or(rustodin_adb::AdbError::NotInstalled)
-            .and_then(|program| rustodin_adb::start_server(&program));
+        let result = find_program(&self.storage.paths().platform_tools())
+            .ok_or(AdbError::NotInstalled)
+            .and_then(|program| start_server(&program));
         match result {
             Ok(()) => self.log.write(self.info(Module::Adb, "log.adb_started")),
             Err(error) => self.problem(Diagnosis::of(&error, Stage::Tools)),
         }
+    }
+
+    /// Starts the ADB server if the connected device offers ADB, no server
+    /// answers and this computer has the program. Only once, and without a
+    /// problem on the screen, because the user did not ask for it.
+    ///
+    /// Returns whether it is worth looking again.
+    pub fn start_adb_for_device(&mut self, found: &Found) -> bool {
+        let missing = matches!(found.adb_error, Some(AdbError::NoServer(_)));
+        let idle = self.simulator.is_none() && !self.machine.state().is_busy();
+        if self.adb_started || !missing || !idle || !self.presence.waits_for_adb() {
+            return false;
+        }
+        let Some(program) = find_program(&self.storage.paths().platform_tools()) else {
+            return false;
+        };
+        self.adb_started = true;
+        match start_server(&program) {
+            Ok(()) => {
+                self.log.write(self.info(Module::Adb, "log.adb_started"));
+                true
+            }
+            Err(error) => {
+                let code = error.code();
+                let name = code.text(self.settings.lang()).name;
+                self.log.write(
+                    RecordBuilder::new(Level::Warning, Module::Adb, name)
+                        .code(code)
+                        .details(error.to_string()),
+                );
+                false
+            }
+        }
+    }
+
+    /// Looks at the devices, for who does not watch them all the time.
+    pub fn look(&mut self) -> Found {
+        let mut found = scan_devices(&self.adb);
+        self.observe(&found);
+        if self.start_adb_for_device(&found) {
+            let deadline = Instant::now() + ADB_START;
+            while self.presence.waits_for_adb() && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(250));
+                found = scan_devices(&self.adb);
+                self.observe(&found);
+            }
+        }
+        found
     }
 
     /// Forgets everything known about the connection, so that the next scan

@@ -147,6 +147,7 @@ catalog! {
     SideloadMode = "ADB-007", Warning, AfterFix, "adb-sideload";
     SideloadWait = "ADB-008", Error, Safe, "adb-sideload";
     SideloadFailed = "ADB-009", Critical, AfterRecovery, "adb-sideload";
+    AdbHidden = "ADB-010", Warning, AfterFix, "adb-sideload";
 
     FlashRefused = "FLASH-001", Critical, AfterRecovery, "failure-codes";
     FlashWrite = "FLASH-002", Critical, AfterRecovery, "failure-codes";

@@ -263,6 +263,7 @@ mod tests {
         let modes = [
             ConnectionMode::Disconnected,
             ConnectionMode::Download,
+            ConnectionMode::AdbWaiting,
             ConnectionMode::Other,
         ]
         .map(ConnectionMode::key);

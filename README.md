@@ -386,7 +386,7 @@ rustodin-cli explain FW-BOOT-002
 | Model | Bootloader | System | Level | What was tested |
 |---|---|---|---|---|
 | Galaxy A01, `SM-A015M` | `A015MUBS5CWI3` | Linux | Confirmed | Recovery, vbmeta and the complete official firmware. The device started afterwards. [Log](docs/compatibility/sm-a015m-a015mubs5cwi3.txt) |
-| Galaxy S20 FE 5G, `SM-G781B` | `G781BXXSFHXL1` | Windows | Partial | The complete official firmware, with the window. The device confirmed all 42 partitions. Whether it started afterwards was not reported |
+| Galaxy S20 FE 5G, `SM-G781B` | `G781BXXSFHXL1` | Windows | Partial | The complete official firmware, then a custom recovery and a patched vbmeta, with the window. The device confirmed every partition. Whether Android started was not reported |
 
 | Level | Meaning |
 |---|---|

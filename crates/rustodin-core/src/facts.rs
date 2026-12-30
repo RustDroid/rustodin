@@ -178,6 +178,9 @@ pub enum ConnectionMode {
     AdbUnauthorized,
     /// Android is running without USB debugging.
     AndroidUsb,
+    /// Android or a recovery offers ADB, and this computer does not reach it
+    /// yet.
+    AdbWaiting,
     Recovery,
     Sideload,
     Download,
@@ -193,6 +196,7 @@ impl ConnectionMode {
             Self::AndroidAdb => "mode.android_adb",
             Self::AdbUnauthorized => "mode.adb_unauthorized",
             Self::AndroidUsb => "mode.android_usb",
+            Self::AdbWaiting => "mode.adb_waiting",
             Self::Recovery => "mode.recovery",
             Self::Sideload => "mode.sideload",
             Self::Download => "mode.download",

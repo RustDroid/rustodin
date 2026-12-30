@@ -349,6 +349,12 @@ what = "The recovery refused the package or stopped in the middle of it."
 causes = ["The package is for another device or another version", "The recovery does not accept the signature of the package", "The cable disconnected during the installation"]
 fixes = ["Read the message on the screen of the device and the saved logs", "Do not restart the device before you know what failed", "Start the recovery and send the right package again"]
 
+["ADB-010"]
+name = "ADB does not see the device"
+what = "The device offers ADB over USB, but the ADB server of this computer does not list it."
+causes = ["Windows has no ADB driver for this mode of the device", "Another program is using the ADB of the device", "The device is still starting"]
+fixes = ["Reconnect the cable and wait a few seconds", "On Windows, choose the ADB driver in Device Manager, as the guide explains", "Close other programs that use the device, such as Smart Switch"]
+
 ["FLASH-001"]
 name = "Flash refused by the device"
 what = "The device refused a command during the flash."

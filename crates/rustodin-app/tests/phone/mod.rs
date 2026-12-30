@@ -21,7 +21,8 @@ pub(crate) const SERIAL: &str = "R5CT1234XYZ";
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Phone {
     pub(crate) state: &'static str,
-    /// Knows the command of TWRP and not the request of Android.
+    /// Knows the command of TWRP and not the request of Android. Like
+    /// `OrangeFox`, it does not have the property of TWRP.
     pub(crate) twrp: bool,
     /// Refuses to go straight to the sideload, as Android 9 does.
     pub(crate) by_hand: bool,
@@ -92,7 +93,14 @@ fn answer(stream: &mut TcpStream, request: &str, phone: &Shared) -> std::io::Res
             "getprop" => {
                 stream.write_all(b"[ro.product.device]: [r8q]\n[ro.serialno]: [R5CT1234XYZ]\n")
             }
-            "getprop ro.twrp.version" if now.twrp => stream.write_all(b"3.7.1\n"),
+            "getprop ro.twrp.version; command -v twrp" => {
+                let found: &[u8] = if now.twrp {
+                    b"\n/system/bin/twrp\n"
+                } else {
+                    b"\n"
+                };
+                stream.write_all(found)
+            }
             "twrp sideload" => {
                 lock(phone).state = "sideload";
                 Ok(())

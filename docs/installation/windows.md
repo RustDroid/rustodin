@@ -36,7 +36,7 @@ Do not replace the driver just for Rustodin.
 
 ## ADB
 
-To read the model and to restart into Download Mode, Rustodin needs ADB, from Google's [platform tools](https://developer.android.com/tools/releases/platform-tools). The **Download ADB** button on the Device page gets it for you. An existing one is found in the `PATH`, in `ANDROID_HOME` or in the default folder of Android Studio. Everything else works without it.
+To read the model, to restart into Download Mode and to send packages to the recovery, Rustodin needs ADB, from Google's [platform tools](https://developer.android.com/tools/releases/platform-tools). The **Download ADB** button on the Device and Sideload pages gets it for you. An existing one is found in the `PATH`, in `ANDROID_HOME` or in the default folder of Android Studio. Everything else works without it.
 
 ## Remove
 

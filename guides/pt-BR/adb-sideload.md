@@ -14,7 +14,7 @@ Quem confere a assinatura é o recovery. O Rustodin não muda nem contorna isso.
 ## Passo a passo
 
 1. Faça um [backup](backup.md) e carregue a bateria acima de 50%.
-2. Conecte o aparelho com a [depuração USB](usb-debugging.md) ativada, ou já no recovery.
+2. Conecte o aparelho com a [depuração USB](usb-debugging.md) ativada, ou já no recovery. Em um custom recovery, serve tanto o menu quanto a tela de ADB Sideload.
 3. Abra a página **Sideload** e escolha o arquivo.
 4. Confira o arquivo e o aparelho, e confirme uma vez.
 
@@ -26,6 +26,16 @@ Se o recovery mostrar um menu, use os botões de volume para escolher **Apply up
 
 > [!WARNING]
 > Não desconecte o cabo nem reinicie o aparelho durante a instalação.
+
+## Se o aparelho está no recovery e não é reconhecido
+
+O Rustodin conversa com o recovery pelo ADB, um programa do Google. A página **Sideload** diz o que falta.
+
+- **Falta o ADB neste computador**: clique em **Baixar ADB**. Só é preciso uma vez.
+- **Esperando o ADB ver o aparelho**: espere alguns segundos e reconecte o cabo. Feche programas que usam o aparelho, como o Smart Switch.
+- **Android sem depuração USB**, com o recovery aberto: escolha **Apply update from ADB** no menu dele. No TWRP e no OrangeFox, é ADB Sideload.
+
+No Windows, o recovery pode precisar de um driver que o Android não precisa. Se o aparelho aparece com um sinal amarelo no Gerenciador de Dispositivos, instale para ele o [driver ADB do Google](https://developer.android.com/studio/run/win-usb), com **Atualizar driver** e **Procurar drivers no meu computador**.
 
 ## Como saber se deu certo
 

@@ -57,9 +57,11 @@ impl Client {
     /// Opens the sideload of TWRP and of the recoveries made from it, with
     /// their own [documented command](https://twrp.me/faq/openrecoveryscript.html).
     /// Returns false on any other recovery, without doing anything.
+    ///
+    /// `OrangeFox` has the command and not the property of TWRP.
     pub fn open_twrp_sideload(&self, serial: &str) -> Result<bool, AdbError> {
-        let version = self.shell(serial, "getprop ro.twrp.version")?;
-        if version.trim().is_empty() {
+        let found = self.shell(serial, "getprop ro.twrp.version; command -v twrp")?;
+        if found.trim().is_empty() {
             return Ok(false);
         }
         self.last_words(serial, "shell:twrp sideload")?;

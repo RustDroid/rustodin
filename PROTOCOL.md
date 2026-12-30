@@ -187,7 +187,9 @@ The ADB server listens on `127.0.0.1:5037`. Rustodin uses its [documented](https
 | :--- | :--- |
 | `reboot:sideload` | Android 10 or newer. Older versions refuse without root |
 | `reboot:recovery` | Older versions. The user chooses **Apply update from ADB** in the menu |
-| `twrp sideload` in `shell:` | TWRP, which [documents the command](https://twrp.me/faq/openrecoveryscript.html) and is recognized by `ro.twrp.version` |
+| `twrp sideload` in `shell:` | TWRP and the recoveries made from it, which [document the command](https://twrp.me/faq/openrecoveryscript.html). They are recognized by `ro.twrp.version` or by the `twrp` program, because OrangeFox does not have the property |
+
+On the USB bus, a recovery is not always `04E8:68xx`. Many use the numbers of Google, `18D1:D001`. The OrangeFox of the `r8q` is `04E8:6860` in its menu and `04E8:D001` in the sideload, according to its own `init` files. So any device of Samsung with an ADB interface (class `FF`, subclass `42`, protocol `01`) counts, and also one with the numbers of Google that says it was made by Samsung. 🟢
 
 The logs are `/tmp/recovery.log` and the files that the recovery leaves in `/cache/recovery` or `/data/cache/recovery`. The recovery of Samsung has no `shell:` service, so its logs cannot be copied. 🟡
 

@@ -251,9 +251,9 @@ impl Rustodin {
             ui.add_space(4.0);
             ui.label(bold(lang.t("gui.problem.state")));
             let state = match diagnosis.condition {
-                DeviceCondition::NotContacted | DeviceCondition::OnlyRead => {
-                    (Tone::Blue, icon::INFO)
-                }
+                DeviceCondition::NotContacted
+                | DeviceCondition::OnlyRead
+                | DeviceCondition::OnlyRestarted => (Tone::Blue, icon::INFO),
                 DeviceCondition::WriteStarted { .. } | DeviceCondition::Unknown => {
                     (Tone::Red, icon::WARNING)
                 }

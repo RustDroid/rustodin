@@ -11,6 +11,7 @@ use std::thread;
 use std::time::Duration;
 
 use phone::{Phone, SERIAL, Shared, connect, lock, package};
+use rustodin_adb::AdbError;
 use rustodin_app::{App, Event, Found, SideloadBlocker, StepOutcome, scan_devices};
 use rustodin_core::{AppState, ConnectionMode, DeviceFact};
 use rustodin_diagnostics::{DeviceCondition, ErrorCode};
@@ -246,6 +247,7 @@ fn download_mode_turns_the_sideload_off() {
         bus: "none".into(),
         address: 250,
         speed: None,
+        adb: None,
         name: None,
         serial: None,
     }];
@@ -255,6 +257,65 @@ fn download_mode_turns_the_sideload_off() {
     lock(&phone).requests.clear();
     assert!(app.sideload(true).is_none());
     assert!(lock(&phone).requests.is_empty());
+}
+
+#[test]
+fn a_recovery_says_what_it_waits_for() {
+    let (dir, mut app, _, _) = app(Phone {
+        state: "recovery",
+        twrp: true,
+        ..Phone::default()
+    });
+    app.choose_sideload(&package(dir.path(), "r8q"));
+    // The recovery of the r8q, waiting for a package.
+    let recovery = UsbDevice {
+        vendor: 0x04E8,
+        product: 0xD001,
+        mode: UsbMode::Running,
+        bus: "none".into(),
+        address: 250,
+        speed: None,
+        adb: Some(true),
+        name: None,
+        serial: Some(SERIAL.into()),
+    };
+    let on_the_bus = || Found {
+        usb: vec![recovery.clone()],
+        ..Found::default()
+    };
+    let blocker = |app: &App| app.snapshot().sideload_blocker();
+
+    app.observe(&Found {
+        asked_adb: true,
+        adb_error: Some(AdbError::NoServer("refused".into())),
+        ..on_the_bus()
+    });
+    assert_eq!(
+        app.snapshot().device.unwrap().mode,
+        ConnectionMode::AdbWaiting
+    );
+    assert_eq!(blocker(&app), Some(SideloadBlocker::NoAdb));
+    // The server runs and has not seen the device yet.
+    app.observe(&Found {
+        asked_adb: true,
+        ..on_the_bus()
+    });
+    assert_eq!(blocker(&app), Some(SideloadBlocker::AdbHidden));
+    // A look at the USB bus alone says nothing about the server.
+    app.observe(&on_the_bus());
+    assert_eq!(blocker(&app), Some(SideloadBlocker::AdbHidden));
+
+    let listed = Found {
+        usb: vec![recovery.clone()],
+        others: Vec::new(),
+        ..scan_devices(&app.adb())
+    };
+    app.observe(&listed);
+    let snapshot = app.snapshot();
+    assert_eq!(snapshot.device.unwrap().mode, ConnectionMode::Recovery);
+    assert_eq!(snapshot.port.as_deref(), Some("04E8:D001 [none:250]"));
+    assert_eq!(blocker(&app), None);
+    assert!(app.sideload(true).unwrap().success);
 }
 
 #[test]

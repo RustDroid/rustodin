@@ -12,6 +12,8 @@ pub struct Found {
     /// Phones that Samsung did not make.
     pub others: Vec<OtherPhone>,
     pub adb: Vec<AdbDevice>,
+    /// Whether the ADB server was asked at all.
+    pub asked_adb: bool,
     pub usb_error: Option<UsbError>,
     pub adb_error: Option<AdbError>,
 }
@@ -20,6 +22,7 @@ pub struct Found {
 #[must_use]
 pub fn scan_devices(adb: &Client) -> Found {
     let mut found = scan_usb();
+    found.asked_adb = true;
     match adb.devices() {
         Ok(devices) => found.adb = devices,
         Err(error) => found.adb_error = Some(error),
@@ -49,7 +52,7 @@ pub(crate) enum Presence {
     /// Several devices are in Download Mode and none may be picked for the user.
     Several(usize),
     Adb(AdbDevice, Option<UsbDevice>),
-    /// A Samsung device without USB debugging.
+    /// A Samsung device that this computer does not reach through ADB.
     Usb(UsbDevice),
 }
 
@@ -76,12 +79,13 @@ impl Found {
                 return Presence::Adb(adb.clone(), Some(usb.clone()));
             }
         }
-        // Custom systems and recoveries use the USB numbers of Google. What the
-        // device calls itself still tells that it is a Samsung.
+        // A device may hide its serial number, or not say who made it. What it
+        // calls itself still tells that it is a Samsung.
         if let Some(adb) = self.adb.iter().find(|a| by_cable(a) && a.is_samsung()) {
             return Presence::Adb(adb.clone(), None);
         }
-        match self.usb.first() {
+        let offers_adb = |usb: &&UsbDevice| usb.adb == Some(true);
+        match self.usb.iter().find(offers_adb).or(self.usb.first()) {
             Some(usb) => Presence::Usb(usb.clone()),
             None => Presence::Nothing,
         }
@@ -94,6 +98,30 @@ fn by_cable(adb: &AdbDevice) -> bool {
 }
 
 impl Presence {
+    /// Keeps what the last look at the same connection said, if the system did
+    /// not tell the interfaces this time.
+    pub(crate) fn complete(&mut self, before: &Self) {
+        const fn usb(presence: &Presence) -> Option<&UsbDevice> {
+            match presence {
+                Presence::Usb(usb) | Presence::Adb(_, Some(usb)) => Some(usb),
+                _ => None,
+            }
+        }
+        let known = usb(before).map(|usb| (usb.location(), usb.adb));
+        if let Self::Usb(usb) | Self::Adb(_, Some(usb)) = self
+            && usb.adb.is_none()
+            && let Some((location, adb)) = known
+            && location == usb.location()
+        {
+            usb.adb = adb;
+        }
+    }
+
+    /// Whether the device offers ADB and no ADB server shows it.
+    pub(crate) fn waits_for_adb(&self) -> bool {
+        matches!(self, Self::Usb(usb) if usb.adb == Some(true))
+    }
+
     pub(crate) fn port(&self) -> Option<String> {
         match self {
             Self::Adb(_, None) => Some("ADB".to_owned()),
@@ -107,6 +135,7 @@ impl Presence {
         let (mode, usb) = match self {
             Self::Nothing | Self::Several(_) => return None,
             Self::Download(usb) => (ConnectionMode::Download, Some(usb)),
+            Self::Usb(usb) if self.waits_for_adb() => (ConnectionMode::AdbWaiting, Some(usb)),
             Self::Usb(usb) => (ConnectionMode::AndroidUsb, Some(usb)),
             Self::Adb(adb, usb) => (adb.state.mode(), usb.as_ref()),
         };
@@ -154,6 +183,7 @@ mod tests {
             bus: "3".into(),
             address: 7,
             speed: None,
+            adb: None,
             name: None,
             serial: (!serial.is_empty()).then(|| serial.to_owned()),
         }
@@ -190,6 +220,34 @@ mod tests {
         // A phone on the network is not the one on the cable.
         found.adb[1].serial = "192.168.0.9:5555".into();
         assert_eq!(found.presence(), Presence::Nothing);
+    }
+
+    #[test]
+    fn a_device_that_offers_adb_waits_for_it() {
+        let offers = |adb| UsbDevice {
+            adb,
+            ..usb(0x6860, "A")
+        };
+        let presence = |adb| Presence::Usb(offers(adb));
+        let mode = |p: &Presence| p.basic_profile().unwrap().mode;
+        assert_eq!(mode(&presence(Some(true))), ConnectionMode::AdbWaiting);
+        assert_eq!(mode(&presence(Some(false))), ConnectionMode::AndroidUsb);
+        // Windows may fail to tell. That is not a change.
+        let mut unsure = presence(None);
+        unsure.complete(&presence(Some(true)));
+        assert_eq!(unsure, presence(Some(true)));
+        let mut elsewhere = Presence::Usb(UsbDevice {
+            address: 9,
+            ..offers(None)
+        });
+        elsewhere.complete(&presence(Some(true)));
+        assert!(!elsewhere.waits_for_adb());
+        // Of two devices, the one that can be reached is worth showing.
+        let found = Found {
+            usb: vec![usb(0x6860, "B"), offers(Some(true))],
+            ..Found::default()
+        };
+        assert!(found.presence().waits_for_adb());
     }
 
     #[test]

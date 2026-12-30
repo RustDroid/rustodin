@@ -299,6 +299,22 @@ mod tests {
         }
     }
 
+    /// `OrangeFox` on an SM-G781B. The recovery is the same for every r8q, so
+    /// only the bootloader knows the model.
+    #[test]
+    fn a_custom_recovery_tells_the_codename() {
+        let properties = "[ro.product.device]: [r8q]\n\
+                          [ro.product.manufacturer]: [samsung]\n\
+                          [ro.product.model]: [SAMSUNG_r8q]\n\
+                          [ro.product.name]: [fox_r8q]\n";
+        let recovery = |text: &str| profile_from(ConnectionMode::Recovery, text, "", "");
+        let profile = recovery(properties);
+        assert_eq!(profile.model(), None);
+        assert_eq!(profile.text(DeviceFact::Codename), Some("r8q"));
+        let profile = recovery(&format!("{properties}[ro.boot.em.model]: [SM-G781B]\n"));
+        assert_eq!(profile.model().unwrap().as_str(), "SM-G781B");
+    }
+
     #[test]
     fn nonsense_yields_nothing_instead_of_guesses() {
         let profile = profile_from(
