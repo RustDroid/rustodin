@@ -8,11 +8,11 @@ use eframe::egui::{
 };
 use rustodin_app::{SlotView, Snapshot, StepOutcome};
 use rustodin_core::{DeviceFact, DeviceProfile, FirmwareFact, FirmwareKind, Slot, format};
+use rustodin_diagnostics::ErrorCode;
 use rustodin_firmware::Integrity;
 use rustodin_validator::{Check, CheckId, Outcome, Report, Verdict};
 
 use super::sideload::fit_look;
-use crate::dialogs::Dialog;
 use crate::files::Purpose;
 use crate::gui::{Page, Rustodin};
 use crate::motion::{self, Spring};
@@ -440,7 +440,9 @@ impl Rustodin {
             }
             return;
         }
-        let blocker = self.accept_blocker();
+        let blocker = self
+            .accept_blocker()
+            .filter(|code| *code != ErrorCode::SecNotAuthorized);
         let clicked = notice(ui, Tone::Red, icon::STOP_SIGN, |ui| {
             ui.label(lang.t("gui.unrecognized.offer"));
             ui.visuals_mut().override_text_color = None;
@@ -453,10 +455,7 @@ impl Rustodin {
                 .clicked()
         });
         if clicked {
-            self.dialogs.push(Dialog::Unrecognized {
-                ticks: [false; 3],
-                typed: String::new(),
-            });
+            self.ask_to_accept();
         }
     }
 

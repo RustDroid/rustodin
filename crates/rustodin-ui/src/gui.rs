@@ -16,7 +16,7 @@ use rustodin_storage::{Accent, HistoryEntry, Operation, Settings};
 use rustodin_validator::Verdict;
 
 use crate::desktop::{EntryState, MenuEntry};
-use crate::dialogs::Dialog;
+use crate::dialogs::{Afterwards, Dialog};
 use crate::files::{FileDialogs, Purpose};
 use crate::motion::{self, Crossfade, Curtain, Scene};
 use crate::screen;
@@ -541,7 +541,7 @@ impl Rustodin {
         if pressed(command, Key::Enter) {
             if self.page == Page::Sideload {
                 self.ask_to_install();
-            } else if self.start_blocker().is_none() {
+            } else {
                 self.ask_to_start();
             }
         }
@@ -558,15 +558,17 @@ impl Rustodin {
             return Some(ErrorCode::SecBlocked);
         }
         self.snapshot
-            .flash_blocker(self.settings.hardware_flash)
+            .flash_blocker(true)
             .filter(|code| *code != ErrorCode::SecBlocked)
+            .or_else(|| self.not_allowed())
     }
 
-    /// Why Start is disabled.
+    /// Why a flash cannot start. The missing permission comes last, because
+    /// the button of the flash offers to give it.
     pub(crate) fn start_blocker(&self) -> Option<ErrorCode> {
         let snapshot = &self.snapshot;
         snapshot
-            .flash_blocker(self.settings.hardware_flash)
+            .flash_blocker(true)
             .or_else(|| {
                 // A physical device also needs an analysis with a good enough answer.
                 let allowed = snapshot
@@ -575,16 +577,48 @@ impl Rustodin {
                     .is_some_and(|r| r.verdict.allows_flash());
                 (snapshot.simulator.is_none() && !allowed).then_some(ErrorCode::SecBlocked)
             })
+            .or_else(|| self.not_allowed())
+    }
+
+    /// Writing to physical devices is off until the user turns it on.
+    fn not_allowed(&self) -> Option<ErrorCode> {
+        let missing = self.snapshot.simulator.is_none() && !self.settings.hardware_flash;
+        missing.then_some(ErrorCode::SecNotAuthorized)
     }
 
     /// Opens the summary the user must confirm. Nothing is written before that.
     pub(crate) fn ask_to_start(&mut self) {
+        match self.start_blocker() {
+            None => {}
+            Some(ErrorCode::SecNotAuthorized) => {
+                return self.dialogs.push(Dialog::AllowHardware {
+                    understood: false,
+                    then: Afterwards::Start,
+                });
+            }
+            Some(_) => return,
+        }
         // The part about a locked bootloader is always worth reading.
         let warn = !self.settings.hide_image_warning || self.snapshot.says_locked();
         if self.snapshot.firmware.has_custom_image() && warn {
             self.dialogs.push(Dialog::CustomImage { hide: false });
         } else {
             self.confirm(false);
+        }
+    }
+
+    /// Opens the questions about an official firmware that was not recognized.
+    pub(crate) fn ask_to_accept(&mut self) {
+        match self.accept_blocker() {
+            None => self.dialogs.push(Dialog::Unrecognized {
+                ticks: [false; 3],
+                typed: String::new(),
+            }),
+            Some(ErrorCode::SecNotAuthorized) => self.dialogs.push(Dialog::AllowHardware {
+                understood: false,
+                then: Afterwards::Accept,
+            }),
+            Some(_) => {}
         }
     }
 
@@ -638,6 +672,9 @@ impl Rustodin {
         }
         if !snapshot.rehearsed && self.settings.simulator {
             return Some("gui.hint.simulate");
+        }
+        if self.start_blocker() == Some(ErrorCode::SecNotAuthorized) {
+            return Some("gui.hint.allow");
         }
         Some("gui.hint.start")
     }
@@ -807,6 +844,7 @@ impl eframe::App for Rustodin {
 #[cfg(test)]
 mod tests {
     use rustodin_logging::LogHub;
+    use rustodin_simulator::{Scenario, SimulatedDevice};
     use rustodin_storage::{Paths, Storage};
 
     use super::*;
@@ -851,5 +889,63 @@ mod tests {
         };
         assert_eq!(hint(true), Some("gui.hint.session_used"));
         assert_eq!(hint(false), Some("gui.hint.load"));
+    }
+
+    #[test]
+    fn start_offers_the_permission_that_is_missing() {
+        let ctx = Context::default();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let storage = |name| Storage::new(Paths::at(dir.path().join(name)));
+        let mut app = App::new(storage("app"), LogHub::default(), Box::new(|_| {}));
+        app.enter_simulator(Scenario::Success, SimulatedDevice::new(Scenario::Success));
+        app.load_samples(false);
+        app.analyze_with_device();
+        // What a physical device would show.
+        let physical = Snapshot {
+            simulator: None,
+            ..app.snapshot()
+        };
+
+        let window = storage("window");
+        let worker = Worker::start(&ctx, false, |sink| {
+            App::new(window, LogHub::default(), sink)
+        });
+        let mut gui = Rustodin::new(&ctx, worker);
+        let show = |gui: &mut Rustodin, snapshot: &Snapshot| {
+            let snapshot = Arc::new(snapshot.clone());
+            gui.handle(&ctx, Message::App(Event::Changed(snapshot)));
+        };
+        gui.dialogs.clear();
+        show(&mut gui, &physical);
+        assert_eq!(gui.start_blocker(), Some(ErrorCode::SecNotAuthorized));
+        assert_eq!(gui.next_step(), Some("gui.hint.allow"));
+        gui.ask_to_start();
+        assert!(matches!(
+            gui.dialogs.pop(),
+            Some(Dialog::AllowHardware {
+                then: Afterwards::Start,
+                ..
+            })
+        ));
+
+        // The permission does not hide any other reason.
+        let unchecked = Snapshot {
+            report: None,
+            ..physical.clone()
+        };
+        show(&mut gui, &unchecked);
+        assert_eq!(gui.start_blocker(), Some(ErrorCode::SecBlocked));
+        assert_eq!(gui.next_step(), Some("gui.hint.analyze"));
+        gui.ask_to_start();
+        assert!(gui.dialogs.is_empty());
+
+        show(&mut gui, &physical);
+        gui.settings.hardware_flash = true;
+        assert_eq!(gui.start_blocker(), None);
+        gui.ask_to_start();
+        assert!(matches!(
+            gui.dialogs.pop(),
+            Some(Dialog::Confirm { accept: false, .. })
+        ));
     }
 }

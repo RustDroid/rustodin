@@ -6,6 +6,7 @@ use eframe::egui::{
     Align, Align2, FontId, Id, Label, Layout, Rect, Role, Sense, Ui, WidgetInfo, pos2, vec2,
 };
 use rustodin_core::{AppState, DeviceFact, format};
+use rustodin_diagnostics::ErrorCode;
 
 use crate::gui::{Page, Rustodin, part};
 use crate::motion::{self, Spring};
@@ -315,10 +316,15 @@ impl Rustodin {
             busy
         };
 
-        let blocker = self.start_blocker();
-        let why = blocker
-            .map(|code| format!("{code}: {}", code.text(lang).name))
-            .unwrap_or_default();
+        let blocker = self
+            .start_blocker()
+            .filter(|code| *code != ErrorCode::SecNotAuthorized);
+        let unchecked = self.snapshot.report.is_none();
+        let why = match blocker {
+            None => String::new(),
+            Some(ErrorCode::SecBlocked) if unchecked => lang.t("gui.hint.analyze").to_owned(),
+            Some(code) => format!("{code}: {}", code.text(lang).name),
+        };
         let text = lang.t("gui.action.start");
         let size = vec2(150.0, height);
         let start = sized_button(ui, size, blocker.is_none(), Look::Filled, icon::START, text)

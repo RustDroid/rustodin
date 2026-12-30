@@ -401,7 +401,7 @@ fixes = ["Espere um minuto", "Se nada acontecer, segure Volume - e o botão Late
 name = "Gravação não autorizada"
 what = "A gravação em aparelhos físicos exige que você ative o recurso experimental e confirme a operação."
 causes = ["O recurso experimental está desligado", "A confirmação não foi feita"]
-fixes = ["Use o simulador para conhecer o processo", "Leia os riscos nas Configurações antes de ativar"]
+fixes = ["Na página Flash, abra Opções e depois Área avançada, e leia os riscos antes de ativar", "Confirme o flash com o modelo do aparelho", "Use o simulador para conhecer o processo"]
 
 ["SEC-002"]
 name = "Operação bloqueada por segurança"

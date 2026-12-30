@@ -41,6 +41,7 @@ unrecognized = "Este firmware não foi reconhecido como deste aparelho. Leia os 
 download = "Coloque o aparelho em Download Mode e conecte o cabo USB. O botão Reiniciar pode fazer isso para você."
 simulate = "Clique em Simular. Tudo é conferido sem gravar nada no aparelho."
 start = "Leia o relatório, faça um backup e clique em Iniciar quando tiver certeza."
+allow = "Gravar em um aparelho real fica desligado até você permitir. Clique em Iniciar para ler os riscos e decidir."
 session_used = "Este aparelho já usou a sessão dele. Com o Rustodin aberto, segure Volume − e Ligar até ele reiniciar e entre no Download Mode de novo."
 
 [gui.action]
@@ -495,7 +496,7 @@ flash_open_text = "Solte os arquivos BL, AP, CP e CSC na janela. Cada um vai par
 flash_analyze = "Analise"
 flash_analyze_text = "O Rustodin verifica os arquivos e compara com o seu aparelho. Nada é gravado."
 flash_start = "Inicie quando tiver certeza"
-flash_start_text = "Gravar em um aparelho real é experimental e vem desligado. Você liga nas opções, e toda gravação pede confirmação."
+flash_start_text = "Gravar em um aparelho real é experimental e vem desligado. Na primeira vez, Iniciar explica os riscos e pede a sua permissão, e toda gravação pede confirmação."
 sideload = "Instalar por ADB Sideload"
 sideload_choose = "Escolha o ZIP"
 sideload_choose_text = "Uma custom ROM ou uma atualização oficial. Você confirma uma vez."

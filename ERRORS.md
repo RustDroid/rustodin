@@ -1106,8 +1106,9 @@ Possible causes:
 
 What to do:
 
-1. Use the simulator to learn the process
-2. Read the risks in Settings before turning it on
+1. In the Flash page, open Options and then Advanced area, and read the risks before you turn it on
+2. Confirm the flash with the model of the device
+3. Use the simulator to learn the process
 
 Severity: error. Trying again: after fixing the cause. Guide: [Install official firmware step by step](guides/en-US/flash-stock-rom.md).
 

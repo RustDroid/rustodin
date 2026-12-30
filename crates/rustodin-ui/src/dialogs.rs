@@ -58,10 +58,19 @@ pub(crate) enum Dialog {
     Report(String),
     AllowHardware {
         understood: bool,
+        then: Afterwards,
     },
     ClearHistory,
     /// The window cannot close while the device is being written.
     CannotClose,
+}
+
+/// What the user was doing when the permission to write was missing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Afterwards {
+    Nothing,
+    Start,
+    Accept,
 }
 
 /// What a dialog wants to happen after it is drawn.
@@ -107,7 +116,9 @@ impl Rustodin {
                 Dialog::OfferMenu => self.offer_menu_dialog(ui),
                 Dialog::Finished(report) => self.finished_dialog(ui, report),
                 Dialog::Report(text) => self.report_dialog(ui, text),
-                Dialog::AllowHardware { understood } => self.hardware_dialog(ui, understood),
+                Dialog::AllowHardware { understood, then } => {
+                    self.hardware_dialog(ui, understood, *then)
+                }
                 Dialog::ClearHistory => self.clear_history_dialog(ui),
                 Dialog::CannotClose => self.cannot_close_dialog(ui),
             }
@@ -797,7 +808,7 @@ impl Rustodin {
         })
     }
 
-    fn hardware_dialog(&mut self, ui: &mut Ui, understood: &mut bool) -> Answer {
+    fn hardware_dialog(&mut self, ui: &mut Ui, understood: &mut bool, then: Afterwards) -> Answer {
         let lang = self.lang;
         Self::title(ui, Tone::Red, icon::WARNING, lang.t("gui.hardware.title"));
         for key in [
@@ -816,6 +827,12 @@ impl Rustodin {
             if allow {
                 let ctx = ui.ctx().clone();
                 self.change_settings(&ctx, |s| s.hardware_flash = true);
+                // The flash still has its own confirmation.
+                match then {
+                    Afterwards::Nothing => {}
+                    Afterwards::Start => self.ask_to_start(),
+                    Afterwards::Accept => self.ask_to_accept(),
+                }
             }
             if allow || cancel {
                 Answer::Close

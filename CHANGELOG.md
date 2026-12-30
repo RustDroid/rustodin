@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Changed
 
 - When a device already used the session of this visit to Download Mode, the window says so and what to do. The error is `DEV-001`, with the steps, and no longer `USB-003`.
+- While writing to physical devices is off, Start opens the warning about the risks, where you can allow it. Before, the button was grey with `SEC-001` and the window did not say where the option was.
 
 ### Fixed
 

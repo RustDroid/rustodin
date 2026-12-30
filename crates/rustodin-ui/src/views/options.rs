@@ -3,7 +3,7 @@
 use eframe::egui::{ComboBox, ScrollArea, Ui};
 use rustodin_simulator::Scenario;
 
-use crate::dialogs::Dialog;
+use crate::dialogs::{Afterwards, Dialog};
 use crate::gui::Rustodin;
 use crate::theme::{Tone, bold};
 use crate::widgets::{Look, button_if, icon, notice, switch, toned};
@@ -111,8 +111,10 @@ impl Rustodin {
                     if switch(ui, &mut allowed, lang.t("gui.options.hardware")).changed() {
                         if allowed {
                             // Turning it on needs a confirmation. Turning it off does not.
-                            self.dialogs
-                                .push(Dialog::AllowHardware { understood: false });
+                            self.dialogs.push(Dialog::AllowHardware {
+                                understood: false,
+                                then: Afterwards::Nothing,
+                            });
                         } else {
                             let ctx = ui.ctx().clone();
                             self.change_settings(&ctx, |s| s.hardware_flash = false);

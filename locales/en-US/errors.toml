@@ -401,7 +401,7 @@ fixes = ["Wait a minute", "If nothing happens, hold Volume Down and the Side but
 name = "Flashing not authorized"
 what = "Writing to physical devices requires you to turn on the experimental feature and confirm the operation."
 causes = ["The experimental feature is off", "The confirmation was not given"]
-fixes = ["Use the simulator to learn the process", "Read the risks in Settings before turning it on"]
+fixes = ["In the Flash page, open Options and then Advanced area, and read the risks before you turn it on", "Confirm the flash with the model of the device", "Use the simulator to learn the process"]
 
 ["SEC-002"]
 name = "Operation blocked for safety"
