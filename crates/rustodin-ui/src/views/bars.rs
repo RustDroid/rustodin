@@ -319,11 +319,13 @@ impl Rustodin {
         let blocker = self
             .start_blocker()
             .filter(|code| *code != ErrorCode::SecNotAuthorized);
-        let unchecked = self.snapshot.report.is_none();
-        let why = match blocker {
-            None => String::new(),
-            Some(ErrorCode::SecBlocked) if unchecked => lang.t("gui.hint.analyze").to_owned(),
-            Some(code) => format!("{code}: {}", code.text(lang).name),
+        let why = match (blocker, self.next_step()) {
+            (None, _) => String::new(),
+            // Nothing is wrong yet.
+            (Some(ErrorCode::SecBlocked), Some(step @ "gui.hint.analyze")) => {
+                lang.t(step).to_owned()
+            }
+            (Some(code), _) => format!("{code}: {}", code.text(lang).name),
         };
         let text = lang.t("gui.action.start");
         let size = vec2(150.0, height);
