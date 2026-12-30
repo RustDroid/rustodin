@@ -3,7 +3,7 @@
 # In a clone of the repository, `makepkg -si` builds the commit that is checked
 # out. Alone, as in the AUR, this file gets the version below from GitHub.
 
-_version=0.1.0-alpha.6
+_version=0.1.0-alpha.7
 pkgname=rustodin
 # pacman allows no hyphen in a version. It sorts 0.1.0alpha.2 before 0.1.0.
 pkgver=${_version/-/}

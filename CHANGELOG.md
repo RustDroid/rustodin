@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.1.0-alpha.7] - 2026-12-30
+
+Test version, published for Windows, Linux and macOS, on x86-64 and ARM64. A flash worked on one physical device, an `SM-A015M`, with the command line on Linux and an earlier build. On Windows, the window of 0.1.0-alpha.6 identified a physical `SM-G781B` and a physical `SM-G975F` and analyzed their official firmware, and wrote nothing. No other device was tried.
+
 ### Changed
 
 - When a device already used the session of this visit to Download Mode, the window says so and what to do. The error is `DEV-001`, with the steps, and no longer `USB-003`.
