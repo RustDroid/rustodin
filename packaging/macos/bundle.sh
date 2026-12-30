@@ -30,4 +30,10 @@ codesign --force "${options[@]+"${options[@]}"}" --sign "$identity" "$app"
 codesign --verify --strict "$app"
 
 ln -s /Applications "$work/image/Applications"
-hdiutil create -volname Rustodin -srcfolder "$work/image" -format UDZO -ov "$output"
+# The system can still be reading the new files, and hdiutil then says that the
+# resource is busy.
+for attempt in 1 2 3 4 5; do
+  hdiutil create -volname Rustodin -srcfolder "$work/image" -format UDZO -ov "$output" && exit
+  sleep $((attempt * 5))
+done
+exit 1
