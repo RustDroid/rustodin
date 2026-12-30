@@ -2,11 +2,11 @@
 
 use rustodin_core::{Confidence, DeviceFact, DeviceProfile, Lang, Slot, Source};
 use rustodin_diagnostics::ErrorCode;
-use rustodin_firmware::{FirmwareSet, Job, Package, avb, ramdisk};
+use rustodin_firmware::{FirmwareSet, Integrity, Job, Package, avb, ramdisk};
 use rustodin_pit::Pit;
-use rustodin_simulator::{Scenario, partition_table, profile, write_samples};
+use rustodin_simulator::{MODEL, Scenario, VERSION, partition_table, profile, write_samples};
 use rustodin_validator::{
-    CheckId, Context, DeviceIdentity, Outcome, Report, Verdict, evaluate, map_images,
+    CheckId, Context, DeviceIdentity, Exception, Outcome, Report, Verdict, evaluate, map_images,
 };
 use tempfile::TempDir;
 
@@ -79,24 +79,26 @@ fn another_model_blocks_even_in_the_same_family() {
 #[test]
 fn only_an_unrecognized_official_firmware_can_be_accepted() {
     let other = || Fixture::new().with(DeviceFact::Model, "SM-S918B");
-    assert!(!Fixture::new().report().unrecognized, "nothing to accept");
-    assert!(other().report().unrecognized);
+    let official = Some(Exception::UnrecognizedFirmware);
+    let exception = |fixture: &Fixture| fixture.report().exception;
+    assert_eq!(exception(&Fixture::new()), None, "nothing to accept");
+    assert_eq!(exception(&other()), official);
     let mut unknown = Fixture::new();
     unknown.device.facts.remove(&DeviceFact::Model);
-    assert!(unknown.report().unrecognized, "the model is unknown");
+    assert_eq!(exception(&unknown), official, "the model is unknown");
 
     // The same firmware with one more problem stays blocked.
     let older = other().with(DeviceFact::BootloaderRevision, "4");
-    assert!(!older.report().unrecognized, "older bootloader");
+    assert_eq!(exception(&older), None, "older bootloader");
     let unread = Fixture {
         pit: None,
         ..other()
     };
-    assert!(!unread.report().unrecognized, "unknown partitions");
+    assert_eq!(exception(&unread), None, "unknown partitions");
     let mut unmapped = other();
     let entries = &mut unmapped.pit.as_mut().unwrap().entries;
     entries.retain(|e| e.name != "RECOVERY");
-    assert!(!unmapped.report().unrecognized, "no partition");
+    assert_eq!(exception(&unmapped), None, "no partition");
     for corrupt in [true, false] {
         let mut fixture = other();
         let samples = write_samples(fixture.dir.path(), corrupt).unwrap();
@@ -105,7 +107,7 @@ fn only_an_unrecognized_official_firmware_can_be_accepted() {
             ap.signed = Some(false);
         }
         fixture.firmware.assign(Slot::Ap, ap);
-        assert!(!fixture.report().unrecognized, "damaged {corrupt}");
+        assert_eq!(exception(&fixture), None, "damaged {corrupt}");
     }
 }
 
@@ -195,7 +197,7 @@ fn a_custom_image_asks_for_attention_and_is_not_blocked() {
         assert!(fixture.firmware.is_custom_image(), "{name}");
         let report = fixture.report();
         assert_eq!(report.verdict, Verdict::Attention, "{:#?}", report.checks);
-        assert!(!report.unrecognized);
+        assert_eq!(report.exception, None);
         // In Download Mode the device may not say what it is.
         fixture.device.facts.clear();
         let report = fixture.report();
@@ -207,6 +209,113 @@ fn a_custom_image_asks_for_attention_and_is_not_blocked() {
         let check = report.get(CheckId::Signature).unwrap();
         assert_eq!(check.outcome, Outcome::Attention);
         assert_eq!(check.code, Some(ErrorCode::DevLocked));
+    }
+}
+
+/// A vbmeta of the firmware with revision 3, as Samsung made it or patched to
+/// skip the checks, on a device with revision 4.
+fn older_vbmeta(patched: bool, signer: bool) -> Fixture {
+    let print = format!("rustodin/simdevxx/simdev:14/UP1A.000000.000/{VERSION}:user/release-keys");
+    let mut data = avb::build_for_tests(&[("com.android.build.system.fingerprint", &print)]);
+    if patched {
+        data[123] = 3;
+    }
+    if signer {
+        let mut block = [0u8; 512];
+        for (at, text) in [(0, "SignerVer02"), (32, VERSION), (80, MODEL), (144, "usr")] {
+            block[at..at + text.len()].copy_from_slice(text.as_bytes());
+        }
+        data.extend(block);
+    }
+    let mut fixture = Fixture::new().with(DeviceFact::BootloaderRevision, "4");
+    let path = fixture.dir.path().join("vbmeta.img");
+    std::fs::write(&path, data).unwrap();
+    fixture.firmware = FirmwareSet::new();
+    let package = Package::analyze(&path, Job::quiet()).unwrap();
+    fixture.firmware.place(package);
+    fixture
+}
+
+fn only_package(fixture: &Fixture) -> Package {
+    let (_, package) = fixture.firmware.packages().next().unwrap();
+    package.clone()
+}
+
+#[test]
+fn an_older_version_in_a_custom_image_may_be_a_false_positive() {
+    let explained = |fixture: &Fixture| {
+        let report = fixture.report();
+        assert_eq!(report.verdict, Verdict::Incompatible);
+        let check = report.get(CheckId::Bootloader).unwrap();
+        assert_eq!(check.code, Some(ErrorCode::FwBootOlder));
+        (check.key.clone(), report.exception)
+    };
+    let custom = || {
+        (
+            "check.bootloader.fail_image".to_owned(),
+            Some(Exception::CustomImage),
+        )
+    };
+    let stock = || ("check.bootloader.fail".to_owned(), None);
+    assert_eq!(explained(&older_vbmeta(true, false)), custom());
+    // A patched one usually keeps the block of the original.
+    assert_eq!(explained(&older_vbmeta(true, true)), custom());
+    assert_eq!(explained(&older_vbmeta(false, true)), stock());
+
+    // Together with a recovery, both have to be custom.
+    for (signed, expected) in [(false, custom()), (true, stock())] {
+        let mut both = older_vbmeta(true, true);
+        let recovery = only_package(&single_image("recovery.img"));
+        both.firmware.place(Package {
+            signed: Some(signed),
+            ..recovery
+        });
+        assert_eq!(both.firmware.packages().count(), 2);
+        assert_eq!(explained(&both), expected, "signed {signed}");
+    }
+
+    // The whole firmware with the same version stays blocked.
+    let firmware = Fixture::new().with(DeviceFact::BootloaderRevision, "4");
+    assert_eq!(explained(&firmware), stock());
+}
+
+#[test]
+fn what_is_certain_about_a_custom_image_stays_blocked() {
+    let refused = |fixture: &Fixture| {
+        let report = fixture.report();
+        assert!(!report.verdict.allows_flash());
+        assert_eq!(report.exception, None, "{:#?}", report.reasons());
+    };
+    let custom = || older_vbmeta(true, true);
+    let with_package = |package: Package| {
+        let mut fixture = custom();
+        fixture.firmware = FirmwareSet::new();
+        fixture.firmware.place(package);
+        fixture
+    };
+    refused(&Fixture {
+        pit: None,
+        ..custom()
+    });
+    let mut unmapped = custom();
+    let entries = &mut unmapped.pit.as_mut().unwrap().entries;
+    entries.retain(|e| e.name != "VBMETA");
+    refused(&unmapped);
+    let mut large = only_package(&custom());
+    large.images[0].image_len = Some(1 << 20);
+    refused(&with_package(large));
+    for integrity in [
+        Integrity::NotChecked,
+        Integrity::Mismatch {
+            expected: "a".into(),
+            actual: "b".into(),
+        },
+    ] {
+        let package = only_package(&custom());
+        refused(&with_package(Package {
+            integrity,
+            ..package
+        }));
     }
 }
 
@@ -228,7 +337,7 @@ fn an_image_for_another_phone_is_refused_for_good() {
     let check = report.get(CheckId::Model).unwrap();
     assert_eq!(check.outcome, Outcome::Fail);
     assert_eq!(check.code, Some(ErrorCode::FwOtherDevice));
-    assert!(!report.unrecognized);
+    assert_eq!(report.exception, None);
     let right = recovery_for("r8q", "SM-G780G");
     assert_eq!(right.outcome(CheckId::Model), Outcome::Pass);
     let typed = Fixture {

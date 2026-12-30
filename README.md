@@ -38,7 +38,7 @@ A cross-platform firmware tool for Samsung Galaxy devices, built with Rust.
 </div>
 
 > [!CAUTION]
-> **Pre-release software.** The flash engine passes its tests against the built-in device simulator and was used on **[only one physical device](COMPATIBILITY.md#tested-devices)** so far, with the command line on Linux. Writing to a physical device is off by default and marked experimental.
+> **Pre-release software.** The flash engine passes its tests against the built-in device simulator and was used on **[only two physical devices](COMPATIBILITY.md#tested-devices)** so far, with the command line on Linux and with the window on Windows. Writing to a physical device is off by default and marked experimental.
 
 <details>
 <summary><b>Table of contents</b></summary>
@@ -223,10 +223,15 @@ Every analysis ends in one of four states:
 |---|---|---|
 | 🟢 **Compatible** | No known incompatibility was found. | Enabled |
 | 🟡 **Attention** | Something needs your decision, such as likely data loss. | Enabled after you confirm |
-| 🔴 **Incompatible** | A mismatch was confirmed. | Blocked, with the exception below |
+| 🔴 **Incompatible** | A mismatch was confirmed. | Blocked, with the exceptions below |
 | ⚪ **Not verified** | An essential fact is unknown. | Blocked for physical devices |
 
-**The only exception.** Firmware with the marks of an official one, intact and with a matching MD5, that just was not recognized as being for this device, can be allowed after several risk warnings. A damaged file or an older bootloader stays blocked.
+**The two exceptions.** Both ask for three confirmations and for the model, after the warnings about the risks:
+
+- Firmware with the marks of an official one, intact and with a matching MD5, that just was not recognized as being for this device.
+- A custom recovery or vbmeta blocked for the version of the firmware it was built from, which may be a false positive. The button is right below **INCOMPATIBLE**.
+
+A damaged file, an image that does not fit its partition or official firmware with an older bootloader stays blocked.
 
 **A file for another device.** If the file says inside that it is for another codename, it is not even loaded. If only its name says so, Rustodin asks. Not every file has this information.
 
@@ -376,16 +381,17 @@ rustodin-cli explain FW-BOOT-002
 
 ## 📱 Supported Devices
 
-**Only one device was flashed so far.** To add yours, fill in [the compatibility report](https://github.com/RustDroid/rustodin/issues/new?template=device_compatibility.yml). Steps that only read are enough.
+**Only two devices were flashed so far.** To add yours, fill in [the compatibility report](https://github.com/RustDroid/rustodin/issues/new?template=device_compatibility.yml). Steps that only read are enough.
 
 | Model | Bootloader | System | Level | What was tested |
 |---|---|---|---|---|
 | Galaxy A01, `SM-A015M` | `A015MUBS5CWI3` | Linux | Confirmed | Recovery, vbmeta and the complete official firmware. The device started afterwards. [Log](docs/compatibility/sm-a015m-a015mubs5cwi3.txt) |
+| Galaxy S20 FE 5G, `SM-G781B` | `G781BXXSFHXL1` | Windows | Partial | The complete official firmware, with the window. The device confirmed all 42 partitions. Whether it started afterwards was not reported |
 
 | Level | Meaning |
 |---|---|
 | Confirmed | Complete firmware flashed on hardware, with a published log |
-| Partial | Flash finished and the device started, but only some images were tested or the log is not public |
+| Partial | Flash finished, but only some images were tested, the start afterwards was not reported, or the log is not public |
 | Read-only | Detection, identification and PIT reading confirmed; no write attempted |
 | Simulated | Works with the simulator only. **This is where every other device is today.** |
 | Blocked | The device or its policy refuses Download Mode operations |

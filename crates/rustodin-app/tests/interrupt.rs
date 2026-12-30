@@ -39,7 +39,7 @@ fn child() {
     let report = app.flash(FlashOptions {
         auto_reboot: true,
         confirmed: true,
-        accept_unrecognized: false,
+        accept_risk: false,
     });
     println!("finished {}", report.unwrap().success);
 }

@@ -80,7 +80,8 @@ pub struct Package {
     pub pit: Option<Pit>,
     /// Whether the images that start the device end with Samsung's signer
     /// block. `None` when the package has none of them. The block is not
-    /// verified here: only the bootloader can do that.
+    /// verified here: only the bootloader can do that. A vbmeta that turns the
+    /// verification off was modified, even if it still has the block.
     pub signed: Option<bool>,
     /// What it says about the devices it was made for.
     pub origin: Origin,
@@ -354,6 +355,10 @@ impl Package {
             // missing there. One unsigned image is enough to say no.
             if probe.signer.is_some() || wanted != "vbmeta.img" {
                 self.signed = Some(probe.signer.is_some() && self.signed != Some(false));
+            }
+            let vbmeta = probe.vbmeta.as_deref().filter(|_| wanted == "vbmeta.img");
+            if vbmeta.is_some_and(avb::turns_verification_off) {
+                self.signed = Some(false);
             }
             self.apply_probe(&probe);
             let mut evidence = probe.evidence(wanted);

@@ -111,15 +111,22 @@ The look follows Material 3 Expressive, drawn with egui. `palette.rs` makes ever
 
 `motion.rs` has the animations. The controls go straight to their final place, and what moves is a copy of what was drawn, so a click never waits. The movement is a spring with the numbers of Material 3. The motion blur is what a camera would see with its shutter open. Cards and buttons get their exact blur in one mesh. Letters and icons are drawn as several faint copies, and a computer that cannot keep up gets fewer of them. Nothing is redrawn after a movement ends.
 
-## The one exception to a blocked flash
+## The two exceptions to a blocked flash
 
-An official firmware that is only *not recognized* as being for the device can be accepted by the user. `Report::unrecognized` in the validator decides when, and `App::flash` checks it again. All of this must be true:
+`Report::exception` in the validator decides when the user may go on in spite of the analysis, and `App::flash` checks it again. The window asks for three confirmations and for the model first.
+
+**`UnrecognizedFirmware`**: an official firmware that is only *not recognized* as being for the device. All of this must be true:
 
 - every package has a verified MD5 and a Samsung version;
 - the images that start the device have Samsung's signer block, and none is missing it;
 - the only checks that failed are the model, or a bootloader revision that is unknown.
 
-A damaged file, an older bootloader, a wrong slot or an image without a partition is never accepted. The command line does not offer the exception at all.
+**`CustomImage`**: a custom recovery or vbmeta that may be a false positive. All of this must be true:
+
+- every file is a recovery or a vbmeta, and none is Samsung's original. An image without the signer block is custom, and so is a vbmeta whose flags turn the verification off, because a patched one usually keeps the block;
+- the only checks that failed are the bootloader revision and the models of the files together. Both come from the version of the firmware that the image was built from.
+
+In both cases, a damaged file, a file that names another device, or an image without a partition or too large for it is never accepted. Neither is an older bootloader in anything from Samsung. The command line does not offer the exceptions at all.
 
 ## Threads
 

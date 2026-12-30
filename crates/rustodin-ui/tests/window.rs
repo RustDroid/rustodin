@@ -15,6 +15,7 @@ use egui_kittest::kittest::Queryable;
 use rustodin_adb::Client;
 use rustodin_app::App;
 use rustodin_core::{AppState, Lang};
+use rustodin_diagnostics::ErrorCode;
 use rustodin_firmware::{Integrity, Package, avb, ramdisk};
 use rustodin_logging::LogHub;
 use rustodin_simulator::Scenario;
@@ -281,6 +282,8 @@ fn an_incompatible_firmware_blocks_start() {
     window.screenshot("incompatible-light-en");
 }
 
+const UNLOCK: &str = "If this was a false positive, click here to unlock the flash";
+
 #[test]
 fn an_unrecognized_official_firmware_needs_every_confirmation() {
     let mut window = Window::english();
@@ -288,6 +291,8 @@ fn an_unrecognized_official_firmware_needs_every_confirmation() {
     window.analyze();
     window.harness.state_mut().dismiss_dialogs();
     window.settle();
+    let unlock = window.harness.query_by_label(UNLOCK);
+    assert!(unlock.is_none(), "this one is only for custom images");
     window.scroll_and_click("Flash anyway");
     window
         .harness
@@ -324,15 +329,78 @@ fn an_unrecognized_official_firmware_needs_every_confirmation() {
     window.until("flash", |w| w.state() == AppState::Completed);
 }
 
+/// A vbmeta patched by someone, from a firmware with an older bootloader.
+fn older_vbmeta() -> Vec<u8> {
+    let print = "rustodin/simdevxx/simdev:14/UP1A.000000.000/T000XXXU2AWA1:user/release-keys";
+    let mut data = avb::build_for_tests(&[("com.android.build.system.fingerprint", print)]);
+    data[123] = 3;
+    data
+}
+
+#[test]
+fn a_custom_image_can_be_unlocked_with_every_confirmation() {
+    let photos = [
+        (Lang::PtBr, Preference::Dark, "pt"),
+        (Lang::EnUs, Preference::Light, "en"),
+    ];
+    for (language, theme, name) in photos {
+        let scenario = Scenario::UnlockedBootloader;
+        let settings = settings(language, theme);
+        let mut window = with_image(settings, scenario, "vbmeta.img", &older_vbmeta());
+        window.harness.state_mut().dismiss_dialogs();
+        window.settle();
+        let blocker = window.harness.state().snapshot().flash_blocker(true);
+        assert_eq!(blocker, Some(ErrorCode::SecBlocked), "Start stays blocked");
+        let text = language.t("gui.false_positive.button");
+        window.harness.get_by_label(text).scroll_to_me();
+        window.settle();
+        window.screenshot(&format!("false-positive-{name}"));
+        window.click(text);
+        window.screenshot(&format!("false-positive-dialog-{name}"));
+
+        let title = language.t("gui.false_positive.title");
+        let unlock = language.t("gui.false_positive.go_on");
+        let model = language.t("context.device_model");
+        window.click(unlock);
+        window.harness.get_by_label(title);
+        for tick in [
+            "gui.false_positive.tick_image",
+            "gui.false_positive.tick_backup",
+            "gui.unrecognized.tick_risk",
+        ] {
+            window.click(language.t(tick));
+        }
+        window.click(unlock);
+        window.harness.get_by_label(title);
+        window
+            .harness
+            .get_by_role_and_label(Role::TextInput, model)
+            .focus();
+        window.settle();
+        let typed = Event::Text(rustodin_simulator::MODEL.into());
+        window.harness.event(typed);
+        window.settle();
+        window.click(unlock);
+        assert!(window.harness.query_by_label(title).is_none());
+        window.click(language.t("gui.confirm.go_simulated"));
+        window.until("flash", |w| w.state() == AppState::Completed);
+    }
+}
+
 /// A recovery without a signature, analyzed for a simulated device.
 fn with_custom_image(settings: Settings, scenario: Scenario) -> Window {
+    let mut data = vec![0u8; 1024 * 1024];
+    data[..8].copy_from_slice(b"ANDROID!");
+    with_image(settings, scenario, "recovery.img", &data)
+}
+
+/// One image, analyzed for a simulated device.
+fn with_image(settings: Settings, scenario: Scenario, name: &str, data: &[u8]) -> Window {
     let mut window = Window::open(settings, [1180.0, 780.0]);
     window.simulate(scenario);
     window.send(Command::Reset);
     window.until("reset", |w| w.snapshot().firmware.is_empty());
-    let image = window.dir.path().join("recovery.img");
-    let mut data = vec![0u8; 1024 * 1024];
-    data[..8].copy_from_slice(b"ANDROID!");
+    let image = window.dir.path().join(name);
     std::fs::write(&image, data).unwrap();
     window.send(Command::Load(vec![image]));
     window.until("image", |w| {

@@ -216,6 +216,7 @@ misleading_name = "O nome diz {claimed}, mas o conteúdo é {found}."
 title = "Revisão do bootloader"
 pass = "Aparelho: {device}. Firmware: {firmware}."
 fail = "O aparelho tem a revisão {device} e o firmware tem a {firmware}. O aparelho recusa esse downgrade."
+fail_image = "O aparelho tem a revisão {device}, e esta imagem foi feita em cima de um firmware de revisão {firmware}. Pode ser um falso positivo, porque uma imagem custom não é o bootloader em si."
 newer = "O firmware aumenta a revisão de {device} para {firmware}. Depois disso, firmwares mais antigos não podem mais ser instalados."
 unknown = "A revisão instalada ou a do firmware é desconhecida."
 image = "Imagens de recovery e vbmeta não informam a revisão do bootloader."
@@ -268,9 +269,9 @@ not_selected = "Nenhum pacote que apaga dados foi selecionado. Mesmo assim, faç
 [check.signature]
 title = "Assinatura"
 bootloader_decides = "O Rustodin não confere a assinatura da Samsung. O bootloader faz isso durante a gravação."
-locked = "A imagem não tem o bloco de assinatura da Samsung, e o Android informa que o bootloader está bloqueado. Se ele estiver mesmo, o aparelho vai recusar a imagem. Sistemas modificados costumam informar isso em aparelhos desbloqueados, então continue só se você fez o desbloqueio."
-unlocked = "A imagem não tem o bloco de assinatura da Samsung. Ela só funciona com o bootloader desbloqueado e altera de forma permanente o bit de garantia Knox."
-unknown_lock = "A imagem não tem o bloco de assinatura da Samsung, e o estado do bootloader é desconhecido."
+locked = "A imagem não tem o bloco de assinatura da Samsung ou desliga a verificação, e o Android informa que o bootloader está bloqueado. Se ele estiver mesmo, o aparelho vai recusar a imagem. Sistemas modificados costumam informar isso em aparelhos desbloqueados, então continue só se você fez o desbloqueio."
+unlocked = "A imagem não tem o bloco de assinatura da Samsung ou desliga a verificação. Ela só funciona com o bootloader desbloqueado e altera de forma permanente o bit de garantia Knox."
+unknown_lock = "A imagem não tem o bloco de assinatura da Samsung ou desliga a verificação, e o estado do bootloader é desconhecido."
 
 [check.battery]
 title = "Bateria"
@@ -319,6 +320,7 @@ awake_failed = "Não foi possível impedir o computador de suspender. Não o dei
 awake_reason = "Gravando firmware em um aparelho"
 preparing = "Conferindo todas as imagens antes de gravar"
 unrecognized = "O usuário aceitou o risco de gravar um firmware oficial que não foi reconhecido como deste aparelho"
+false_positive = "O usuário disse que o bloqueio era um falso positivo e aceitou o risco de gravar estas imagens custom"
 sending = "Gravando {partition} ({size})"
 confirmed = "{partition} confirmada pelo aparelho"
 pass = "PASS: {operation} concluída em {time}"

@@ -9,7 +9,7 @@ use rustodin_core::{ConnectionMode, DeviceFact, FirmwareFact, Sanitizer, format}
 use rustodin_diagnostics::{DeviceCondition, Diagnosis, ErrorCode, Severity};
 use rustodin_firmware::Fit;
 use rustodin_storage::Operation;
-use rustodin_validator::Verdict;
+use rustodin_validator::{Exception, Verdict};
 
 use crate::gui::{Rustodin, result_word};
 use crate::tasks::AdbTask;
@@ -28,11 +28,12 @@ pub(crate) enum Dialog {
     Confirm {
         understood: bool,
         typed: String,
-        /// The user accepted a firmware that was not recognized.
+        /// The user goes on in spite of the analysis.
         accept: bool,
     },
-    /// An official firmware that could not be matched to the device.
-    Unrecognized {
+    /// The analysis refused the files, and the user may take the risk.
+    TakeRisk {
+        exception: Exception,
         /// One for each box that must be ticked.
         ticks: [bool; 3],
         typed: String,
@@ -73,6 +74,65 @@ pub(crate) enum Afterwards {
     Accept,
 }
 
+/// What is said to who goes on in spite of the analysis.
+struct RiskWords {
+    title: &'static str,
+    risks: [&'static str; 4],
+    ticks: [&'static str; 3],
+    /// Name of the field for the model.
+    model: &'static str,
+    type_model: &'static str,
+    go_on: &'static str,
+    reminder: &'static str,
+}
+
+impl RiskWords {
+    const fn of(exception: Exception, says_locked: bool) -> Self {
+        match exception {
+            Exception::UnrecognizedFirmware => Self {
+                title: "gui.unrecognized.title",
+                risks: [
+                    "gui.unrecognized.brick",
+                    "gui.unrecognized.signature",
+                    "gui.unrecognized.network",
+                    "gui.unrecognized.help",
+                ],
+                ticks: [
+                    "gui.unrecognized.tick_model",
+                    "gui.unrecognized.tick_backup",
+                    "gui.unrecognized.tick_risk",
+                ],
+                model: "context.firmware_model",
+                type_model: "gui.unrecognized.type_model",
+                go_on: "gui.unrecognized.go_on",
+                reminder: "gui.unrecognized.reminder",
+            },
+            Exception::CustomImage => Self {
+                title: "gui.false_positive.title",
+                risks: [
+                    "gui.false_positive.doubt",
+                    "gui.false_positive.brick",
+                    if says_locked {
+                        "gui.custom_image.locked"
+                    } else {
+                        "gui.custom_image.unlocked"
+                    },
+                    "gui.custom_image.knox",
+                ],
+                ticks: [
+                    "gui.false_positive.tick_image",
+                    "gui.false_positive.tick_backup",
+                    "gui.unrecognized.tick_risk",
+                ],
+                model: "context.device_model",
+                type_model: "gui.false_positive.type_model",
+                go_on: "gui.false_positive.go_on",
+                reminder: "gui.false_positive.reminder",
+            },
+        }
+    }
+}
+
 /// What a dialog wants to happen after it is drawn.
 #[derive(Debug, PartialEq, Eq)]
 enum Answer {
@@ -108,7 +168,11 @@ impl Rustodin {
                     typed,
                     accept,
                 } => self.confirm_dialog(ui, understood, typed, *accept),
-                Dialog::Unrecognized { ticks, typed } => self.unrecognized_dialog(ui, ticks, typed),
+                Dialog::TakeRisk {
+                    exception,
+                    ticks,
+                    typed,
+                } => self.risk_dialog(ui, *exception, ticks, typed),
                 Dialog::Doubtful(doubtful) => self.doubtful_dialog(ui, doubtful),
                 Dialog::Install { checked } => self.install_dialog(ui, checked),
                 Dialog::CustomImage { hide } => self.custom_image_dialog(ui, hide),
@@ -307,13 +371,10 @@ impl Rustodin {
             if let Some(report) = &snapshot.report {
                 verdict_banner(ui, lang, report);
             }
-            if accept {
-                toned(
-                    ui,
-                    Tone::Red,
-                    icon::STOP_SIGN,
-                    lang.t("gui.unrecognized.reminder"),
-                );
+            if let Some(exception) = self.exception().filter(|_| accept) {
+                let locked = snapshot.says_locked();
+                let reminder = RiskWords::of(exception, locked).reminder;
+                toned(ui, Tone::Red, icon::STOP_SIGN, lang.t(reminder));
             }
             if !snapshot.rehearsed && self.settings.simulator {
                 toned(
@@ -384,7 +445,7 @@ impl Rustodin {
                 self.send(Command::Flash(FlashOptions {
                     auto_reboot: self.settings.auto_reboot,
                     confirmed: !simulated,
-                    accept_unrecognized: accept,
+                    accept_risk: accept,
                 }));
             }
             if go || cancel {
@@ -395,72 +456,77 @@ impl Rustodin {
         })
     }
 
-    /// The user wants an official firmware that was not recognized as being for
-    /// this device. The device itself still decides whether to accept it.
-    fn unrecognized_dialog(
+    /// The user wants to go on in spite of the analysis. The device itself still
+    /// decides whether to accept the files.
+    fn risk_dialog(
         &mut self,
         ui: &mut Ui,
+        exception: Exception,
         ticks: &mut [bool; 3],
         typed: &mut String,
     ) -> Answer {
         let lang = self.lang;
         let snapshot = std::sync::Arc::clone(&self.snapshot);
-        Self::title(
-            ui,
-            Tone::Red,
-            icon::STOP_SIGN,
-            lang.t("gui.unrecognized.title"),
-        );
+        let words = RiskWords::of(exception, snapshot.says_locked());
+        Self::title(ui, Tone::Red, icon::STOP_SIGN, lang.t(words.title));
         let unknown = lang.t("gui.unavailable");
         let firmware = snapshot
             .firmware_fact(FirmwareFact::Model)
             .map_or(unknown, |model| model.value.as_str());
         let device = snapshot.device.as_ref().and_then(|d| d.model());
+        let device = device.as_ref().map(|model| model.as_str());
+        // A firmware is taken for its own model, and an image for the device.
+        let word = match exception {
+            Exception::UnrecognizedFirmware => firmware,
+            Exception::CustomImage => device.unwrap_or(firmware),
+        };
         let room = (ui.available_height() - 60.0).max(140.0);
         ScrollArea::vertical().max_height(room).show(ui, |ui| {
-            Grid::new("unrecognized")
+            Grid::new("risk")
                 .num_columns(2)
                 .spacing([12.0, 3.0])
                 .show(ui, |ui| {
-                    let device = device.as_ref().map_or(unknown, |m| m.as_str());
+                    let device = device.unwrap_or(unknown);
                     row(ui, lang.t("context.device_model"), bold(device));
-                    row(ui, lang.t("context.firmware_model"), bold(firmware));
+                    if exception == Exception::UnrecognizedFirmware {
+                        row(ui, lang.t("context.firmware_model"), bold(firmware));
+                        return;
+                    }
+                    for (_, package) in snapshot.firmware.packages() {
+                        row(ui, lang.t("context.file"), package.file_name());
+                    }
                 });
             ui.add_space(4.0);
             notice(ui, Tone::Red, icon::WARNING, |ui| {
-                for key in [
-                    "gui.unrecognized.brick",
-                    "gui.unrecognized.signature",
-                    "gui.unrecognized.network",
-                    "gui.unrecognized.help",
-                ] {
+                for key in words.risks {
                     ui.label(format!("• {}", lang.t(key)));
                 }
             });
             ui.add_space(4.0);
-            for (on, key) in ticks.iter_mut().zip([
-                "gui.unrecognized.tick_model",
-                "gui.unrecognized.tick_backup",
-                "gui.unrecognized.tick_risk",
-            ]) {
+            for (on, key) in ticks.iter_mut().zip(words.ticks) {
                 tick(ui, on, lang.t(key));
             }
-            ui.label(lang.tf("gui.unrecognized.type_model", &[("model", firmware)]));
-            ui.add(field(typed).hint_text(firmware).desired_width(180.0))
-                .accessible_name(lang.t("context.firmware_model"));
+            ui.label(lang.tf(words.type_model, &[("model", word)]));
+            ui.add(field(typed).hint_text(word).desired_width(180.0))
+                .accessible_name(lang.t(words.model));
         });
         let ready = self.accept_blocker().is_none()
+            && self.exception() == Some(exception)
             && ticks.iter().all(|on| *on)
-            && typed.trim().eq_ignore_ascii_case(firmware);
+            && typed.trim().eq_ignore_ascii_case(word);
         footer(ui, |ui| {
-            let text = lang.t("gui.unrecognized.go_on");
-            let go = button_if(ui, ready, Look::Solid(Tone::Red), "", text)
+            let go = button_if(ui, ready, Look::Solid(Tone::Red), "", lang.t(words.go_on))
                 .on_disabled_hover_text(lang.t("gui.confirm.missing"))
                 .clicked();
             let cancel = button(ui, Look::Text, "", lang.t("gui.cancel")).clicked();
             if go {
-                // The usual summary still comes, with its own confirmation.
-                self.confirm(true);
+                // The usual summary still comes, with its own confirmation. The
+                // model of the device does not have to be typed twice.
+                let typed = match exception {
+                    Exception::UnrecognizedFirmware => String::new(),
+                    Exception::CustomImage => std::mem::take(typed),
+                };
+                self.confirm(true, typed);
             }
             if go || cancel {
                 Answer::Close
@@ -618,7 +684,7 @@ impl Rustodin {
                     let ctx = ui.ctx().clone();
                     self.change_settings(&ctx, |s| s.hide_image_warning = true);
                 }
-                self.confirm(false);
+                self.confirm(false, String::new());
             }
             if guide {
                 self.open_guide("unlock-requirements");

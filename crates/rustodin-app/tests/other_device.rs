@@ -207,11 +207,11 @@ fn a_phone_connected_later_is_compared_too() {
     let report = app.snapshot().report.unwrap();
     let check = report.get(CheckId::Model).unwrap();
     assert_eq!(check.code, Some(ErrorCode::FwOtherDevice));
-    assert!(!report.unrecognized, "no button lifts this block");
+    assert_eq!(report.exception, None, "no button lifts this block");
     let accept = FlashOptions {
         auto_reboot: true,
         confirmed: true,
-        accept_unrecognized: true,
+        accept_risk: true,
     };
     assert!(app.flash(accept).is_none());
     app.observe(&Found::default());

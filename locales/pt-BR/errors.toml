@@ -166,8 +166,8 @@ fixes = ["Conecte o aparelho com o Android ligado e a depuração USB ativa para
 ["FW-BOOT-002"]
 name = "Bootloader mais antigo que o instalado"
 what = "O firmware tem uma revisão de bootloader menor que a do aparelho. O aparelho recusa esse tipo de downgrade, e a tentativa pode deixá-lo sem iniciar."
-causes = ["O firmware é mais antigo que o instalado"]
-fixes = ["Use um firmware com revisão igual ou maior", "Confira o quinto caractere a partir do fim da versão"]
+causes = ["O firmware é mais antigo que o instalado", "Um recovery custom ou vbmeta foi feito em cima de um firmware mais antigo, o que pode ser um falso positivo"]
+fixes = ["Use um firmware com revisão igual ou maior", "Confira o quinto caractere a partir do fim da versão", "Para um recovery custom ou vbmeta, leia os avisos do botão abaixo de INCOMPATÍVEL"]
 
 ["FW-CSC-001"]
 name = "Região diferente"

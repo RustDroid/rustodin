@@ -10,7 +10,7 @@ use rustodin_flash::{FlashPlan, Progress, RateMeter, prepare, run};
 use rustodin_logging::{Level, Module, RecordBuilder};
 use rustodin_protocol::{After, HardwareConsent, WriteAuthorization};
 use rustodin_storage::{HistoryEntry, Operation, OperationResult};
-use rustodin_validator::{Check, CheckId, Outcome, Verdict};
+use rustodin_validator::{Check, CheckId, Exception, Outcome, Verdict};
 
 use crate::{
     App, Event, FlashOptions, OperationReport, ProgressUpdate, StepOutcome, StepReport, awake,
@@ -231,8 +231,8 @@ impl App {
     /// showed before.
     pub fn flash(&mut self, options: FlashOptions) -> Option<OperationReport> {
         let blocker = self.flash_blocker().filter(|code| {
-            // Whether this one can be accepted is decided by the new analysis.
-            !(options.accept_unrecognized && *code == ErrorCode::SecBlocked)
+            // The new analysis decides whether this one can be accepted.
+            !(options.accept_risk && *code == ErrorCode::SecBlocked)
         });
         if let Some(code) = blocker {
             let original = "the flash was not started";
@@ -243,7 +243,7 @@ impl App {
             });
             return None;
         }
-        self.accepting = options.accept_unrecognized;
+        self.accepting = options.accept_risk;
         let report = self.checked_flash(options);
         // What was accepted for one flash says nothing about the next one.
         self.accepting = false;
@@ -369,10 +369,13 @@ impl App {
             .as_ref()
             .map_or(Verdict::NotVerified, |r| r.verdict);
         let accepted = self.accepted();
-        if accepted {
+        if let Some(exception) = self.exception().filter(|_| accepted) {
+            let key = match exception {
+                Exception::UnrecognizedFirmware => "log.unrecognized",
+                Exception::CustomImage => "log.false_positive",
+            };
             self.log.write(
-                RecordBuilder::new(Level::Warning, Module::Flash, "log.unrecognized")
-                    .stage(Stage::Preparation),
+                RecordBuilder::new(Level::Warning, Module::Flash, key).stage(Stage::Preparation),
             );
         }
         let possible = verdict != Verdict::Incompatible || accepted;

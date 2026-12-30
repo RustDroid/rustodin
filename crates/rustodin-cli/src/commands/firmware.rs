@@ -237,7 +237,7 @@ pub(super) fn flash(
         auto_reboot,
         confirmed,
         // Only the window can explain what this means before asking.
-        accept_unrecognized: false,
+        accept_risk: false,
     }) else {
         let verdict = app.snapshot().report.as_ref().map(|r| r.verdict);
         return if verdict == Some(Verdict::Incompatible) {

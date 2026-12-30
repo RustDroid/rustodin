@@ -9,7 +9,7 @@ use rustodin_pit::Pit;
 use serde::Serialize;
 
 use crate::mapping::map_images;
-use crate::{Check, Outcome, Report};
+use crate::{Check, Exception, Outcome, Report};
 
 macro_rules! check_ids {
     ($($variant:ident => $key:literal),+ $(,)?) => {
@@ -103,7 +103,13 @@ pub fn evaluate(context: &Context<'_>) -> Report {
         .filter_map(|check| check(context))
         .collect(),
     )
-    .with_origin(context.firmware.looks_official())
+    .excepting(if context.firmware.looks_official() {
+        Some(Exception::UnrecognizedFirmware)
+    } else if context.firmware.has_only_custom_images() {
+        Some(Exception::CustomImage)
+    } else {
+        None
+    })
 }
 
 struct Answer {
@@ -362,7 +368,14 @@ fn bootloader(context: &Context<'_>) -> Option<Check> {
     };
     let result = match firmware.cmp(&device) {
         std::cmp::Ordering::Less => {
-            answer(CheckId::Bootloader, Outcome::Fail, "fail").code(ErrorCode::FwBootOlder)
+            // Such an image keeps the version of the firmware it was built
+            // from, which says little about whether the device accepts it.
+            let variant = if context.firmware.has_only_custom_images() {
+                "fail_image"
+            } else {
+                "fail"
+            };
+            answer(CheckId::Bootloader, Outcome::Fail, variant).code(ErrorCode::FwBootOlder)
         }
         // The revision fuse only counts up, so this step cannot be undone.
         std::cmp::Ordering::Greater if writes_bootloader => {

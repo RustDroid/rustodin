@@ -166,8 +166,8 @@ fixes = ["Connect the device with Android running and USB debugging on to identi
 ["FW-BOOT-002"]
 name = "Bootloader older than the installed one"
 what = "The firmware has a lower bootloader revision than the device. The device refuses this kind of downgrade, and trying it can leave it unable to start."
-causes = ["The firmware is older than the installed one"]
-fixes = ["Use firmware with an equal or higher revision", "Check the fifth character from the end of the version"]
+causes = ["The firmware is older than the installed one", "A custom recovery or vbmeta was built from an older firmware, which may be a false positive"]
+fixes = ["Use firmware with an equal or higher revision", "Check the fifth character from the end of the version", "For a custom recovery or vbmeta, read the warnings behind the button below INCOMPATIBLE"]
 
 ["FW-CSC-001"]
 name = "Different region"

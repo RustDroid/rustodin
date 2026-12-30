@@ -10,7 +10,7 @@ use rustodin_app::{SlotView, Snapshot, StepOutcome};
 use rustodin_core::{DeviceFact, DeviceProfile, FirmwareFact, FirmwareKind, Slot, format};
 use rustodin_diagnostics::ErrorCode;
 use rustodin_firmware::Integrity;
-use rustodin_validator::{Check, CheckId, Outcome, Report, Verdict};
+use rustodin_validator::{Check, CheckId, Exception, Outcome, Report, Verdict};
 
 use super::sideload::fit_look;
 use crate::files::Purpose;
@@ -404,6 +404,10 @@ impl Rustodin {
             };
             verdict_banner(ui, lang, report);
             ui.add_space(3.0);
+            if report.exception == Some(Exception::CustomImage) {
+                self.accept_button(ui, "gui.false_positive.button");
+                ui.add_space(3.0);
+            }
             for check in report.reasons() {
                 self.check_line(ui, check);
             }
@@ -433,27 +437,34 @@ impl Rustodin {
     /// other reason to refuse a flash is final.
     fn unrecognized(&mut self, ui: &mut Ui, report: &Report) {
         let lang = self.lang;
-        if !report.unrecognized {
-            let refused = |c: &Check| c.id == CheckId::Model && c.outcome == Outcome::Fail;
-            if report.checks.iter().any(refused) {
-                ui.weak(lang.t("gui.unrecognized.not_offered"));
-            }
+        if report.exception == Some(Exception::UnrecognizedFirmware) {
+            notice(ui, Tone::Red, icon::STOP_SIGN, |ui| {
+                ui.label(lang.t("gui.unrecognized.offer"));
+                ui.visuals_mut().override_text_color = None;
+                self.accept_button(ui, "gui.unrecognized.button");
+            });
             return;
         }
+        let refused = |c: &Check| c.id == CheckId::Model && c.outcome == Outcome::Fail;
+        if report.checks.iter().any(refused) {
+            ui.weak(lang.t("gui.unrecognized.not_offered"));
+        }
+    }
+
+    /// Opens the warnings about going on in spite of the analysis.
+    fn accept_button(&mut self, ui: &mut Ui, text: &str) {
+        let lang = self.lang;
+        // The permission to write is asked for on the way.
         let blocker = self
             .accept_blocker()
             .filter(|code| *code != ErrorCode::SecNotAuthorized);
-        let clicked = notice(ui, Tone::Red, icon::STOP_SIGN, |ui| {
-            ui.label(lang.t("gui.unrecognized.offer"));
-            ui.visuals_mut().override_text_color = None;
-            let why = blocker
-                .map(|code| format!("{code}: {}", code.text(lang).name))
-                .unwrap_or_default();
-            let text = lang.t("gui.unrecognized.button");
-            button_if(ui, blocker.is_none(), Look::Solid(Tone::Red), "", text)
-                .on_disabled_hover_text(why)
-                .clicked()
-        });
+        let why = blocker
+            .map(|code| format!("{code}: {}", code.text(lang).name))
+            .unwrap_or_default();
+        let look = Look::Solid(Tone::Red);
+        let clicked = button_if(ui, blocker.is_none(), look, "", lang.t(text))
+            .on_disabled_hover_text(why)
+            .clicked();
         if clicked {
             self.ask_to_accept();
         }

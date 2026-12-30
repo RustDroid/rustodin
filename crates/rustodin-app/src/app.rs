@@ -19,7 +19,7 @@ use rustodin_protocol::{Direction, DownloadInfo, Link, Session, TraceEvent, Trac
 use rustodin_simulator::{Scenario, SimulatedDevice};
 use rustodin_storage::{DeviceLock, Library, Paths, Settings, Storage};
 use rustodin_usb::Stability;
-use rustodin_validator::{Context, DeviceIdentity, Report, Verdict, evaluate};
+use rustodin_validator::{Context, DeviceIdentity, Exception, Report, Verdict, evaluate};
 
 use crate::device::Presence;
 use crate::{Doubtful, Event, Found, Snapshot};
@@ -58,7 +58,7 @@ pub struct App {
     remembered: Option<DeviceProfile>,
     pub(crate) expecting_restart: bool,
     other_brand: Option<String>,
-    /// The running flash was started in spite of an unrecognized firmware.
+    /// The running flash was started in spite of what the analysis says.
     pub(crate) accepting: bool,
     pub(crate) doubtful: Option<Arc<Doubtful>>,
     pub(crate) sideload: Option<Arc<OtaPackage>>,
@@ -244,10 +244,14 @@ impl App {
         }
     }
 
+    pub(crate) fn exception(&self) -> Option<Exception> {
+        self.report.as_ref()?.exception
+    }
+
     /// Whether the user took the responsibility for what the report says, and
     /// the report allows that.
     pub(crate) fn accepted(&self) -> bool {
-        self.accepting && self.report.as_ref().is_some_and(|r| r.unrecognized)
+        self.accepting && self.exception().is_some()
     }
 
     pub(crate) fn emit(&mut self, event: Event) {

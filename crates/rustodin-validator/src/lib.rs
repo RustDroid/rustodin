@@ -12,4 +12,4 @@ mod report;
 
 pub use checks::{CheckId, Context, DeviceIdentity, evaluate};
 pub use mapping::{Mapping, Planned, map_images};
-pub use report::{Check, Outcome, Report, Verdict};
+pub use report::{Check, Exception, Outcome, Report, Verdict};

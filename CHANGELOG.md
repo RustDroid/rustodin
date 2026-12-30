@@ -4,6 +4,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- A custom recovery or vbmeta blocked as incompatible may be a false positive, because it keeps the version of the firmware it was built from. A button right below INCOMPATIBLE now unlocks the flash, after warnings, three confirmations and the model of the device. Official firmware never gets it, and neither does a damaged file, a file that names another device or an image that does not fit its partition.
+- The window flashed the complete official firmware on a physical `SM-G781B`, on Windows. The device confirmed all 42 partitions. It is the second device in [the list](COMPATIBILITY.md#tested-devices).
+
+### Changed
+
+- For a custom image, the check of the bootloader revision explains where the number comes from, and no longer says that the device refuses it.
+
+### Fixed
+
+- A vbmeta patched to turn the verification off counted as Samsung's original when it still had the signer block.
+
 ## [0.1.0-alpha.7] - 2026-12-30
 
 Test version, published for Windows, Linux and macOS, on x86-64 and ARM64. A flash worked on one physical device, an `SM-A015M`, with the command line on Linux and an earlier build. On Windows, the window of 0.1.0-alpha.6 identified a physical `SM-G781B` and a physical `SM-G975F` and analyzed their official firmware, and wrote nothing. No other device was tried.

@@ -213,6 +213,13 @@ impl FirmwareSet {
         self.is_single_partition() && self.has_custom_image()
     }
 
+    /// Nothing here is from Samsung: every file is a custom recovery or a
+    /// vbmeta that was made or modified by someone else.
+    #[must_use]
+    pub fn has_only_custom_images(&self) -> bool {
+        self.is_single_partition() && self.slots.values().all(|p| p.signed != Some(true))
+    }
+
     /// Whether everything here looks like an official release: intact packages
     /// with a Samsung version, and signer blocks in the images that start the
     /// device. It proves nothing about the signatures, which only the

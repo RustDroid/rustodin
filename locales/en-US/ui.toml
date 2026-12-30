@@ -216,6 +216,7 @@ misleading_name = "The name says {claimed}, but the contents are {found}."
 title = "Bootloader revision"
 pass = "Device: {device}. Firmware: {firmware}."
 fail = "The device has revision {device} and the firmware has {firmware}. The device refuses this downgrade."
+fail_image = "The device has revision {device}, and this image was built from firmware with revision {firmware}. That may be a false positive, because a custom image is not the bootloader itself."
 newer = "The firmware raises the revision from {device} to {firmware}. After that, older firmware can no longer be installed."
 unknown = "The installed revision or the one in the firmware is unknown."
 image = "Recovery and vbmeta images do not carry a bootloader revision."
@@ -268,9 +269,9 @@ not_selected = "No package that erases data was selected. A backup is still reco
 [check.signature]
 title = "Signature"
 bootloader_decides = "Rustodin does not check Samsung's signature. The bootloader does that during the flash."
-locked = "The image has no Samsung signature block, and Android says that the bootloader is locked. If it really is, the device will refuse the image. Modified systems often say this on an unlocked device, so go on only if you unlocked it."
-unlocked = "The image has no Samsung signature block. It only works with the bootloader unlocked, and changes the Knox warranty bit permanently."
-unknown_lock = "The image has no Samsung signature block, and the state of the bootloader is unknown."
+locked = "The image has no Samsung signature block or turns the verification off, and Android says that the bootloader is locked. If it really is, the device will refuse the image. Modified systems often say this on an unlocked device, so go on only if you unlocked it."
+unlocked = "The image has no Samsung signature block or turns the verification off. It only works with the bootloader unlocked, and changes the Knox warranty bit permanently."
+unknown_lock = "The image has no Samsung signature block or turns the verification off, and the state of the bootloader is unknown."
 
 [check.battery]
 title = "Battery"
@@ -319,6 +320,7 @@ awake_failed = "Could not keep the computer awake. Do not leave it idle and do n
 awake_reason = "Writing firmware to a device"
 preparing = "Checking every image before writing"
 unrecognized = "The user accepted the risk of flashing an official firmware that was not recognized as being for this device"
+false_positive = "The user said that the block was a false positive and accepted the risk of flashing these custom images"
 sending = "Writing {partition} ({size})"
 confirmed = "{partition} confirmed by the device"
 pass = "PASS: {operation} finished in {time}"

@@ -63,7 +63,7 @@ pub(crate) enum Command {
     Flash {
         #[command(flatten)]
         firmware: Firmware,
-        /// Allow writing to a physical device. It worked on a single model so far.
+        /// Allow writing to a physical device. It worked on two models so far.
         #[arg(long, requires = "confirm", conflicts_with = "simulate")]
         experimental_hardware: bool,
         /// Model of the device, typed as the confirmation that you want to write.

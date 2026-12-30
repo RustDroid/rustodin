@@ -11,7 +11,7 @@ What Rustodin knows about Samsung's Download Mode, and how sure it is. Samsung p
 | 🔴 | Known to exist, not understood well enough to use |
 
 > [!IMPORTANT]
-> The implementation passes its tests against the simulator in this repository, which was written from the same notes. That shows the two sides are consistent. It does not show that real devices agree. The only one that has done it so far is an `SM-A015M`, with [a recovery, a vbmeta image and official firmware](COMPATIBILITY.md#tested-devices).
+> The implementation passes its tests against the simulator in this repository, which was written from the same notes. That shows the two sides are consistent. It does not show that real devices agree. Two have done it so far, an `SM-A015M` and an `SM-G781B`, with [their official firmware](COMPATIBILITY.md#tested-devices). The first one also took a recovery and a vbmeta image.
 
 **Sources**
 

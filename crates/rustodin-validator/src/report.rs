@@ -93,14 +93,23 @@ impl Check {
     }
 }
 
+/// A refusal that may be wrong, and that the user may take the responsibility
+/// for. Every other one is final.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Exception {
+    /// An official firmware that could not be matched to the device.
+    UnrecognizedFirmware,
+    /// A custom recovery or vbmeta refused for what it says about the firmware
+    /// it was built from, which is not what the image itself is.
+    CustomImage,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Report {
     pub verdict: Verdict,
     pub checks: Vec<Check>,
-    /// The flash is refused only because this official firmware could not be
-    /// matched to the device. The user may take the responsibility for that,
-    /// and for nothing else.
-    pub unrecognized: bool,
+    pub exception: Option<Exception>,
 }
 
 impl Report {
@@ -119,25 +128,30 @@ impl Report {
         Self {
             verdict,
             checks,
-            unrecognized: false,
+            exception: None,
         }
     }
 
-    /// `official` tells whether the firmware looks like a Samsung release.
+    /// `kind` is what the selection may be excepted as, for what it contains.
     #[must_use]
-    pub(crate) fn with_origin(mut self, official: bool) -> Self {
+    pub(crate) fn excepting(mut self, kind: Option<Exception>) -> Self {
         let blocks =
             |c: &Check| c.outcome == Outcome::Fail || (c.outcome == Outcome::Unknown && c.critical);
-        // A damaged file, an older bootloader, an image without a partition or
-        // a firmware that names another device is never a matter of opinion.
-        let forgivable = |c: &Check| {
-            (c.id == CheckId::Model && c.code != Some(ErrorCode::FwOtherDevice))
-                || (c.id == CheckId::Bootloader && c.outcome == Outcome::Unknown)
+        // A damaged file, an image without a partition or a file that names
+        // another device is never a matter of opinion. Neither is an older
+        // bootloader, when the firmware brings one.
+        let forgivable = |kind: Exception, c: &Check| match kind {
+            Exception::UnrecognizedFirmware => {
+                (c.id == CheckId::Model && c.code != Some(ErrorCode::FwOtherDevice))
+                    || (c.id == CheckId::Bootloader && c.outcome == Outcome::Unknown)
+            }
+            Exception::CustomImage => matches!(c.id, CheckId::Bootloader | CheckId::Packages),
         };
-        self.unrecognized = official
-            && !self.checks.is_empty()
-            && !self.verdict.allows_flash()
-            && self.checks.iter().filter(|c| blocks(c)).all(forgivable);
+        let refused = !self.checks.is_empty() && !self.verdict.allows_flash();
+        self.exception = kind.filter(|kind| {
+            let mut blocking = self.checks.iter().filter(|c| blocks(c));
+            refused && blocking.all(|c| forgivable(*kind, c))
+        });
         self
     }
 
@@ -197,6 +211,31 @@ mod tests {
             let report = Report::new(checks.iter().map(|(o, c)| check(*o, *c)).collect());
             assert_eq!(report.verdict, expected, "{checks:?}");
         }
+    }
+
+    #[test]
+    fn only_some_refusals_can_be_accepted() {
+        let refused = |id, code, kind| {
+            let failed = Check {
+                id,
+                code,
+                ..check(Outcome::Fail, true)
+            };
+            let checks = vec![check(Outcome::Pass, true), failed];
+            Report::new(checks).excepting(Some(kind)).exception
+        };
+        let (firmware, image) = (Exception::UnrecognizedFirmware, Exception::CustomImage);
+        let other = Some(ErrorCode::FwOtherDevice);
+        assert_eq!(refused(CheckId::Model, None, firmware), Some(firmware));
+        assert_eq!(refused(CheckId::Model, other, firmware), None);
+        assert_eq!(refused(CheckId::Bootloader, None, firmware), None);
+        assert_eq!(refused(CheckId::Bootloader, None, image), Some(image));
+        assert_eq!(refused(CheckId::Packages, None, image), Some(image));
+        assert_eq!(refused(CheckId::Model, other, image), None);
+        assert_eq!(refused(CheckId::Integrity, None, image), None);
+        assert_eq!(refused(CheckId::Partitions, None, image), None);
+        let fine = Report::new(vec![check(Outcome::Attention, true)]);
+        assert_eq!(fine.excepting(Some(image)).exception, None);
     }
 
     #[test]

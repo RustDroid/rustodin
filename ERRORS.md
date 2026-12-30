@@ -467,11 +467,13 @@ Severity: warning. Trying again: after fixing the cause. Guide: [Bootloader inco
 Possible causes:
 
 - The firmware is older than the installed one
+- A custom recovery or vbmeta was built from an older firmware, which may be a false positive
 
 What to do:
 
 1. Use firmware with an equal or higher revision
 2. Check the fifth character from the end of the version
+3. For a custom recovery or vbmeta, read the warnings behind the button below INCOMPATIBLE
 
 Severity: critical. Trying again: not with this file. Guide: [Bootloader incompatible and downgrades](guides/en-US/bootloader-incompatible.md).
 

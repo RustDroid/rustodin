@@ -42,6 +42,18 @@ pub fn promised_len(vbmeta: &[u8]) -> Option<u64> {
         .checked_add(be64(vbmeta, 20)?)
 }
 
+/// Whether the flags of a vbmeta image tell the bootloader to skip the checks
+/// of the system, as patched images do. The rest of such an image is often just
+/// as Samsung made it, signer block included.
+#[must_use]
+pub fn turns_verification_off(vbmeta: &[u8]) -> bool {
+    const FLAGS: std::ops::Range<usize> = 120..124;
+    vbmeta.starts_with(b"AVB0")
+        && vbmeta
+            .get(FLAGS)
+            .is_some_and(|flags| flags.iter().any(|byte| *byte != 0))
+}
+
 /// Collects the property descriptors of a vbmeta block.
 #[must_use]
 pub fn properties(vbmeta: &[u8]) -> Option<BTreeMap<String, String>> {
@@ -180,6 +192,16 @@ mod tests {
             "2023-11-01"
         );
         assert_eq!(found.len(), 2);
+    }
+
+    #[test]
+    fn a_patched_image_is_told_by_its_flags() {
+        let mut block = build_for_tests(&[("k", "v")]);
+        assert!(!turns_verification_off(&block));
+        block[123] = 3;
+        assert!(turns_verification_off(&block));
+        assert!(!turns_verification_off(&block[..123]), "cut");
+        assert!(!turns_verification_off(&[1; 256]), "not a vbmeta");
     }
 
     #[test]

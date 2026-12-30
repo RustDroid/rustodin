@@ -38,7 +38,7 @@ Uma ferramenta de firmware multiplataforma para aparelhos Samsung Galaxy, feita 
 </div>
 
 > [!CAUTION]
-> **Versão de desenvolvimento.** O motor de gravação passa nos testes com o simulador interno e foi usado em **[um único aparelho físico](COMPATIBILITY.md#tested-devices)** até agora, pela linha de comando no Linux. A gravação em aparelhos físicos vem desligada e é marcada como experimental.
+> **Versão de desenvolvimento.** O motor de gravação passa nos testes com o simulador interno e foi usado em **[só dois aparelhos físicos](COMPATIBILITY.md#tested-devices)** até agora, pela linha de comando no Linux e pela janela no Windows. A gravação em aparelhos físicos vem desligada e é marcada como experimental.
 
 <details>
 <summary><b>Índice</b></summary>
@@ -223,10 +223,15 @@ Toda análise termina em um de quatro estados:
 |---|---|---|
 | 🟢 **Compatível** | Nenhuma incompatibilidade conhecida foi encontrada. | Liberado |
 | 🟡 **Atenção** | Algo precisa da sua decisão, como uma provável perda de dados. | Liberado depois da sua confirmação |
-| 🔴 **Incompatível** | Uma incompatibilidade foi confirmada. | Bloqueado, com a exceção abaixo |
+| 🔴 **Incompatível** | Uma incompatibilidade foi confirmada. | Bloqueado, com as exceções abaixo |
 | ⚪ **Não verificado** | Falta uma informação essencial. | Bloqueado em aparelhos físicos |
 
-**A única exceção.** Um firmware com as marcas de um oficial, íntegro e com o MD5 conferido, que só não foi reconhecido como deste aparelho, pode ser liberado depois de vários avisos de risco. Arquivo danificado e bootloader mais antigo continuam bloqueados.
+**As duas exceções.** As duas pedem três confirmações e o modelo, depois dos avisos de risco:
+
+- Um firmware com as marcas de um oficial, íntegro e com o MD5 conferido, que só não foi reconhecido como deste aparelho.
+- Um recovery custom ou vbmeta bloqueado pela versão do firmware em que foi feito, o que pode ser um falso positivo. O botão fica logo abaixo de **INCOMPATÍVEL**.
+
+Arquivo danificado, imagem que não cabe na partição e firmware oficial com bootloader mais antigo continuam bloqueados.
 
 **Arquivo de outro aparelho.** Se o arquivo diz por dentro que é para outro codinome, ele nem é carregado. Se só o nome do arquivo diz, o Rustodin pergunta. Nem todo arquivo traz essa informação.
 
@@ -376,16 +381,17 @@ rustodin-cli explain FW-BOOT-002
 
 ## 📱 Aparelhos suportados
 
-**Só um aparelho foi gravado até agora.** Para incluir o seu, preencha o [relatório de compatibilidade](https://github.com/RustDroid/rustodin/issues/new?template=device_compatibility.yml). Os passos que só leem já bastam.
+**Só dois aparelhos foram gravados até agora.** Para incluir o seu, preencha o [relatório de compatibilidade](https://github.com/RustDroid/rustodin/issues/new?template=device_compatibility.yml). Os passos que só leem já bastam.
 
 | Modelo | Bootloader | Sistema | Nível | O que foi testado |
 |---|---|---|---|---|
 | Galaxy A01, `SM-A015M` | `A015MUBS5CWI3` | Linux | Confirmado | Recovery, vbmeta e o firmware oficial completo. O aparelho iniciou depois. [Log](docs/compatibility/sm-a015m-a015mubs5cwi3.txt) |
+| Galaxy S20 FE 5G, `SM-G781B` | `G781BXXSFHXL1` | Windows | Parcial | O firmware oficial completo, pela janela. O aparelho confirmou as 42 partições. Não foi informado se ele iniciou depois |
 
 | Nível | Significado |
 |---|---|
 | Confirmado | Firmware completo gravado em aparelho real, com log publicado |
-| Parcial | A gravação terminou e o aparelho iniciou, mas só algumas imagens foram testadas ou o log não é público |
+| Parcial | A gravação terminou, mas só algumas imagens foram testadas, não foi informado se o aparelho iniciou, ou o log não é público |
 | Somente leitura | Detecção, identificação e leitura do PIT confirmadas, sem tentativa de gravação |
 | Simulado | Funciona apenas com o simulador. **É onde todos os outros aparelhos estão hoje.** |
 | Bloqueado | O aparelho ou a política dele recusa operações no Download Mode |

@@ -13,7 +13,7 @@ use rustodin_diagnostics::{Diagnosis, ErrorCode, Severity, Stage};
 use rustodin_firmware::Integrity;
 use rustodin_logging::{Level, Module, RecordBuilder};
 use rustodin_storage::{Accent, HistoryEntry, Operation, Settings};
-use rustodin_validator::Verdict;
+use rustodin_validator::{Exception, Verdict};
 
 use crate::desktop::{EntryState, MenuEntry};
 use crate::dialogs::{Afterwards, Dialog};
@@ -547,14 +547,14 @@ impl Rustodin {
         }
     }
 
-    /// Why an official firmware that was not recognized cannot be accepted.
+    /// What the user may go on with, in spite of the analysis.
+    pub(crate) fn exception(&self) -> Option<Exception> {
+        self.snapshot.report.as_ref()?.exception
+    }
+
+    /// Why the user cannot go on in spite of the analysis.
     pub(crate) fn accept_blocker(&self) -> Option<ErrorCode> {
-        let unrecognized = self
-            .snapshot
-            .report
-            .as_ref()
-            .is_some_and(|r| r.unrecognized);
-        if !unrecognized {
+        if self.exception().is_none() {
             return Some(ErrorCode::SecBlocked);
         }
         self.snapshot
@@ -603,14 +603,18 @@ impl Rustodin {
         if self.snapshot.firmware.has_custom_image() && warn {
             self.dialogs.push(Dialog::CustomImage { hide: false });
         } else {
-            self.confirm(false);
+            self.confirm(false, String::new());
         }
     }
 
-    /// Opens the questions about an official firmware that was not recognized.
+    /// Opens the questions about going on in spite of the analysis.
     pub(crate) fn ask_to_accept(&mut self) {
+        let Some(exception) = self.exception() else {
+            return;
+        };
         match self.accept_blocker() {
-            None => self.dialogs.push(Dialog::Unrecognized {
+            None => self.dialogs.push(Dialog::TakeRisk {
+                exception,
                 ticks: [false; 3],
                 typed: String::new(),
             }),
@@ -622,11 +626,12 @@ impl Rustodin {
         }
     }
 
-    /// `accept` goes on with an official firmware that was not recognized.
-    pub(crate) fn confirm(&mut self, accept: bool) {
+    /// `accept` goes on in spite of the analysis. `typed` is the model, when the
+    /// user has just typed it.
+    pub(crate) fn confirm(&mut self, accept: bool, typed: String) {
         self.dialogs.push(Dialog::Confirm {
             understood: false,
-            typed: String::new(),
+            typed,
             accept,
         });
     }
@@ -653,10 +658,10 @@ impl Rustodin {
         if let Some(report) = &snapshot.report
             && report.verdict == Verdict::Incompatible
         {
-            return Some(if report.unrecognized {
-                "gui.hint.unrecognized"
-            } else {
-                "gui.hint.blocked"
+            return Some(match report.exception {
+                Some(Exception::UnrecognizedFirmware) => "gui.hint.unrecognized",
+                Some(Exception::CustomImage) => "gui.hint.false_positive",
+                None => "gui.hint.blocked",
             });
         }
         let download = snapshot

@@ -2,18 +2,21 @@
 
 ## Tested devices
 
-**One device so far**, flashed with the command line on Linux. The window, Windows and macOS were not tested with a physical device yet.
+**Two devices so far**: one with the command line on Linux, and one with the window on Windows. macOS was not tested with a physical device yet.
 
 | Model | Android | Bootloader | System and driver | Level | What was tested |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | Galaxy A01, `SM-A015M` | 12 | `A015MUBS5CWI3` | Linux | Confirmed | The complete official firmware: BL, AP, CP and the `CSC` that erases the data. The device confirmed all 27 partitions and started afterwards. [Log](docs/compatibility/sm-a015m-a015mubs5cwi3.txt) |
+| Galaxy S20 FE 5G, `SM-G781B` | — | `G781BXXSFHXL1` | Windows | Partial | The complete official firmware, 11.1 GB in 5 minutes and 34 seconds. The device confirmed all 42 partitions. Whether it started afterwards was not reported |
 
 The row of the `SM-A015M` was reported by a member of the project in December 2026. Before the complete firmware, a recovery and a vbmeta image were flashed on it, and their SHA-256 was checked afterwards. The log is in Portuguese and leaves out the records of single packets.
+
+The row of the `SM-G781B` comes from pictures of the window that a tester sent in December 2026. They show the official files, the progress and the final result.
 
 | Level | Meaning |
 | :--- | :--- |
 | Confirmed | A complete firmware was flashed, the device started, and the log is public |
-| Partial | A flash finished and the device started, but only some images were tested or the log is not public |
+| Partial | A flash finished, but only some images were tested, the start afterwards was not reported, or the log is not public |
 | Read-only | Detection, identification and reading of the partition table work. Nothing was written |
 | Simulated | Works only with the simulator |
 | Blocked | The device or its policy refuses Download Mode operations |
@@ -52,7 +55,7 @@ Each check has one of four results: passed, attention, failed or unknown. The ve
 | 🟡 Attention | A check needs the user's judgement | Allowed after confirmation |
 | 🟢 Compatible | Every critical check passed | Allowed after confirmation |
 
-Official firmware that is intact and blocked only because it was not recognized as being for the device can be accepted, after several warnings. [How that is decided](ARCHITECTURE.md#the-one-exception-to-a-blocked-flash).
+Two kinds of block can be lifted by the user, after several warnings: official firmware that is intact and was only not recognized as being for the device, and a custom recovery or vbmeta that was built from an older firmware. [How that is decided](ARCHITECTURE.md#the-two-exceptions-to-a-blocked-flash).
 
 A recovery or vbmeta image on its own names no model, so that check asks for attention and does not block. When Android says that the bootloader is locked, the analysis warns and leaves the decision to you, because modified systems often say so on an unlocked device. If it really is locked, the device refuses the image.
 
@@ -64,7 +67,7 @@ No verdict means "safe". 🟢 says that no known incompatibility was found.
 | Packages | Whether BL, AP, CP and CSC are present and from the same model | |
 | Integrity | MD5 of `.tar.md5` files, structure of the others | Yes |
 | Contents | Whether each file really belongs in its slot, whatever its name says | |
-| Bootloader revision | Installed revision against the one in the firmware. Going back is blocked | Yes |
+| Bootloader revision | Installed revision against the one in the firmware. Going back is blocked. In a custom image it may be a false positive, because the image keeps the version of the firmware it was built from | Yes |
 | Release | Whether BL, AP and CSC are from one release | |
 | Android version | Updates and downgrades | |
 | Security patch | Newer or older than the installed one | |

@@ -7,11 +7,12 @@ use std::sync::{Arc, Mutex};
 use rustodin_app::{App, Event, FlashOptions, Found, StepOutcome};
 use rustodin_core::{AppState, DeviceFact, Lang, Slot};
 use rustodin_diagnostics::{DeviceCondition, Diagnosis, ErrorCode};
+use rustodin_firmware::avb;
 use rustodin_logging::LogHub;
 use rustodin_simulator::{Scenario, SimulatedDevice, UNIT, write_samples};
 use rustodin_storage::{Operation, OperationResult, Paths, Settings, Storage};
 use rustodin_usb::OtherPhone;
-use rustodin_validator::Verdict;
+use rustodin_validator::{Exception, Verdict};
 use tempfile::TempDir;
 
 type Events = Arc<Mutex<Vec<Event>>>;
@@ -19,12 +20,12 @@ type Events = Arc<Mutex<Vec<Event>>>;
 const GO: FlashOptions = FlashOptions {
     auto_reboot: true,
     confirmed: true,
-    accept_unrecognized: false,
+    accept_risk: false,
 };
 
-/// The user read the warnings about a firmware that was not recognized.
+/// The user read the warnings and goes on in spite of the analysis.
 const ACCEPT: FlashOptions = FlashOptions {
-    accept_unrecognized: true,
+    accept_risk: true,
     ..GO
 };
 
@@ -180,7 +181,8 @@ fn incompatible_firmware_is_blocked_before_contact() {
 fn an_official_firmware_for_another_model_needs_an_explicit_yes() {
     let (_dir, mut app, events, device) = loaded(Scenario::IncompatibleFirmware);
     assert_eq!(app.analyze_with_device(), Some(Verdict::Incompatible));
-    assert!(app.snapshot().report.unwrap().unrecognized);
+    let exception = app.snapshot().report.unwrap().exception;
+    assert_eq!(exception, Some(Exception::UnrecognizedFirmware));
     assert!(app.flash(GO).is_none(), "nothing was accepted");
 
     let report = app.flash(ACCEPT).unwrap();
@@ -194,6 +196,34 @@ fn an_official_firmware_for_another_model_needs_an_explicit_yes() {
     drop(events);
     // It was accepted once, not forever.
     assert!(app.flash(GO).is_none());
+}
+
+#[test]
+fn a_false_positive_about_a_custom_image_needs_an_explicit_yes() {
+    let (dir, mut app, _) = app();
+    let device = SimulatedDevice::new(Scenario::UnlockedBootloader);
+    app.enter_simulator(Scenario::UnlockedBootloader, device.clone());
+    // Patched, from a firmware with an older bootloader than the device.
+    let print = "rustodin/simdevxx/simdev:14/UP1A.000000.000/T000XXXU2AWA1:user/release-keys";
+    let mut data = avb::build_for_tests(&[("com.android.build.system.fingerprint", print)]);
+    data[123] = 3;
+    let path = dir.path().join("vbmeta.img");
+    std::fs::write(&path, data).unwrap();
+    app.load(&[path]);
+    assert_eq!(app.analyze_with_device(), Some(Verdict::Incompatible));
+    let exception = app.snapshot().report.unwrap().exception;
+    assert_eq!(exception, Some(Exception::CustomImage));
+    assert!(app.flash(GO).is_none(), "nothing was accepted");
+    assert_eq!(device.image_bytes(), 0);
+
+    let report = app.flash(ACCEPT).unwrap();
+    assert!(report.success, "{:?}", report.problem);
+    let written = device.written();
+    assert_eq!(written.keys().collect::<Vec<_>>(), ["VBMETA"]);
+    assert!(app.storage().history()[0].unrecognized);
+    let logged = app.log().view().records;
+    assert!(logged.iter().any(|r| r.key == "log.false_positive"));
+    assert!(app.flash(GO).is_none(), "it was accepted once, not forever");
 }
 
 #[test]
