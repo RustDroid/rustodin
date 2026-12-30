@@ -4,6 +4,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+
+- When a device already used the session of this visit to Download Mode, the window says so and what to do. The error is `DEV-001`, with the steps, and no longer `USB-003`.
+
+### Fixed
+
+- On Windows and macOS, a device that entered Download Mode again while Rustodin was closed could stay as an unknown model, because the system may give it the same USB address.
+
 ## [0.1.0-alpha.6] - 2026-12-30
 
 Test version, published for Windows, Linux and macOS, on x86-64 and ARM64. A flash worked on one physical device, an `SM-A015M`, with the command line on Linux and an earlier build. On Windows, the window of 0.1.0-alpha.5 read a physical `SM-G781B` and its partition table, and wrote nothing. No other device was tried.

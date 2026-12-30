@@ -41,6 +41,7 @@ unrecognized = "This firmware was not recognized as being for this device. Read 
 download = "Put the device in Download Mode and connect the USB cable. The Restart button can do it for you."
 simulate = "Press Simulate. It checks everything without writing to the device."
 start = "Read the report, make a backup, and press Start when you are sure."
+session_used = "This device already used its session. With Rustodin open, hold Volume Down and the power button until it restarts, and enter Download Mode again."
 
 [gui.action]
 analyze = "Analyze"

@@ -603,6 +603,9 @@ impl Rustodin {
         if self.state().is_busy() {
             return None;
         }
+        if snapshot.session_used {
+            return Some("gui.hint.session_used");
+        }
         if snapshot.firmware.is_empty() {
             return Some("gui.hint.load");
         }
@@ -809,7 +812,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_flash_does_not_begin_with_the_progress_of_the_preparation() {
+    fn the_bottom_bar_follows_what_happens() {
         let ctx = Context::default();
         let dir = tempfile::tempdir().expect("a temporary folder");
         let storage = Storage::new(Paths::at(dir.path().join("data")));
@@ -837,5 +840,16 @@ mod tests {
         assert_eq!(fraction(AppState::Flashing, 100), 0.5);
         assert_eq!(fraction(AppState::Verifying, 100), 1.0);
         assert_eq!(fraction(AppState::Completed, 0), 1.0);
+
+        let mut hint = |session_used| {
+            let snapshot = Snapshot {
+                session_used,
+                ..Snapshot::default()
+            };
+            gui.handle(&ctx, Message::App(Event::Changed(Arc::new(snapshot))));
+            gui.next_step()
+        };
+        assert_eq!(hint(true), Some("gui.hint.session_used"));
+        assert_eq!(hint(false), Some("gui.hint.load"));
     }
 }

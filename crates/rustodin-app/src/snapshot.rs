@@ -20,6 +20,8 @@ pub struct Snapshot {
     pub port: Option<String>,
     pub simulator: Option<Scenario>,
     pub session_open: bool,
+    /// The device has to enter Download Mode again before it answers.
+    pub session_used: bool,
     pub firmware: Arc<FirmwareSet>,
     pub report: Option<Arc<Report>>,
     pub device_pit: Option<Arc<Pit>>,

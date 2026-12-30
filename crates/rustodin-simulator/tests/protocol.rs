@@ -198,10 +198,7 @@ fn one_handshake_per_visit_to_download_mode() {
     let device = SimulatedDevice::new(Scenario::Success);
     open(&device).finish(After::Stay).unwrap();
     let again = Link::new(Box::new(device.connect())).begin();
-    assert_eq!(
-        again.unwrap_err(),
-        ProtocolError::Transport(TransportError::Timeout)
-    );
+    assert_eq!(again.unwrap_err(), ProtocolError::Silent);
 }
 
 #[test]

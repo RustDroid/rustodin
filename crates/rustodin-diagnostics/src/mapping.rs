@@ -63,7 +63,7 @@ impl Coded for ProtocolError {
     fn code(&self) -> ErrorCode {
         match self {
             Self::Transport(error) => error.code(),
-            Self::Handshake(_) => ErrorCode::DevHandshake,
+            Self::Silent | Self::Handshake(_) => ErrorCode::DevHandshake,
             Self::Description(_) | Self::UnexpectedReply { .. } => ErrorCode::DevReply,
             Self::Refused { failure, .. } => match failure.0 {
                 -5 => ErrorCode::FlashAuth,

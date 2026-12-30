@@ -229,6 +229,7 @@ impl App {
                 .or_else(|| self.presence.port()),
             simulator: self.simulator.as_ref().map(|(scenario, _)| *scenario),
             session_open: self.session.is_some(),
+            session_used: self.session.is_none() && self.session_used(),
             firmware: Arc::clone(&self.firmware),
             report: self.report.clone(),
             device_pit: self.device_pit.clone(),
@@ -449,10 +450,14 @@ impl App {
                 if self.carry_over(&mut profile) {
                     self.identity = DeviceIdentity::CarriedOver;
                 }
-                // After a session the device waits for something else.
-                let fresh = !self.storage.had_session(&usb.location());
-                if self.settings.ask_download_mode && fresh {
-                    self.greet(&mut profile);
+                // After a session the device waits for something else. Linux
+                // gives each connection a new address. Other systems may repeat
+                // it, so the mark can be of an earlier visit, and an answer
+                // tells that this one is new.
+                let reliable = cfg!(target_os = "linux");
+                let fresh = !reliable || !self.storage.had_session(&usb.location());
+                if self.settings.ask_download_mode && fresh && self.greet(&mut profile) {
+                    self.storage.forget_session();
                 }
             }
             _ => {}
@@ -483,8 +488,8 @@ impl App {
     ///
     /// It is one question that only reads, sent before the handshake, as other
     /// tools do on every connection. Without an answer the device stays
-    /// unidentified, which is not an error.
-    fn greet(&mut self, profile: &mut DeviceProfile) {
+    /// unidentified, which is not an error. Returns whether it answered.
+    fn greet(&mut self, profile: &mut DeviceProfile) -> bool {
         // The system may still be giving access to a device that just appeared.
         let mut transport = self.traced();
         for _ in 0..3 {
@@ -496,15 +501,16 @@ impl App {
         }
         let answer = transport.and_then(ask);
         self.device_lock = None;
-        match answer {
-            Ok(info) => self.learn(profile, &info),
+        match &answer {
+            Ok(info) => self.learn(profile, info),
             Err(diagnosis) => self.log.write(
                 RecordBuilder::new(Level::Warning, Module::Protocol, "log.no_download_info")
                     .stage(Stage::Identification)
                     .code(diagnosis.code)
-                    .details(diagnosis.original),
+                    .details(diagnosis.original.clone()),
             ),
         }
+        answer.is_ok()
     }
 
     /// Adds what a device in Download Mode said about itself.

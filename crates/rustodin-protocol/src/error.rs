@@ -39,6 +39,10 @@ impl fmt::Display for DeviceFailure {
 pub enum ProtocolError {
     #[error(transparent)]
     Transport(#[from] TransportError),
+    /// Devices take one session for each visit to Download Mode, and stay silent
+    /// when it was used.
+    #[error("the device did not answer the start of the session")]
+    Silent,
     /// Only the length, because the reply may be a piece of the description of
     /// the device, which identifies one unit.
     #[error("unexpected handshake reply with {0} bytes")]

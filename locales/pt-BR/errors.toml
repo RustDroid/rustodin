@@ -249,9 +249,9 @@ fixes = ["Espere o download terminar", "Analise o firmware novamente"]
 
 ["DEV-001"]
 name = "O aparelho não aceitou a conexão"
-what = "O aparelho está em Download Mode, mas não respondeu da forma esperada ao início da sessão."
-causes = ["Uma sessão anterior já foi encerrada", "A tela de aviso ainda aguarda confirmação", "Geração de aparelho ainda não suportada"]
-fixes = ["Reinicie o aparelho e entre no Download Mode de novo", "Confirme a tela de aviso com Volume +"]
+what = "O aparelho está em Download Mode, mas não respondeu da forma esperada ao início da sessão. Ele aceita uma sessão cada vez que entra em Download Mode, mesmo que tenha sido só para ler."
+causes = ["O Rustodin, o Odin ou outro programa já usou a sessão", "O Rustodin foi fechado e aberto de novo sem reiniciar o aparelho", "A tela de aviso ainda aguarda confirmação", "Geração de aparelho ainda não suportada"]
+fixes = ["Feche outros programas que usam o aparelho e deixe o Rustodin aberto", "Segure Volume − e Ligar até o aparelho reiniciar", "Entre no Download Mode de novo, confirme a tela de aviso com Volume + e espere o modelo aparecer", "Analise e grave sem fechar o Rustodin entre uma coisa e outra"]
 
 ["DEV-002"]
 name = "Resposta inesperada do aparelho"

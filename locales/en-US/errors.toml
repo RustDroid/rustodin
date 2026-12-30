@@ -249,9 +249,9 @@ fixes = ["Wait for the download to finish", "Analyze the firmware again"]
 
 ["DEV-001"]
 name = "The device did not accept the connection"
-what = "The device is in Download Mode but did not answer the start of the session as expected."
-causes = ["A previous session was already closed", "The warning screen is still waiting for confirmation", "Device generation not supported yet"]
-fixes = ["Restart the device and enter Download Mode again", "Confirm the warning screen with Volume Up"]
+what = "The device is in Download Mode but did not answer the start of the session as expected. It accepts one session each time it enters Download Mode, even if it was only to read."
+causes = ["Rustodin, Odin or another program already used the session", "Rustodin was closed and opened again without restarting the device", "The warning screen is still waiting for confirmation", "Device generation not supported yet"]
+fixes = ["Close other programs that use the device, and keep Rustodin open", "Hold Volume Down and the power button until the device restarts", "Enter Download Mode again, confirm the warning screen with Volume Up and wait for the model to appear", "Analyze and flash without closing Rustodin in between"]
 
 ["DEV-002"]
 name = "Unexpected reply from the device"

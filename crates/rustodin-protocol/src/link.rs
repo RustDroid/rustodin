@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use crate::{ProtocolError, Session, Transport, TransportKind, wire};
+use crate::{ProtocolError, Session, Transport, TransportError, TransportKind, wire};
 
 const HELLO_TIMEOUT: Duration = Duration::from_secs(1);
 
@@ -40,19 +40,35 @@ impl Link {
     /// A device accepts one handshake each time it enters Download Mode, so the
     /// session should be kept until the work is done.
     pub fn begin(mut self) -> Result<Session, ProtocolError> {
-        self.transport.write(wire::HELLO, HELLO_TIMEOUT)?;
-        let mut reply = without_description(self.transport.read(1024, HELLO_TIMEOUT)?);
+        self.transport
+            .write(wire::HELLO, HELLO_TIMEOUT)
+            .map_err(silent)?;
+        let mut reply = self.hear()?;
         // The answer to the description query may arrive late, or end with an
         // empty packet, and then it is still waiting here.
         for _ in 0..2 {
             if reply.is_empty() {
-                reply = without_description(self.transport.read(1024, HELLO_TIMEOUT)?);
+                reply = self.hear()?;
             }
         }
         if reply != wire::HELLO_REPLY {
             return Err(ProtocolError::Handshake(reply.len()));
         }
         Session::begin(self.transport)
+    }
+
+    fn hear(&mut self) -> Result<Vec<u8>, ProtocolError> {
+        self.transport
+            .read(1024, HELLO_TIMEOUT)
+            .map(without_description)
+            .map_err(silent)
+    }
+}
+
+fn silent(error: TransportError) -> ProtocolError {
+    match error {
+        TransportError::Timeout => ProtocolError::Silent,
+        other => other.into(),
     }
 }
 
@@ -144,6 +160,16 @@ mod tests {
             begin(&[b"NOPE", b"LOKE"]),
             Err(ProtocolError::Handshake(_))
         ));
+    }
+
+    #[test]
+    fn a_device_that_used_its_session_is_silent() {
+        let cases: [&[&[u8]]; 3] = [&[], &[b""], &[b"@#MODEL=SM-G781B;@#"]];
+        for replies in cases {
+            let replies = replies.iter().map(|r| r.to_vec()).collect();
+            let answer = Link::new(Box::new(Script(replies))).begin();
+            assert_eq!(answer.unwrap_err(), ProtocolError::Silent);
+        }
     }
 
     #[test]

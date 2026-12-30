@@ -688,18 +688,21 @@ Severity: error. Trying again: after fixing the cause. Guide: [Use BL, AP, CP an
 
 ### DEV-001
 
-**The device did not accept the connection.** The device is in Download Mode but did not answer the start of the session as expected.
+**The device did not accept the connection.** The device is in Download Mode but did not answer the start of the session as expected. It accepts one session each time it enters Download Mode, even if it was only to read.
 
 Possible causes:
 
-- A previous session was already closed
+- Rustodin, Odin or another program already used the session
+- Rustodin was closed and opened again without restarting the device
 - The warning screen is still waiting for confirmation
 - Device generation not supported yet
 
 What to do:
 
-1. Restart the device and enter Download Mode again
-2. Confirm the warning screen with Volume Up
+1. Close other programs that use the device, and keep Rustodin open
+2. Hold Volume Down and the power button until the device restarts
+3. Enter Download Mode again, confirm the warning screen with Volume Up and wait for the model to appear
+4. Analyze and flash without closing Rustodin in between
 
 Severity: error. Trying again: after fixing the cause. Guide: [What Download Mode is](guides/en-US/download-mode.md).
 
