@@ -27,6 +27,8 @@ pub struct Mapping {
     pub too_large: Vec<(String, u64, u64)>,
     /// Partitions that two packages want to write.
     pub conflicts: Vec<String>,
+    /// Partitions with a second copy on the device, which is not written.
+    pub copies: Vec<String>,
 }
 
 impl Mapping {
@@ -57,6 +59,8 @@ pub fn map_images(set: &FirmwareSet, pit: &Pit) -> Mapping {
             // partition twice is legitimate. It is still worth a remark.
             if mapping.planned.iter().any(|p| p.partition_id == entry.id) {
                 mapping.conflicts.push(entry.name.clone());
+            } else if pit.has_copy(entry) {
+                mapping.copies.push(entry.name.clone());
             }
             mapping.planned.push(Planned {
                 slot,

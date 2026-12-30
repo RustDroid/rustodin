@@ -397,6 +397,56 @@ fn smaller_concerns_only_ask_for_attention() {
     }
 }
 
+/// In Download Mode a device names its region and not the group of it.
+#[test]
+fn one_region_cannot_be_compared_with_a_group() {
+    let outcome = |csc: &str| {
+        Fixture::new()
+            .with(DeviceFact::Csc, csc)
+            .outcome(CheckId::Region)
+    };
+    assert_eq!(outcome("EUX"), Outcome::Unknown);
+    assert_eq!(outcome("OXM"), Outcome::Pass);
+    assert_eq!(outcome("EUX/OXM"), Outcome::Pass);
+    assert_eq!(outcome("ATT/OYN"), Outcome::Attention);
+    let report = Fixture::new().with(DeviceFact::Csc, "EUX").report();
+    assert_eq!(report.verdict, Verdict::Attention);
+}
+
+/// An SM-G781B has two partitions called `XBL`, one in each boot area.
+#[test]
+fn the_second_copy_of_a_partition_is_named_and_not_written() {
+    let mut fixture = Fixture::new();
+    let detail = |fixture: &Fixture| {
+        let report = fixture.report();
+        let check = report.get(CheckId::Partitions).unwrap();
+        (check.outcome, check.key.clone())
+    };
+    let before = detail(&fixture);
+
+    let pit = fixture.pit.as_mut().unwrap();
+    for entry in &mut pit.entries {
+        entry.device_type = 8;
+    }
+    let mut copy = pit.entries[0].clone();
+    copy.id = 90;
+    copy.file_offset = 1;
+    let (name, id) = (copy.name.clone(), pit.entries[0].id);
+    pit.entries.push(copy);
+    let after = detail(&fixture);
+    assert_eq!((before.0, after.0), (Outcome::Pass, Outcome::Pass));
+    assert_ne!(before.1, after.1);
+
+    let mapping = map_images(&fixture.firmware, fixture.pit.as_ref().unwrap());
+    assert_eq!(mapping.copies, [name.as_str()]);
+    assert!(mapping.planned.iter().any(|p| p.partition_id == id));
+    assert!(mapping.planned.iter().all(|p| p.partition_id != 90));
+
+    let pit = fixture.pit.as_mut().unwrap();
+    pit.entries.last_mut().unwrap().block_count += 1;
+    assert_eq!(detail(&fixture).0, Outcome::Fail, "not an exact copy");
+}
+
 #[test]
 fn images_are_planned_in_flashing_order() {
     let fixture = Fixture::new();

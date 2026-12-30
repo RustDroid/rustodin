@@ -14,6 +14,8 @@ use serde::Serialize;
 pub const MAGIC: u32 = 0x1234_9876;
 const HEADER_LEN: usize = 28;
 const ENTRY_LEN: usize = 132;
+/// Device type of UFS storage. Named in the fork of Heimdall that Grimler keeps.
+const UFS: u32 = 8;
 /// Real tables have fewer than 150 entries. The cap bounds memory on bad input.
 const MAX_ENTRIES: u32 = 1024;
 /// Devices usually report 16 KiB.
@@ -83,6 +85,7 @@ pub struct PitEntry {
     /// Block size (V1) or start block (V2).
     pub block_size_or_start: u32,
     pub block_count: u32,
+    /// Zero in older tables. On UFS, the number of the storage area (LUN).
     pub file_offset: u32,
     pub file_size: u32,
     pub name: String,
@@ -109,6 +112,26 @@ impl PitEntry {
         u64::from(self.block_count).checked_mul(unit)
     }
 
+    /// Whether this is the second copy that a device keeps of `main`: the same
+    /// file and either the name plus `BAK`, or the same partition at the same
+    /// place of a later storage area.
+    fn is_copy_of(&self, main: &Self, version: PitVersion) -> bool {
+        let backup = self.name.strip_suffix("BAK") == Some(main.name.as_str());
+        let twin = version == PitVersion::V2
+            && self.device_type == UFS
+            && self.device_type == main.device_type
+            && self.binary_type == main.binary_type
+            && self.name == main.name
+            && self.file_offset > main.file_offset
+            && self.block_size_or_start == main.block_size_or_start
+            && self.block_count == main.block_count;
+        // The device receives the identifier and not the name.
+        self.id != main.id
+            && self.file_name == main.file_name
+            && main.binary_type == BinaryType::Ap
+            && (backup || twin)
+    }
+
     #[must_use]
     pub fn device_type_label(&self, version: PitVersion) -> &'static str {
         match (version, self.device_type) {
@@ -119,8 +142,7 @@ impl PitEntry {
             (PitVersion::V2, 3) => "SPI",
             (PitVersion::V2, 4) => "IDE",
             (PitVersion::V2, 5) => "NAND x16",
-            // Named in the fork of Heimdall that Grimler keeps.
-            (PitVersion::V2, 8) => "UFS",
+            (PitVersion::V2, UFS) => "UFS",
             _ => "?",
         }
     }
@@ -177,10 +199,9 @@ impl Pit {
     /// the same file compressed (`boot.img.lz4`). Matching is otherwise exact:
     /// guessing by similarity could write an image to the wrong partition. For
     /// the same reason, a name claimed by two partitions belongs to neither,
-    /// unless the others are the backups of one of them, such as `ABOOT` and
-    /// `ABOOTBAK`. Then it belongs to the main one: on an SM-A015M, only the
-    /// main ones held the installed version. The device receives the identifier
-    /// and not the name, so the identifiers have to differ.
+    /// unless the others are copies of one of them. Then it belongs to the main
+    /// one: `ABOOT` and not `ABOOTBAK` on an SM-A015M, and the `XBL` of the
+    /// first of the two boot areas on an SM-G781B.
     #[must_use]
     pub fn target_for(&self, file_name: &str) -> Option<&PitEntry> {
         let plain = file_name.strip_suffix(".lz4").unwrap_or(file_name);
@@ -193,13 +214,21 @@ impl Pit {
             })
             .collect();
         found.iter().copied().find(|main| {
-            found.iter().all(|other| {
-                std::ptr::eq(*other, *main)
-                    || (main.binary_type == BinaryType::Ap
-                        && other.id != main.id
-                        && other.name.strip_suffix("BAK") == Some(main.name.as_str()))
-            })
+            found
+                .iter()
+                .all(|other| std::ptr::eq(*other, *main) || other.is_copy_of(main, self.version))
         })
+    }
+
+    /// Whether the device keeps a second copy of this partition, which a flash
+    /// leaves as it is.
+    #[must_use]
+    pub fn has_copy(&self, main: &PitEntry) -> bool {
+        !main.file_name.is_empty()
+            && self
+                .entries
+                .iter()
+                .any(|other| other.is_copy_of(main, self.version))
     }
 
     /// Partitions that differ between two tables, by name.
@@ -467,7 +496,75 @@ mod tests {
 
         pit.entries[1].name = "BOOTBAK".into();
         assert!(pit.target_for("boot.img").is_some());
+        assert!(pit.has_copy(&pit.entries[0]) && !pit.has_copy(&pit.entries[1]));
         pit.entries[1].id = pit.entries[0].id;
         assert!(pit.target_for("boot.img").is_none(), "the same identifier");
+    }
+
+    /// Part of the table of a real SM-G781B: the same two partitions in the
+    /// boot areas 1 and 2.
+    fn two_boot_areas() -> Pit {
+        let mut pit = sample();
+        pit.entries = [
+            (23, "BOOT", "boot.img", 154_643, 16_384, 0),
+            (38, "XBL", "xbl.elf", 6, 1024, 1),
+            (39, "XBL_CONFIG", "xbl_config.elf", 1030, 64, 1),
+            (40, "XBL", "xbl.elf", 6, 1024, 2),
+            (41, "XBL_CONFIG", "xbl_config.elf", 1030, 64, 2),
+            (49, "ABL", "abl.elf", 2822, 1024, 3),
+        ]
+        .map(|(id, name, file, start, blocks, area)| PitEntry {
+            device_type: UFS,
+            file_offset: area,
+            ..entry(id, name, file, start, blocks)
+        })
+        .into();
+        pit
+    }
+
+    #[test]
+    fn of_two_boot_areas_the_first_one_receives_the_image() {
+        let pit = two_boot_areas();
+        for (file, id, copy) in [
+            ("xbl.elf.lz4", 38, true),
+            ("xbl.elf", 38, true),
+            ("xbl_config.elf.lz4", 39, true),
+            ("abl.elf.lz4", 49, false),
+        ] {
+            let target = pit.target_for(file).unwrap();
+            assert_eq!((target.id, pit.has_copy(target)), (id, copy), "{file}");
+        }
+        assert!(!pit.has_copy(&pit.entries[3]), "the copy has no copy");
+        assert_eq!(Pit::parse(&pit.to_bytes()).unwrap(), pit);
+
+        let mut turned = pit.clone();
+        turned.entries.swap(1, 3);
+        assert_eq!(turned.target_for("xbl.elf").unwrap().id, 38, "by area");
+    }
+
+    #[test]
+    fn a_repeated_name_that_is_not_an_exact_copy_has_no_destination() {
+        type Change = fn(&mut PitEntry);
+        let changes: [(&str, Change); 8] = [
+            ("the same area", |e| e.file_offset = 1),
+            ("another start", |e| e.block_size_or_start = 7),
+            ("another size", |e| e.block_count = 1025),
+            ("another storage", |e| e.device_type = 2),
+            ("another processor", |e| e.binary_type = BinaryType::Cp),
+            ("another name", |e| e.name = "XBL_B".into()),
+            ("another case", |e| e.name = "xbl".into()),
+            ("the same identifier", |e| e.id = 38),
+        ];
+        for (reason, change) in changes {
+            let mut pit = two_boot_areas();
+            change(&mut pit.entries[3]);
+            assert!(pit.target_for("xbl.elf").is_none(), "{reason}");
+            assert!(pit.target_for("xbl_config.elf").is_some(), "{reason}");
+        }
+        let mut pit = two_boot_areas();
+        for entry in &mut pit.entries {
+            entry.device_type = 2;
+        }
+        assert!(pit.target_for("xbl.elf").is_none(), "not UFS");
     }
 }

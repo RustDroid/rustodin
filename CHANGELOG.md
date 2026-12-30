@@ -4,6 +4,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+
+- The partition check says when the device keeps a second copy of a partition, which a flash leaves as it is.
+- A device in Download Mode names its region and not the group of it. Rustodin no longer warns that `EUX` differs from `OXM`: it says that it cannot tell.
+
+### Fixed
+
+- The official firmware of the Galaxy S20 FE 5G, `SM-G781B`, was refused with `PIT-005`, because the device has two partitions called `XBL` and two called `XBL_CONFIG`, one of each in each boot area. The images now go to the first ones. The rule was checked with the partition table of a physical device, and no flash was made yet.
+
 ## [0.1.0-alpha.5] - 2026-12-30
 
 Test version, published for Windows, Linux and macOS, on x86-64 and ARM64. A flash worked on one physical device, an `SM-A015M`, with the command line on Linux and an earlier build. No other device, and neither the window nor another system, was tried with a physical device.

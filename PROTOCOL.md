@@ -19,6 +19,7 @@ What Rustodin knows about Samsung's Download Mode, and how sure it is. Samsung p
 - [samsung-docs](https://github.com/Samsung-Loki/samsung-docs) (MPL-2.0), written notes
 - [Thor](https://github.com/Samsung-Loki/Thor) (MPL-2.0), C#
 - [SharpOdinClient](https://github.com/Alephgsm/SharpOdinClient) (GPL-3.0), C#, only for the order of `DVIF` and the handshake, and for the notes on newer devices
+- [Brokkr](https://github.com/Gabriel2392/brokkr-flash) (GPL-3.0) and [odin4](https://github.com/Llucs/odin4) (Apache-2.0), C++, only for the partition they choose when a table repeats a file name
 
 They were read to learn facts about the protocol. No code was copied.
 
@@ -125,7 +126,7 @@ The partition information table starts with the number `12349876`. A header of 2
 | 12, 16 | Attributes |
 | 20 | Block size, or first block in newer tables |
 | 24 | Number of blocks |
-| 28, 32 | File offset and size, usually zero |
+| 28, 32 | File offset and size, usually zero. On UFS, the offset is the number of the storage area (LUN) |
 | 36 | Partition name, 32 bytes |
 | 68 | File name, 32 bytes |
 | 100 | FOTA name, 32 bytes |
@@ -134,7 +135,11 @@ The size of a block depends on the storage and is not in the table. That is why 
 
 An image goes to the entry whose file name matches, without the `.lz4` suffix. Rustodin never guesses a destination.
 
-Some tables give one file name to a partition and to its backup, such as `ABOOT` and `ABOOTBAK`. The image goes only to the main one, when the name of every other is the same plus `BAK` and the identifiers differ. Thor takes the first entry with the name, and on an SM-A015M with its official firmware, all ten main partitions had the version of that firmware and no backup did. Any other repeated name has no destination. 🟡
+Some tables give one file name to a partition and to its backup, such as `ABOOT` and `ABOOTBAK`. The image goes only to the main one, when the name of every other is the same plus `BAK` and the identifiers differ. Thor takes the first entry with the name, and on an SM-A015M with its official firmware, all ten main partitions had the version of that firmware and no backup did. 🟡
+
+Other tables repeat the partition itself. The one of an SM-G781B has `XBL` and `XBL_CONFIG` twice, with the same name, file, first block and size, in the areas 1 and 2, which are the two boot areas of UFS. The identifiers are 38 and 39 in the first, 40 and 41 in the second. The image goes only to the first: Thor, [Brokkr](https://github.com/Gabriel2392/brokkr-flash) and [odin4](https://github.com/Llucs/odin4) take the first entry too, and a [published list](https://romprovider.com/samsung-galaxy-s20-fe-qcom-partition-table/) of the partitions of this model shows `xbl` in the first area. SharpOdinClient writes both. This was not tried on a device yet, and what Odin does is not known. 🟡
+
+Any other repeated name has no destination.
 
 ## Packages
 

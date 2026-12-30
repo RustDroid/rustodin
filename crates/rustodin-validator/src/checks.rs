@@ -463,11 +463,16 @@ fn region(context: &Context<'_>) -> Option<Check> {
             .arg("firmware", firmware)
             .some();
     };
-    let matches = device
-        .split(['/', ',', ' '])
-        .any(|code| code.eq_ignore_ascii_case(firmware));
-    if matches {
+    let mut codes = device.split(['/', ',', ' ']);
+    if codes
+        .clone()
+        .any(|code| code.eq_ignore_ascii_case(firmware))
+    {
         answer(CheckId::Region, Outcome::Pass, "pass")
+    } else if firmware.starts_with('O') && codes.nth(1).is_none() {
+        // In Download Mode a device names only its region, such as `EUX`, and
+        // codes such as `OXM` stand for a group of regions.
+        answer(CheckId::Region, Outcome::Unknown, "group")
     } else {
         answer(CheckId::Region, Outcome::Attention, "attention").code(ErrorCode::FwCsc)
     }
@@ -496,8 +501,14 @@ fn partitions(context: &Context<'_>) -> Option<Check> {
             .code(ErrorCode::PitTooLarge)
             .some();
     }
-    answer(CheckId::Partitions, Outcome::Pass, "pass")
+    let detail = if mapping.copies.is_empty() {
+        "pass"
+    } else {
+        "pass_copies"
+    };
+    answer(CheckId::Partitions, Outcome::Pass, detail)
         .arg("count", mapping.planned.len())
+        .arg("copies", mapping.copies.join(", "))
         .some()
 }
 
