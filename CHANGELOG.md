@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.1.0-alpha.8] - 2026-12-30
+
+Test version, published for Windows, Linux and macOS, on x86-64 and ARM64. A flash worked on two physical devices, with earlier builds: an `SM-A015M` with the command line on Linux, and an `SM-G781B` with the window on Windows. The new button was tried with simulated and emulated devices only.
+
 ### Added
 
 - A custom recovery or vbmeta blocked as incompatible may be a false positive, because it keeps the version of the firmware it was built from. A button right below INCOMPATIBLE now unlocks the flash, after warnings, three confirmations and the model of the device. Official firmware never gets it, and neither does a damaged file, a file that names another device or an image that does not fit its partition.
